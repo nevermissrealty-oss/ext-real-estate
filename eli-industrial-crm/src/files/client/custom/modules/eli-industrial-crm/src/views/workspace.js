@@ -160,7 +160,9 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             card.append(element('p', 'Manage properties and requirements, review a listing inquiry, and prepare your next follow-up.'));
             const actions = element('div', null, 'eli-actions');
             for (const [scope, label] of Object.entries({
-                RealEstateProperty: 'Properties', RealEstateRequest: 'Requirements',
+                RealEstateProperty: 'Properties',
+                ...(this.getAcl().checkScope('EliListing', 'read') ? {EliListing: 'Listings'} : {}),
+                RealEstateRequest: 'Requirements',
                 Contact: 'Contacts', Account: 'Companies', EliShowings: 'Showings',
                 Task: 'Tasks', Opportunity: 'Opportunities', EliNote: 'Working notes', EliReports: 'Reports',
             })) {
@@ -866,7 +868,16 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const guardrails = element('div', null, 'eli-approval-guard');
             guardrails.append(element('span', 'Dry run', 'eli-chip'), element('span', 'SMS off', 'eli-chip'),
                 element('p', 'Approval records a decision only. No email, SMS, or calendar invite is sent.'));
-            if (!summary.approver) guardrails.append(element('p', 'Read-only. Request approval from Listing inquiry.'));
+            if (!summary.approver) {
+                if (summary.fixtureCount !== null && summary.approverName) {
+                    guardrails.append(element('p', `Read-only as Admin. Sign in as ${summary.approverName} to edit or decide on drafts.`),
+                        this.button('Sign out to switch accounts', () => this.getRouter().logout()));
+                } else {
+                    guardrails.append(element('p', summary.fixtureCount !== null
+                        ? 'Read-only. Configure an approver for this fixture before reviewing drafts.'
+                        : 'Read-only. Request approval from Listing inquiry.'));
+                }
+            }
             parent.append(guardrails);
             const records = await this.get('queue');
             const drafts = this.options.recordId ? records.filter(draft => draft.id === this.options.recordId) : records;
