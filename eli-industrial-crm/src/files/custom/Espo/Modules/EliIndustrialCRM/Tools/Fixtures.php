@@ -1,0 +1,254 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Tools;
+
+use Espo\Core\Acl;
+use Espo\Core\Exceptions\Conflict;
+use Espo\Core\Exceptions\Forbidden;
+use Espo\ORM\Entity;
+use Espo\ORM\EntityManager;
+use Closure;
+use PDO;
+
+final class Fixtures
+{
+    private const ORDER = [
+        'EliAssistantAction', 'EliImportLink', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
+        'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
+        'RealEstateRequest', 'Contact', 'RealEstateProperty', 'Account', 'EmailAddress',
+    ];
+
+    public function __construct(private EntityManager $entities, private Records $records, private Acl $acl) {}
+
+    public function count(): int
+    {
+        $this->assertAdmin();
+        return $this->entities->getRDBRepository('EliFixture')->count();
+    }
+
+    public function seed(): array
+    {
+        $this->assertAdmin();
+        return $this->withFixtureLock(function (): array {
+            if ($this->count()) {
+                return ['created' => false, 'registered' => $this->count()];
+            }
+            $properties = [];
+            for ($i = 1; $i <= 20; $i++) {
+                $properties[] = $this->create('RealEstateProperty', [
+                    'name' => "FAKE Warehouse $i", 'type' => 'Warehouse', 'status' => 'In Process',
+                    'addressStreet' => "$i Fixture Way", 'addressCity' => 'Eli Demo Town',
+                    'addressState' => 'NJ', 'addressPostalCode' => '00000', 'eliCounty' => 'FAKE County',
+                    'eliOffering' => $i <= 15 ? 'Lease' : 'Sale', 'eliAvailability' => 'Available',
+                    'eliAvailableSf' => 24000, 'eliBuildingSf' => 40000,
+                    'eliDivisibility' => $i === 4 ? 'Divisible' : 'Whole',
+                    'eliDivisibleMin' => $i === 4 ? 15000 : null, 'eliDivisibleMax' => $i === 4 ? 30000 : null,
+                    'eliClearHeight' => $i === 3 ? null : 30, 'eliDocks' => $i === 2 ? 1 : 3,
+                    'eliDriveIns' => $i === 5 ? 0 : 1, 'eliSprinkler' => 'Yes',
+                    'eliAskingRent' => $i === 2 ? 7 : 12 + $i % 3, 'eliRentBasis' => 'USD/SF/year',
+                    'eliSaleQuote' => $i === 16 ? '150' : null,
+                    'eliSaleBasis' => $i === 16 ? 'Unverified' : null, 'eliSource' => 'FAKE fixture',
+                ]);
+            }
+            $contacts = [];
+            for ($i = 1; $i <= 10; $i++) {
+                $address = "fake$i@example.invalid";
+                $emailRepo = $this->entities->getRDBRepository('EmailAddress');
+                $existingAddress = $emailRepo->where(['lower' => $address])->findOne();
+                $contacts[] = $this->create('Contact', [
+                    'firstName' => 'FAKE', 'lastName' => "Broker Contact $i", 'emailAddress' => $address,
+                ]);
+                $email = $existingAddress ? null : $emailRepo->where(['lower' => $address])->findOne();
+                if ($email) {
+                    $this->register($email);
+                }
+            }
+            $requests = [];
+            for ($i = 1; $i <= 5; $i++) {
+                $requests[] = $this->create('RealEstateRequest', [
+                    'name' => "FAKE Requirement $i", 'contactId' => $contacts[$i - 1]->getId(), 'status' => 'In Process',
+                    'eliTransaction' => $i === 5 ? 'Buy' : 'Lease',
+                    'eliMinSf' => $i === 3 ? null : 20000, 'eliMaxSf' => $i === 3 ? null : 25000,
+                    'eliTowns' => $i === 3 ? null : 'Eli Demo Town',
+                    'eliClearHeight' => $i === 3 ? null : 28, 'eliDocks' => $i === 3 ? null : 2,
+                    'eliDriveIns' => $i === 2 ? 1 : null,
+                ]);
+            }
+            $listing = $this->create('EliListing', [
+                'name' => 'FAKE Listing 1', 'propertyId' => $properties[0]->getId(),
+                'partyId' => $contacts[0]->getId(), 'status' => 'Active', 'channel' => 'Manual fixture',
+            ]);
+            for ($i = 0; $i < 3; $i++) {
+                $this->create('Opportunity', [
+                    'name' => 'FAKE Opportunity ' . ($i + 1), 'propertyId' => $properties[$i + 6]->getId(),
+                    'requestId' => $requests[0]->getId(), 'stage' => 'Qualification',
+                    'eliPipeline' => $i === 0 ? 'Landlord & Seller' : 'Tenant & Buyer', 'eliStage' => 'Qualified',
+                ]);
+            }
+            return ['created' => true, 'registered' => $this->count(), 'listingId' => $listing->getId()];
+        });
+    }
+
+    public function contains(string $type, string $id): bool
+    {
+        return (bool) $this->entities->getRDBRepository('EliFixture')
+            ->where(['fixtureKey' => "$type:$id"])->findOne();
+    }
+
+    public function register(Entity $record): void
+    {
+        $type = $record->getEntityType();
+        $id = $record->getId();
+        $this->records->save('EliFixture', [
+            'name' => 'FAKE provenance', 'recordType' => $type, 'recordId' => $id, 'fixtureKey' => "$type:$id",
+        ]);
+    }
+
+    public function delete(int $expected): array
+    {
+        $this->assertAdmin();
+        return $this->withFixtureLock(function () use ($expected): array {
+            $registry = $this->entities->getRDBRepository('EliFixture')->forUpdate()->find();
+            $items = iterator_to_array($registry, false);
+            if (count($items) !== $expected) {
+                throw new Conflict('The fixture count changed. Refresh and confirm again.');
+            }
+            if (!$items) {
+                return ['deleted' => 0];
+            }
+            $allowed = array_fill_keys(self::ORDER, true);
+            $ids = [];
+            $records = [];
+            foreach ($items as $item) {
+                $type = $item->get('recordType');
+                $id = $item->get('recordId');
+                if (!isset($allowed[$type])) {
+                    throw new Conflict('The fixture registry contains an unsupported record type.');
+                }
+                $record = $this->entities->getRDBRepository($type)->forUpdate()->where(['id' => $id])->findOne();
+                if ($record) {
+                    $ids[$id] = true;
+                    $records[$type][] = $record;
+                }
+            }
+            $this->collectSystemNotes($ids, $records);
+            $this->checkReferences($ids);
+            $deleted = 0;
+            foreach (self::ORDER as $type) {
+                foreach ($records[$type] ?? [] as $record) {
+                    $this->entities->removeEntity($record, ['silent' => true]);
+                    ++$deleted;
+                }
+            }
+            foreach ($items as $item) {
+                $this->entities->getRDBRepository('EliFixture')->deleteFromDb($item->getId());
+            }
+
+            return ['deleted' => $deleted];
+        });
+    }
+
+    private function checkReferences(array $ids): void
+    {
+        if (!$ids) {
+            return;
+        }
+        $pdo = $this->entities->getPDO();
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            throw new Conflict('Fixture cleanup requires the supported private MariaDB fixture.');
+        }
+        $columns = $pdo->query(
+            "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = DATABASE()"
+        )->fetchAll(PDO::FETCH_NUM);
+        $tables = [];
+        foreach ($columns as [$table, $column]) {
+            $tables[$table][$column] = true;
+        }
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        foreach ($tables as $table => $fields) {
+            // Core audit history is retained for accountability; it is not a business relationship.
+            if (!isset($fields['id']) || in_array($table, ['eli_fixture', 'entity_team', 'array_value', 'action_history_record'], true)) {
+                continue;
+            }
+            foreach (array_keys($fields) as $column) {
+                if (!str_ends_with($column, '_id')) {
+                    continue;
+                }
+                $filter = isset($fields['deleted']) ? ' AND `deleted` = 0' : '';
+                $query = $pdo->prepare("SELECT * FROM `$table` WHERE `$column` IN ($marks)$filter FOR UPDATE");
+                $query->execute(array_keys($ids));
+                foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    if (isset($ids[$row['id']])) {
+                        continue;
+                    }
+                    $ownerColumn = match ($table) {
+                        'entity_email_address', 'entity_phone_number', 'entity_collaborator', 'stream_subscription' => 'entity_id',
+                        'meeting_user' => 'meeting_id',
+                        'note_team', 'note_user' => 'note_id',
+                        default => null,
+                    };
+                    if ($ownerColumn && isset($ids[$row[$ownerColumn]])) {
+                        continue;
+                    }
+                    // Espo junction tables have a numeric row ID rather than a record ID.
+                    $other = array_filter($row, static fn ($key) => str_ends_with($key, '_id'), ARRAY_FILTER_USE_KEY);
+                    if (is_numeric($row['id']) && count($other) >= 2 &&
+                        count(array_filter($other, static fn ($value) => isset($ids[$value]))) === count($other)) {
+                        continue;
+                    }
+                    throw new Conflict("A non-fixture record in $table references a fixture. Unlink it before cleanup.");
+                }
+            }
+        }
+    }
+
+    private function collectSystemNotes(array &$ids, array &$records): void
+    {
+        // Generated stream events may be written by Espo after the fixture transaction.
+        // Authored posts and events touching another business record are not fixture data.
+        foreach ($this->entities->getRDBRepository('Note')->where([
+            'parentId' => array_keys($ids),
+            'type' => ['Create', 'Update', 'Status', 'Relate', 'Unrelate', 'CreateRelated', 'Assign'],
+        ])->forUpdate()->find() as $note) {
+            $related = $note->get('relatedId');
+            if ($related && !isset($ids[$related])) {
+                continue;
+            }
+            $ids[$note->getId()] = true;
+            $records['Note'][] = $note;
+        }
+    }
+
+    private function create(string $type, array $values): Entity
+    {
+        $record = $this->records->save($type, $values, options: ['silent' => true]);
+        $this->register($record);
+        return $record;
+    }
+
+    private function withFixtureLock(Closure $operation): array
+    {
+        $pdo = $this->entities->getPDO();
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            throw new Conflict('Fixture operations require MariaDB.');
+        }
+        $name = "CONCAT('eli-fixture:', DATABASE())";
+        if ((int) $pdo->query("SELECT GET_LOCK($name, 5)")->fetchColumn() !== 1) {
+            throw new Conflict('Another fixture operation is running.');
+        }
+        try {
+            return $this->entities->getTransactionManager()->run($operation);
+        } finally {
+            $pdo->query("SELECT RELEASE_LOCK($name)");
+        }
+    }
+
+    private function assertAdmin(): void
+    {
+        if (!$this->acl->checkAdmin()) {
+            throw new Forbidden();
+        }
+    }
+}

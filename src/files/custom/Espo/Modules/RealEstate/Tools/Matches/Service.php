@@ -63,6 +63,10 @@ class Service
 
     public function processSendingQueue(): void
     {
+        if (class_exists(\Espo\Modules\EliIndustrialCRM\Binding::class)) {
+            return;
+        }
+
         $limit = $this->config->get('realEstateEmailSendingPortionSize', 30);
 
         $itemList = $this->entityManager

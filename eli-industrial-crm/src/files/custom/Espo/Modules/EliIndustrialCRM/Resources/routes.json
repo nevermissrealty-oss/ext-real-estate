@@ -1,0 +1,12 @@
+[
+    {
+        "route": "EliWorkspace/:operation",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Workspace"
+    },
+    {
+        "route": "EliWorkspace/:operation",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Workspace"
+    }
+]

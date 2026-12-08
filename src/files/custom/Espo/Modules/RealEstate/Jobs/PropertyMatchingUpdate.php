@@ -48,6 +48,10 @@ class PropertyMatchingUpdate implements JobDataLess
      */
     public function run(): void
     {
+        if (class_exists(\Espo\Modules\EliIndustrialCRM\Binding::class)) {
+            return;
+        }
+
         $this->propertyService->updateMatchingCount();
         $this->requestService->updateMatchingCount();
     }

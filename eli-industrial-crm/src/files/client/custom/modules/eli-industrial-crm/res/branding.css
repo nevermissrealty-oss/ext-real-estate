@@ -1,0 +1,237 @@
+:root {
+    --eli-ink: #142c43;
+    --eli-slate: #526779;
+    --eli-fog: #f1f5f8;
+    --eli-line: #d7e1e9;
+    --eli-accent: #245782;
+    --eli-wash: #e8f1f8;
+    --eli-white: #fff;
+    --eli-radius: 11px;
+    --eli-shadow: 0 2px 8px #142c430a;
+    --eli-type: Inter, system-ui, sans-serif;
+}
+
+body[data-navbar="side"] #navbar > .navbar {
+    --navbar-inverse-bg: var(--eli-ink);
+    --navbar-inverse-border: #2c4562;
+    --navbar-inverse-bg-7: #2c4562;
+    --navbar-inverse-color: #d6e2ef;
+    --navbar-inverse-link-color: #edf3fa;
+    --navbar-inverse-link-icon-color: #d6e2ef;
+    --navbar-inverse-link-hover-color: #fff;
+    --navbar-inverse-link-icon-hover-color: #fff;
+    --navbar-inverse-link-hover-bg: #203a57;
+    --navbar-inverse-link-active-color: #fff;
+    --navbar-inverse-link-active-bg: #2d4b6c;
+    --navbar-inverse-toggle-border-color: #58718c;
+    --navbar-inverse-toggle-hover-bg: #203a57;
+    background-color: var(--navbar-inverse-bg);
+}
+
+body[data-navbar="side"] #navbar .navbar-brand .logo[src*="entryPoint=LogoImage"],
+.eli-brand img {
+    filter: brightness(0) invert(1);
+}
+body[data-navbar="side"] #navbar .nav-link .short-label {
+    color: var(--navbar-inverse-link-icon-color) !important; /* Stock tab metadata sets an inline color. */
+}
+
+.eli-record-metrics,
+.eli-today-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.eli-surface,
+.eli-record-metrics > div,
+.eli-today-metrics > a,
+#main :is(.detail[data-scope="RealEstateProperty"], .detail[data-scope="RealEstateRequest"]) .panel {
+    background: var(--eli-white);
+    border: 1px solid var(--eli-line);
+    border-radius: var(--eli-radius);
+    box-shadow: var(--eli-shadow);
+}
+
+.eli-record-metrics { margin: 12px 0 18px; }
+
+.eli-record-metrics > div,
+.eli-today-metrics > a {
+    min-width: 0;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--eli-ink);
+    overflow-wrap: anywhere;
+}
+
+.eli-eyebrow,
+.eli-record-metrics dt,
+.eli-today-metrics span {
+    margin: 0;
+    color: var(--eli-accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .045em;
+    line-height: 18px;
+    text-transform: uppercase;
+}
+
+.eli-record-metrics dd,
+.eli-today-metrics strong {
+    margin: 0;
+    font-size: clamp(19px, 2vw, 28px);
+    font-weight: 720;
+    letter-spacing: -.035em;
+    line-height: 1.2;
+}
+
+#main:has(.eli-today-queue, .eli-workspace:not(.eli-assist), [data-scope="RealEstateProperty"], [data-scope="RealEstateRequest"], [data-scope="Opportunity"]) {
+    background-color: var(--eli-fog);
+    color: var(--eli-ink);
+    font-family: var(--eli-type);
+}
+
+#main:has(.eli-today-queue, .eli-workspace:not(.eli-assist), [data-scope="RealEstateProperty"], [data-scope="RealEstateRequest"], [data-scope="Opportunity"]) .btn-primary {
+    --btn-primary-bg: var(--eli-accent);
+    --btn-primary-border: var(--eli-accent);
+    --btn-primary-hover-bg: var(--eli-ink);
+    color: var(--eli-white);
+    background-color: var(--eli-accent);
+    border-color: var(--eli-accent);
+}
+
+#main:has(.eli-today-queue, .eli-workspace:not(.eli-assist), [data-scope="RealEstateProperty"], [data-scope="RealEstateRequest"], [data-scope="Opportunity"]) .btn-primary:hover {
+    background-color: var(--eli-ink);
+}
+
+#main :is(.list[data-scope="RealEstateProperty"], .list[data-scope="RealEstateRequest"], .list[data-scope="Opportunity"]) .table {
+    background: var(--eli-white);
+    border: 1px solid var(--eli-line);
+    font-size: 13px;
+}
+#main :is(.list[data-scope="RealEstateProperty"], .list[data-scope="RealEstateRequest"], .list[data-scope="Opportunity"]) {
+    border-radius: var(--eli-radius);
+    overflow-x: auto;
+}
+
+#main :is(.list[data-scope="RealEstateProperty"], .list[data-scope="RealEstateRequest"], .list[data-scope="Opportunity"]) :is(td, th) {
+    vertical-align: middle;
+    border-color: var(--eli-line);
+}
+
+#main :is(.list[data-scope="RealEstateProperty"], .list[data-scope="RealEstateRequest"], .list[data-scope="Opportunity"]) th {
+    background: #f6f9fb;
+    color: var(--eli-accent);
+    font-size: 12px;
+}
+#main :is(.list[data-scope="RealEstateProperty"], .list[data-scope="RealEstateRequest"]) :is(td, th) .cell-value {
+    white-space: normal;
+}
+#main .list[data-scope="RealEstateProperty"] :is(td, th)[data-name="eliPriceDisplay"],
+#main .list[data-scope="RealEstateProperty"] :is(td, th)[data-name="eliTownDisplay"] { min-width: 108px; }
+#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) :is(td, th)[data-name="name"],
+#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) :is(td, th)[data-name="emailAddress"] {
+    min-width: 160px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.eli-reset-search { margin-top: 6px; }
+.eli-property-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-block: 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--eli-line);
+}
+.eli-property-navigation a {
+    padding: 7px 12px;
+    border-radius: 7px;
+    color: var(--eli-slate);
+    font-weight: 600;
+}
+.eli-property-navigation [aria-current="page"] {
+    background: var(--eli-wash);
+    color: var(--eli-accent);
+}
+.eli-search-loading { position: relative; min-height: 110px; }
+.eli-search-loading > * { visibility: hidden; }
+.eli-search-loading::before {
+    content: "";
+    position: absolute;
+    inset: 14px 16px auto;
+    width: min(72%, 430px);
+    height: 70px;
+    border-radius: 8px;
+    background: repeating-linear-gradient(to bottom, var(--eli-line) 0 12px, transparent 12px 25px);
+}
+
+#main :is(.list[data-scope="RealEstateProperty"], .list[data-scope="RealEstateRequest"], .list[data-scope="Opportunity"]) :is(td, th)[data-name="name"] {
+    min-width: 168px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#main :is(.list[data-scope="RealEstateProperty"], .list[data-scope="RealEstateRequest"], .list[data-scope="Opportunity"]) td[data-name="name"] a {
+    color: var(--eli-accent);
+    font-weight: 650;
+}
+
+#main :is(.detail[data-scope="RealEstateProperty"], .detail[data-scope="RealEstateRequest"]) .panel-heading {
+    color: var(--eli-ink);
+    border-bottom-color: var(--eli-line);
+}
+
+#main :is(.detail[data-scope="RealEstateProperty"], .detail[data-scope="RealEstateRequest"]) .field {
+    color: var(--eli-ink);
+}
+
+#main .list-kanban-container:has([data-scope="Opportunity"]) { overflow-x: auto; }
+#main .list-kanban[data-scope="Opportunity"] .group-column,
+#main .list-kanban[data-scope="Opportunity"] .group-header {
+    background: #e8eff4;
+    border-color: var(--eli-fog);
+}
+#main .list-kanban[data-scope="Opportunity"] .item {
+    background: var(--eli-white);
+    border: 1px solid var(--eli-line);
+    border-radius: 8px;
+    box-shadow: var(--eli-shadow);
+}
+#main .list-kanban[data-scope="Opportunity"] .kanban-group-label { color: var(--eli-ink); font-weight: 700; }
+.eli-stale-deal {
+    color: #784416;
+    background: #fff2de;
+    border-radius: 6px;
+    padding: 2px 5px;
+    font-weight: 650;
+}
+.fc button[data-action="today"], #main button[data-action="today"] {
+    min-inline-size: max-content;
+    white-space: nowrap;
+}
+#main:has([data-scope="Opportunity"]) .view-mode-switcher-buttons-group .btn { width: auto; padding-inline: 9px; }
+#main:has([data-scope="Opportunity"]) .view-mode-switcher-buttons-group [data-name="list"]::after { content: " List"; }
+#main:has([data-scope="Opportunity"]) .view-mode-switcher-buttons-group [data-name="kanban"]::after { content: " Board"; }
+
+.eli-today-queue { display: grid; gap: 16px; overflow-wrap: anywhere; }
+.eli-today-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.eli-today-heading h2 { margin: 2px 0; font-size: 32px; font-weight: 730; letter-spacing: -.035em; }
+.eli-today-heading p { margin: 0; color: var(--eli-slate); }
+.eli-today-heading .eli-eyebrow { color: var(--eli-accent); }
+.eli-today-metrics > a:hover { border-color: var(--eli-accent); text-decoration: none; }
+.eli-today-sections { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.eli-today-section { min-width: 0; padding: 16px; }
+.eli-today-section h3 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+.eli-today-section p { margin: 0; padding: 8px 0; }
+.eli-today-section p + p { border-top: 1px solid var(--eli-line); }
+.eli-today-section a { font-weight: 600; color: var(--eli-accent); }
+.eli-today-section .btn { margin: 4px 0 0 4px; }
+
+@media (max-width: 640px) {
+    .eli-record-metrics, .eli-today-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .eli-record-metrics > div, .eli-today-metrics > a { padding: 10px; }
+    .eli-today-sections { grid-template-columns: minmax(0, 1fr); }
+}

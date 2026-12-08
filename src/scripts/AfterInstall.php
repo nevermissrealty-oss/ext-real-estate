@@ -144,7 +144,9 @@ class AfterInstall
             ]);
             $entityManager->saveEntity($job);
         }
-        if (!$entityManager->getRepository('ScheduledJob')->where(['job' => 'SendPropertyMatches'])->findOne()) {
+        if (getenv('ELI_PRIVATE_FIXTURE') !== '1' &&
+            !class_exists(\Espo\Modules\EliIndustrialCRM\Binding::class) &&
+            !$entityManager->getRepository('ScheduledJob')->where(['job' => 'SendPropertyMatches'])->findOne()) {
             $job = $entityManager->getNewEntity('ScheduledJob');
             $job->set([
                'name' => 'Send Matched Properties to Requesters',

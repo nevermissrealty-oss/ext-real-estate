@@ -61,6 +61,10 @@ class SendPropertyMatches implements Job
      */
     public function run(Data $data): void
     {
+        if (class_exists(\Espo\Modules\EliIndustrialCRM\Binding::class)) {
+            return;
+        }
+
         $targetId = $data->getTargetId();
 
         if (!$targetId) {

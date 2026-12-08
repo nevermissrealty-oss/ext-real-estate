@@ -1,0 +1,9 @@
+/build/
+/.env
+*.pem
+*.key
+*.pfx
+*.log
+/node_modules/
+/vendor/
+tests/integration/config.php

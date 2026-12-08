@@ -1,0 +1,441 @@
+<?php
+
+declare(strict_types=1);
+
+use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
+use Espo\Modules\EliIndustrialCRM\Classes\Select\EliLease\PrimaryFilters\Current;
+use Espo\Modules\EliIndustrialCRM\Classes\Select\EliListing\PrimaryFilters\Lease;
+use Espo\Modules\EliIndustrialCRM\Classes\Select\EliListing\PrimaryFilters\Sale;
+
+require_once __DIR__ . '/src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/DealStage.php';
+
+$path = 'files/custom/Espo/Modules/EliIndustrialCRM/Resources';
+$files = [];
+$write = static function (string $name, array $data) use (&$files, $path): void {
+    $files["$path/$name.json"] = $data;
+};
+
+$enum = static fn (string ...$options): array => ['type' => 'enum', 'options' => ['', ...$options], 'default' => null,
+    'view' => 'eli-industrial-crm:views/fields/nullable-enum'];
+$number = static fn (string $type = 'int'): array => ['type' => $type, 'min' => 0, 'notNull' => false,
+    'view' => "eli-industrial-crm:views/fields/nullable-$type"];
+$text = ['type' => 'text'];
+$string = ['type' => 'varchar', 'maxLength' => 255];
+$date = ['type' => 'date'];
+$dateTime = ['type' => 'datetime'];
+$link = static fn (string $entity): array => ['type' => 'link', 'entity' => $entity];
+$yesNo = $enum('Yes', 'No');
+$matchCount = ['type' => 'int', 'notStorable' => true, 'readOnly' => true, 'notSortable' => true,
+    'view' => 'eli-industrial-crm:views/fields/match-count'];
+$completeness = ['type' => 'varchar', 'notStorable' => true, 'readOnly' => true, 'notSortable' => true,
+    'view' => 'eli-industrial-crm:views/fields/contact-completeness'];
+$specs = [
+    'eliClearHeight' => $number('float'),
+    'eliDocks' => $number(),
+    'eliDriveIns' => $number(),
+    'eliSprinkler' => $yesNo,
+    'eliPowerAmps' => $number(),
+    'eliOfficePercent' => $number('float') + ['max' => 100],
+    'eliParking' => $number(),
+    'eliTrailerParking' => $number(),
+    'eliYard' => $yesNo,
+    'eliRail' => $yesNo,
+];
+$existing = [
+    'RealEstateProperty' => [
+        'eliMatchCount' => $matchCount,
+        'eliPriceDisplay' => ['type' => 'varchar', 'notStorable' => true, 'readOnly' => true,
+            'notSortable' => true, 'view' => 'eli-industrial-crm:views/fields/property-list-summary'],
+        'eliTownDisplay' => ['type' => 'varchar', 'notStorable' => true, 'readOnly' => true,
+            'notSortable' => true, 'view' => 'eli-industrial-crm:views/fields/property-list-summary'],
+        'eliCounty' => $string,
+        'eliAvailability' => $enum('Available', 'Under offer', 'Unavailable', 'Verify'),
+        'eliOffering' => $enum('Sale', 'Lease', 'Both'),
+        'eliAvailableSf' => $number(),
+        'eliBuildingSf' => $number(),
+        'eliDivisibility' => $enum('Divisible', 'Whole', 'Verify'),
+        'eliDivisibleMin' => $number(),
+        'eliDivisibleMax' => $number(),
+        ...$specs,
+        'eliAskingRent' => $number('float'),
+        'eliRentBasis' => $enum('USD/SF/year', 'USD/month', 'USD/year'),
+        'eliTaxCam' => $number('float'),
+        'eliTaxCamBasis' => $enum('USD/SF/year', 'USD/month', 'USD/year'),
+        'eliSaleTotal' => $number('float'),
+        'eliSalePerSf' => $number('float'),
+        'eliSaleQuote' => $string,
+        'eliSaleBasis' => $enum('USD total', 'USD/SF', 'Unverified'),
+        'eliListingExpires' => $date,
+        'eliSource' => $string,
+        'eliLoopNetId' => $string,
+        'eliMissingData' => $text + ['readOnly' => true],
+    ],
+    'RealEstateRequest' => [
+        'eliMatchCount' => $matchCount,
+        'eliTransaction' => $enum('Buy', 'Lease'),
+        'eliCompany' => $link('Account'),
+        'eliMinSf' => $number(),
+        'eliMaxSf' => $number(),
+        'eliTowns' => $string,
+        ...$specs,
+        'eliPreferences' => ['type' => 'multiEnum', 'options' => array_keys($specs)],
+        'eliBudget' => $number('float'),
+        'eliBudgetBasis' => $enum('USD total', 'USD/SF', 'USD/SF/year', 'USD/month', 'USD/year'),
+        'eliBudgetHard' => ['type' => 'bool', 'default' => false],
+        'eliBudgetNotes' => $text,
+        'eliTiming' => $date,
+        'eliMissingCriteria' => $text + ['readOnly' => true],
+    ],
+    'Opportunity' => [
+        'eliPipeline' => ['type' => 'enum', 'options' => ['Tenant & Buyer', 'Landlord & Seller'], 'default' => 'Tenant & Buyer'],
+        'eliStage' => ['type' => 'enum', 'options' => DealStage::OPTIONS, 'default' => 'Qualified'],
+        'eliListing' => $link('EliListing'),
+        'eliCommissionAmount' => $number('float'),
+        'eliCommissionRate' => $number('float'),
+        'eliCommissionBasis' => $string,
+        'eliCommissionTerm' => $string,
+        'eliCommissionSide' => $string,
+        'eliNextStep' => $string + ['view' => 'eli-industrial-crm:views/fields/deal-next-step'],
+    ],
+    'Meeting' => [
+        'eliShowing' => ['type' => 'bool', 'default' => false],
+        'eliOutcome' => $text,
+        'eliRequirement' => $link('RealEstateRequest'),
+        'eliOpportunity' => $link('Opportunity'),
+    ],
+    'Account' => [
+        'eliRole' => $enum('Landlord', 'Tenant', 'Prospect', 'Broker'),
+        'eliPropertyCount' => $matchCount,
+        'eliPrimaryContactCount' => $matchCount,
+        'eliContactCompleteness' => $completeness,
+    ],
+    'Contact' => ['eliRole' => $enum('Landlord', 'Tenant', 'Prospect', 'Broker'), 'eliContactCompleteness' => $completeness],
+];
+$custom = [
+    'EliListing' => [
+        'property' => $link('RealEstateProperty') + ['required' => true],
+        'party' => $link('Contact'),
+        'company' => $link('Account'),
+        'startsOn' => $date,
+        'endsOn' => $date,
+        'status' => $enum('Draft', 'Active', 'Expired', 'Closed') + ['required' => true],
+        'channel' => $string,
+    ],
+    'EliLease' => [
+        'property' => $link('RealEstateProperty') + ['required' => true],
+        'tenant' => $link('Account') + ['required' => true],
+        'opportunity' => $link('Opportunity'),
+        'leasedSf' => $number() + ['required' => true],
+        'startsOn' => $date + ['required' => true],
+        'endsOn' => $date + ['required' => true],
+    ],
+    'EliNote' => [
+        'property' => $link('RealEstateProperty') + ['required' => true],
+        'body' => $text + ['required' => true],
+    ],
+];
+$internal = [
+    'EliInquiry' => [
+        'submissionKey' => $string, 'payloadHash' => $string, 'listing' => $link('EliListing'),
+        'property' => $link('RealEstateProperty'), 'contact' => $link('Contact'),
+        'requirement' => $link('RealEstateRequest'),
+        'recipient' => $string, 'message' => $text,
+    ],
+    'EliWorkflowRun' => ['inquiry' => $link('EliInquiry'), 'flow' => $string],
+    'EliApprovalDraft' => [
+        'run' => $link('EliWorkflowRun'), 'inquiry' => $link('EliInquiry'),
+        'requirement' => $link('RealEstateRequest'),
+        'shortlistPropertyIds' => ['type' => 'array'],
+        'recipient' => $string, 'subject' => $string, 'body' => $text, 'status' => $string,
+        'revision' => $number(), 'decisionBy' => $link('User'), 'decidedAt' => $dateTime,
+    ],
+    'EliDraftRevision' => [
+        'draft' => $link('EliApprovalDraft'), 'runKey' => $string, 'revision' => $number(),
+        'subject' => $string, 'body' => $text, 'event' => $string, 'actor' => $link('User'), 'eventAt' => $dateTime,
+    ],
+    'EliConversion' => [
+        'conversionKey' => $string, 'property' => $link('RealEstateProperty'),
+        'requirement' => $link('RealEstateRequest'), 'opportunity' => $link('Opportunity'),
+    ],
+    'EliFixture' => ['recordType' => $string, 'recordId' => $string, 'fixtureKey' => $string],
+    'EliImportLink' => ['sourceKey' => $string, 'targetId' => $string, 'targetType' => $string],
+    'EliAssistantAction' => ['actionKey' => $string, 'targetId' => $string, 'targetType' => $string],
+];
+$unique = [
+    'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
+    'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
+    'EliImportLink' => 'sourceKey',
+    'EliAssistantAction' => 'actionKey',
+];
+
+foreach ($existing + $custom + $internal as $scope => $fields) {
+    $isPublicRecord = isset($custom[$scope]);
+    $isInternal = isset($internal[$scope]);
+    $labels = [];
+    $links = [];
+
+    if ($isPublicRecord || $isInternal) {
+        $fields += [
+            'name' => ['type' => 'varchar', 'required' => true],
+            'assignedUser' => $link('User') + ['required' => true],
+            'teams' => ['type' => 'linkMultiple', 'required' => true],
+        ];
+        $links['teams'] = ['type' => 'hasMany', 'entity' => 'Team', 'relationName' => 'entityTeam', 'layoutRelationshipsDisabled' => true];
+    }
+    foreach ($fields as $name => $field) {
+        $labels[$name] = preg_replace('/(?<=[a-z])(?=[A-Z])/', ' ', ucfirst(preg_replace('/^eli/', '', $name)));
+        if ($field['type'] === 'link') {
+            $links[$name] = ['type' => 'belongsTo', 'entity' => $field['entity']];
+        }
+    }
+    if ($scope === 'Opportunity') {
+        $links['eliShowings'] = ['type' => 'hasMany', 'entity' => 'Meeting', 'foreign' => 'eliOpportunity'];
+        $labels['eliShowings'] = 'Showing history';
+    }
+    if ($scope === 'Meeting') {
+        $links['eliOpportunity']['foreign'] = 'eliShowings';
+    }
+    if ($scope === 'RealEstateProperty') {
+        $links['eliListings'] = ['type' => 'hasMany', 'entity' => 'EliListing', 'foreign' => 'property'];
+        $links['eliLeases'] = ['type' => 'hasMany', 'entity' => 'EliLease', 'foreign' => 'property'];
+        $labels = ['eliPriceDisplay' => 'Price / basis', 'eliTownDisplay' => 'Town',
+            'eliAvailableSf' => 'Available SF', 'eliClearHeight' => 'Clear height', 'eliDriveIns' => 'Drive-ins'] + $labels;
+    }
+    if ($scope === 'EliListing' || $scope === 'EliLease') {
+        $links['property']['foreign'] = $scope === 'EliListing' ? 'eliListings' : 'eliLeases';
+    }
+    $definition = ['fields' => $fields];
+    if ($links) {
+        $definition['links'] = $links;
+    }
+    if (isset($unique[$scope])) {
+        $definition['indexes']['eliUnique'] = ['columns' => [$unique[$scope]], 'unique' => true];
+    }
+    if ($scope === 'RealEstateProperty' || $scope === 'RealEstateRequest') {
+        $definition['fields']['type'] = ['default' => $scope === 'RealEstateProperty' ? 'Warehouse' : null];
+        $definition['fields'][$scope === 'RealEstateProperty' ? 'requestType' : 'propertyType'] = ['default' => null];
+    }
+    if ($scope === 'EliLease') {
+        $definition['collection'] = ['orderBy' => 'endsOn', 'order' => 'asc'];
+    }
+    $write("metadata/entityDefs/$scope", $definition);
+    $translation = ['fields' => $labels];
+    if ($isPublicRecord) {
+        $recordLabel = ['EliListing' => 'Listing', 'EliLease' => 'Lease', 'EliNote' => 'Working Note'][$scope];
+        $translation['labels'] = ["Create $scope" => "Create $recordLabel"];
+    }
+    if ($scope === 'EliListing') {
+        $translation['presetFilters'] = ['sale' => 'Sale', 'lease' => 'Lease'];
+    }
+    if ($scope === 'EliLease') {
+        $translation['labels']['Create EliLease'] = 'Record lease';
+        $translation['fields']['tenant'] = 'Current tenant';
+        $translation['fields']['endsOn'] = 'Lease expiration';
+        $translation['fields']['startsOn'] = 'Lease start';
+        $translation['presetFilters'] = ['current' => 'Current leases'];
+    }
+    if ($scope === 'RealEstateRequest') {
+        $translation['options']['eliPreferences'] = array_intersect_key($labels, $specs);
+    }
+    if ($scope === 'Opportunity') {
+        $translation['links'] = ['eliShowings' => 'Showing history'];
+    }
+    if ($scope === 'RealEstateProperty') {
+        $translation['links'] = ['eliListings' => 'Listings', 'eliLeases' => 'Leases'];
+    }
+    $write("i18n/en_US/$scope", $translation);
+    if ($isPublicRecord || $isInternal) {
+        $write("metadata/scopes/$scope", $isPublicRecord ? [
+            'entity' => true, 'object' => true, 'acl' => true, 'module' => 'EliIndustrialCRM',
+            'type' => 'Base', 'layouts' => true, 'tab' => true,
+        ] : ['entity' => true, 'module' => 'EliIndustrialCRM']);
+    }
+    if (!$isInternal) {
+        $names = array_keys($fields);
+        if (!$isPublicRecord) {
+            $base = match ($scope) {
+                'RealEstateProperty' => ['name', 'address', 'type', 'status', 'images', 'account', 'contacts', 'assignedUser', 'teams'],
+                'RealEstateRequest' => ['name', 'contact', 'status', 'assignedUser', 'teams'],
+                'Opportunity' => ['name', 'account', 'contacts', 'closeDate', 'amount', 'property', 'request', 'assignedUser', 'teams'],
+                'Meeting' => ['name', 'dateStart', 'dateEnd', 'status', 'parent', 'contacts', 'assignedUser', 'teams'],
+                'Account' => ['name', 'phoneNumber', 'emailAddress', 'billingAddress', 'website', 'description', 'assignedUser', 'teams'],
+                'Contact' => ['name', 'account', 'title', 'phoneNumber', 'emailAddress', 'address', 'description', 'assignedUser', 'teams'],
+            };
+            $names = array_merge($base, $names);
+        }
+        $groups = match ($scope) {
+            'RealEstateProperty' => [
+                'Overview' => ['name', 'address', 'type', 'eliOffering', 'eliAvailability', 'status', 'eliMatchCount'],
+                'Industrial specifications' => ['eliAvailableSf', 'eliBuildingSf', 'eliDivisibility', 'eliDivisibleMin',
+                    'eliDivisibleMax', ...array_keys($specs)],
+                'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
+                    'eliSaleBasis', 'eliTaxCam', 'eliTaxCamBasis', 'eliListingExpires'],
+            ],
+            'RealEstateRequest' => [
+                'Overview' => ['name', 'eliTransaction', 'propertyType', 'status', 'eliCompany', 'contact', 'eliMatchCount'],
+                'Matching criteria' => ['eliTowns', 'eliMinSf', 'eliMaxSf', ...array_keys($specs),
+                    'eliPreferences', 'eliBudget', 'eliBudgetBasis', 'eliBudgetHard', 'eliBudgetNotes', 'eliTiming'],
+            ],
+            default => [],
+        };
+        $remaining = array_diff($names, ['eliPriceDisplay', 'eliTownDisplay'], ...array_values($groups));
+        if ($remaining) {
+            $groups[$groups ? 'Record information' : 'Overview'] = array_values($remaining);
+        }
+        $panels = [];
+        foreach ($groups as $label => $groupFields) {
+            $cells = array_map(static fn (string $name): array => ['name' => $name], $groupFields);
+            $panels[] = ['label' => $label, 'rows' => array_chunk($cells, 2)];
+        }
+        $write("layouts/$scope/detail", $panels);
+        if (in_array($scope, ['RealEstateProperty', 'RealEstateRequest', 'Opportunity'], true)) {
+            $write("layouts/$scope/detailSmall", $panels);
+        }
+        if ($isPublicRecord) {
+            $write("metadata/clientDefs/$scope", ['controller' => 'controllers/record']);
+            $write("layouts/$scope/list", [['name' => 'name', 'link' => true], ['name' => 'property'], ['name' => 'assignedUser']]);
+        }
+    }
+}
+
+foreach ([
+    'RealEstateProperty' => ['name', 'eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliDriveIns', 'eliOffering',
+        'eliPriceDisplay', 'eliTownDisplay', 'eliAvailability', 'eliMatchCount'],
+    'RealEstateRequest' => ['name', 'propertyType', 'eliTransaction', 'eliMinSf', 'eliMaxSf', 'eliClearHeight', 'eliDocks',
+        'eliDriveIns', 'eliTowns', 'status', 'eliMatchCount'],
+    'Opportunity' => ['name', 'eliPipeline', 'eliStage', 'amount', 'eliCommissionAmount', 'closeDate', 'eliNextStep', 'property', 'request'],
+    'Account' => ['name', 'eliRole', 'phoneNumber', 'emailAddress', 'billingAddress',
+        'eliPropertyCount', 'eliPrimaryContactCount', 'eliContactCompleteness'],
+    'Contact' => ['name', 'eliRole', 'account', 'phoneNumber', 'emailAddress', 'eliContactCompleteness'],
+    'EliLease' => ['name', 'property', 'tenant', 'endsOn', 'startsOn', 'leasedSf'],
+] as $scope => $fields) {
+    $write("layouts/$scope/list", array_map(static fn ($field) =>
+        $field === 'name' ? ['name' => 'name', 'link' => true, 'width' => 24] : ['name' => $field], $fields));
+}
+$layoutLocation = [];
+foreach (['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'Meeting', 'Account', 'Contact'] as $scope) {
+    foreach (['detail', 'detailSmall', 'list'] as $layout) {
+        if (isset($files["$path/layouts/$scope/$layout.json"])) {
+            $layoutLocation[$scope][$layout] = ['module' => 'EliIndustrialCRM'];
+        }
+    }
+}
+$write('layouts/Opportunity/kanban', [
+    ['name' => 'name', 'link' => true],
+    ['name' => 'amount'],
+    ['name' => 'eliCommissionAmount'],
+    ['name' => 'closeDate'],
+    ['name' => 'eliNextStep'],
+    ['name' => 'property', 'link' => true],
+]);
+$write('layouts/Opportunity/relationships', ['documents', 'eliShowings']);
+$write('layouts/RealEstateProperty/relationships', ['eliListings', 'eliLeases', 'opportunities', 'documents']);
+$layoutLocation['Opportunity']['kanban'] = ['module' => 'EliIndustrialCRM'];
+$layoutLocation['Opportunity']['relationships'] = ['module' => 'EliIndustrialCRM'];
+$layoutLocation['RealEstateProperty']['relationships'] = ['module' => 'EliIndustrialCRM'];
+$write('metadata/app/layouts', $layoutLocation);
+$write('metadata/scopes/Opportunity', ['statusField' => 'eliStage', 'kanbanStatusIgnoreList' => []]);
+$write('metadata/entityDefs/Opportunity', array_replace_recursive(
+    $files["$path/metadata/entityDefs/Opportunity.json"],
+    ['fields' => ['amount' => ['view' => 'eli-industrial-crm:views/fields/opportunity-amount']]]
+));
+$write('metadata/clientDefs/Opportunity', [
+    'relationshipPanels' => ['eliShowings' => ['create' => false, 'select' => false,
+        'rowActionsView' => 'views/record/row-actions/relationship-no-unlink']],
+]);
+$write('metadata/dashlets/EliToday', [
+    'view' => 'eli-industrial-crm:views/today',
+    'options' => ['defaults' => ['title' => 'Today queue']],
+    'accessDataList' => [['inPortalDisabled' => true]],
+]);
+$write('metadata/app/defaultDashboardLayouts', [
+    'Standard' => [['name' => 'Today', 'layout' => [
+        ['id' => 'eli-today', 'name' => 'EliToday', 'x' => 0, 'y' => 0, 'width' => 4, 'height' => 6],
+    ]]],
+]);
+
+$write('metadata/scopes/EliWorkspace', ['tab' => true, 'module' => 'EliIndustrialCRM']);
+$write('metadata/scopes/EliAssistant', ['tab' => true, 'module' => 'EliIndustrialCRM']);
+$write('metadata/app/client', [
+    'cssList' => ['__APPEND__', 'client/custom/modules/eli-industrial-crm/res/branding.css'],
+    'favicon' => 'client/custom/modules/eli-industrial-crm/res/eli-192.png',
+    'faviconAlternate' => 'client/custom/modules/eli-industrial-crm/res/eli-192.png',
+]);
+$write('metadata/entityDefs/RealEstateProperty', array_replace_recursive(
+    $files["$path/metadata/entityDefs/RealEstateProperty.json"],
+    ['collection' => ['textFilterFields' => ['name', 'addressStreet', 'addressCity']]]
+));
+$write('metadata/entityDefs/RealEstateRequest', array_replace_recursive(
+    $files["$path/metadata/entityDefs/RealEstateRequest.json"],
+    ['fields' => ['propertyType' => ['default' => 'Warehouse']]]
+));
+$write('metadata/clientDefs/EliWorkspace', ['controller' => 'eli-industrial-crm:controllers/workspace']);
+$write('metadata/clientDefs/EliAssistant', [
+    'controller' => 'eli-industrial-crm:controllers/workspace',
+    'iconClass' => 'fas fa-magic',
+]);
+foreach (['EliReports' => 'fas fa-chart-bar', 'EliShowings' => 'fas fa-calendar-check'] as $scope => $icon) {
+    $write("metadata/scopes/$scope", ['tab' => true, 'module' => 'EliIndustrialCRM']);
+    $write("metadata/clientDefs/$scope", ['controller' => 'eli-industrial-crm:controllers/workspace', 'iconClass' => $icon]);
+}
+foreach (['Lead', 'Meeting', 'Call', 'Case', 'KnowledgeBaseArticle', 'Email', 'EliListing', 'EliLease', 'EliNote'] as $scope) {
+    $defs = ['viewSetupHandlers' => ['record/list' => ['__APPEND__', 'eli-industrial-crm:handlers/empty-list']]];
+    if (isset($custom[$scope])) {
+        $defs['controller'] = 'controllers/record';
+    }
+    if (in_array($scope, ['EliListing', 'EliLease'], true)) {
+        $defs['viewSetupHandlers']['list'] = ['__APPEND__', 'eli-industrial-crm:handlers/property-navigation'];
+    }
+    if ($scope === 'EliListing') {
+        $defs['filterList'] = ['sale', 'lease'];
+    }
+    if ($scope === 'EliLease') {
+        $defs['controller'] = 'eli-industrial-crm:controllers/leases';
+        $defs['filterList'] = ['current'];
+    }
+    if ($scope === 'Email') {
+        $defs['views'] = ['list' => 'eli-industrial-crm:views/demo-email-list'];
+    }
+    if (in_array($scope, ['Meeting', 'Call'], true)) {
+        $defs['views']['detail'] = 'eli-industrial-crm:views/demo-activity-detail';
+        $defs['modalViews']['detail'] = 'eli-industrial-crm:views/demo-activity-modal';
+    }
+    $write("metadata/clientDefs/$scope", $defs);
+}
+$write('metadata/selectDefs/EliListing', ['primaryFilterClassNameMap' => [
+    'sale' => Sale::class, 'lease' => Lease::class,
+]]);
+$write('metadata/selectDefs/EliLease', ['primaryFilterClassNameMap' => ['current' => Current::class]]);
+$write('metadata/clientDefs/Calendar', ['calendarView' => 'eli-industrial-crm:views/demo-calendar']);
+$write('i18n/en_US/Global', [
+    'scopeNames' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'RealEstateRequest' => 'Requirement',
+        'EliListing' => 'Listing', 'EliLease' => 'Lease', 'EliNote' => 'Working Note', 'Account' => 'Company',
+        'EliReports' => 'Reports', 'EliShowings' => 'Showings'],
+    'scopeNamesPlural' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'RealEstateRequest' => 'Requirements',
+        'EliListing' => 'Listings', 'EliLease' => 'Leases', 'EliNote' => 'Working Notes', 'Account' => 'Companies',
+        'EliReports' => 'Reports', 'EliShowings' => 'Showings'],
+]);
+
+foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'matchingProperties'] as $scope => $panel) {
+    $write("metadata/clientDefs/$scope", [
+        'controller' => 'controllers/record',
+        'views' => ['detail' => 'views/detail', 'edit' => 'eli-industrial-crm:views/industrial-edit',
+            'list' => 'eli-industrial-crm:views/industrial-list'],
+        'recordViews' => ['detail' => 'eli-industrial-crm:views/industrial-detail'] +
+            ($scope === 'RealEstateProperty' ? ['list' => 'eli-industrial-crm:views/property-list'] : []),
+        'filterList' => ['actual', 'completed'],
+        'viewSetupHandlers' => $scope === 'RealEstateProperty'
+            ? ['list' => ['__APPEND__', 'eli-industrial-crm:handlers/property-navigation']] : [],
+        'sidePanels' => ['detail' => [
+            ['name' => 'activities', 'label' => 'Activities', 'aclScope' => 'Activities',
+                'view' => 'crm:views/record/panels/activities'],
+            ['name' => 'history', 'label' => 'History', 'aclScope' => 'Activities',
+                'view' => 'crm:views/record/panels/history'],
+            ['name' => 'tasks', 'label' => 'Tasks', 'view' => 'crm:views/record/panels/tasks'],
+        ]],
+        'dynamicHandler' => null,
+        'dynamicLogic' => ['panels' => [$panel => ['visible' => ['conditionGroup' => [['type' => 'isTrue', 'attribute' => 'eliShowLegacyMatches']]]]]],
+    ]);
+}
+
+return $files;

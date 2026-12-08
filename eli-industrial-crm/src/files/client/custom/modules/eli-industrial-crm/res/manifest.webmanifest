@@ -1,0 +1,13 @@
+{
+    "name": "Eli CRM",
+    "short_name": "Eli CRM",
+    "start_url": "../../../../../#EliWorkspace",
+    "scope": "../../../../../",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#203747",
+    "icons": [
+        {"src": "eli-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "eli-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    ]
+}

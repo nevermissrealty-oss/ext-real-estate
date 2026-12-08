@@ -1,0 +1,1011 @@
+define('eli-industrial-crm:views/workspace', ['view'], View => {
+    const base = 'client/custom/modules/eli-industrial-crm/res/';
+
+    function element(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    }
+
+    return class extends View {
+        template = 'eli-industrial-crm:workspace';
+
+        data() {
+            return {assistant: !!this.options.assistant};
+        }
+
+        afterRender() {
+            for (const [rel, file] of [['stylesheet', 'workspace.css'], ['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'eli-180.png']]) {
+                const url = new URL(base + file, document.baseURI).href;
+                if (!Array.from(document.querySelectorAll('link')).some(link => link.href === url)) {
+                    const link = element('link');
+                    link.rel = rel;
+                    link.href = url;
+                    document.head.append(link);
+                }
+            }
+            this.panel = this.el.querySelector('.eli-panel');
+            this.status = this.el.querySelector('.eli-status');
+            for (const button of this.el.querySelectorAll('[data-panel]')) {
+                button.onclick = () => {
+                    this.options.recordId = null;
+                    this.openPanel(button.dataset.panel);
+                };
+            }
+            this.openPanel(this.options.panel || (this.options.assistant ? 'askAi' : 'overview'));
+        }
+
+        async openPanel(name) {
+            this.panel.replaceChildren();
+            this.notice('Loading…');
+            for (const button of this.el.querySelectorAll('[data-panel]')) {
+                button.setAttribute('aria-pressed', String(button.dataset.panel === name));
+            }
+            const generation = (this.generation || 0) + 1;
+            this.generation = generation;
+            const surface = element('div', null, 'eli-panel');
+            surface.dataset.workspacePanel = name;
+            const skeleton = element('div', null, 'eli-loading');
+            skeleton.setAttribute('aria-hidden', 'true');
+            this.panel.append(skeleton, surface);
+            this.panel.setAttribute('aria-busy', 'true');
+            try {
+                await this[name](surface);
+                if (this.generation === generation) this.notice('');
+            } catch (error) {
+                if (this.generation === generation) this.notice(this.errorMessage(error), true);
+            } finally {
+                skeleton.remove();
+                if (this.generation === generation) this.panel.removeAttribute('aria-busy');
+            }
+        }
+
+        notice(text, error = false) {
+            this.status.textContent = text;
+            this.status.dataset.error = String(error);
+        }
+
+        errorMessage(error) {
+            if (error?.status === 403) return 'You don’t have permission for this action. Ask your CRM admin.';
+            if (error?.status === 404) return 'This record isn’t available. Refresh and select it again.';
+            if (error?.status >= 500) return 'The CRM couldn’t complete that request. Refresh to check its status, then try again.';
+            const message = error?.getResponseHeader?.('X-Status-Reason') || error?.message;
+            return message && !/internal server error|[a-f0-9]{17,}|[a-z]+Id\b/i.test(message) ? message :
+                'The action couldn’t be completed. Check your selections and try again.';
+        }
+
+        get(path, query = {}) {
+            return this.workspaceRequest(Espo.Ajax.getRequest('EliWorkspace/' + path, query));
+        }
+
+        post(path, body) {
+            return this.workspaceRequest(Espo.Ajax.postRequest('EliWorkspace/' + path, body));
+        }
+
+        async workspaceRequest(request) {
+            try {
+                return await request;
+            } catch (error) {
+                if (error?.status && error.status !== 401) error.errorIsHandled = true;
+                throw error;
+            }
+        }
+
+        card(title) {
+            const card = element('section', null, 'eli-card');
+            card.append(element('h2', title));
+            return card;
+        }
+
+        pageHeading(section, title, detail) {
+            const heading = element('header', null, 'eli-page-heading');
+            heading.append(element('p', section, 'eli-eyebrow'), element('h2', title), element('p', detail));
+            return heading;
+        }
+
+        button(text, action, primary = false) {
+            const button = element('button', text, 'btn ' + (primary ? 'btn-primary' : 'btn-default'));
+            button.type = 'button';
+            button.onclick = async () => {
+                button.disabled = true;
+                this.notice('');
+                try {
+                    await action();
+                } catch (error) {
+                    this.notice(this.errorMessage(error), true);
+                } finally {
+                    button.disabled = false;
+                }
+            };
+            return button;
+        }
+
+        field(parent, title, type = 'input') {
+            const label = element('label', title, 'eli-field');
+            const control = element(type, null, 'form-control');
+            label.append(control);
+            parent.append(label);
+            return control;
+        }
+
+        async picker(parent, label, scope, searchable = false) {
+            const search = searchable ? this.field(parent, 'Search by property name or address') : null;
+            const control = this.field(parent, label, 'select');
+            const placeholder = element('option', 'Select a record');
+            placeholder.value = '';
+            control.append(placeholder);
+            const records = await this.get('choices', {scope});
+            for (const record of records) {
+                const option = element('option', searchable && record.address ? `${record.name} — ${record.address}` : record.name);
+                option.value = record.id;
+                control.append(option);
+            }
+            if (search) {
+                search.type = 'search';
+                const options = Array.from(control.options).slice(1);
+                search.oninput = () => {
+                    const selected = control.value;
+                    const query = search.value.trim().toLowerCase();
+                    control.replaceChildren(placeholder, ...options.filter(option => option.text.toLowerCase().includes(query)));
+                    control.value = Array.from(control.options).some(option => option.value === selected) ? selected : '';
+                };
+            }
+            return control;
+        }
+
+        async overview(parent) {
+            const summary = await this.get('summary');
+            const card = this.card('Industrial workspace');
+            card.append(element('p', 'Manage properties and requirements, review a listing inquiry, and prepare your next follow-up.'));
+            const actions = element('div', null, 'eli-actions');
+            for (const [scope, label] of Object.entries({
+                RealEstateProperty: 'Properties', RealEstateRequest: 'Requirements',
+                Contact: 'Contacts', Account: 'Companies', EliShowings: 'Showings',
+                Task: 'Tasks', Opportunity: 'Opportunities', EliNote: 'Working notes', EliReports: 'Reports',
+            })) {
+                const link = element('a', label, 'btn btn-default');
+                link.href = '#' + scope;
+                actions.append(link);
+            }
+            card.append(actions);
+            parent.append(card);
+            if (summary.fixtureCount === null) return;
+
+            const data = element('details', null, 'eli-card');
+            data.append(element('summary', 'Demo Tools · Admin only'));
+            data.append(element('p', `${summary.fixtureCount} registered fixture records.`));
+            data.append(element('p', 'Bussel demo guardrails: FAKE data only. Dry run is on, SMS is off, and approvals do not send.'));
+            const controls = element('div', null, 'eli-actions');
+            controls.append(this.button('Migration import', () => this.openPanel('migration'), true));
+            controls.append(this.button('Load FAKE fixtures', async () => {
+                const result = await this.post('seed', {});
+                await this.openPanel('overview');
+                this.notice(result.created ? 'FAKE fixtures loaded.' : 'FAKE fixtures already exist.');
+            }));
+            controls.append(this.button('Delete all FAKE data', async () => {
+                const phrase = `DELETE ${summary.fixtureCount} FAKE RECORDS`;
+                if (window.prompt(`This removes ${summary.fixtureCount} registered fixture records. Type ${phrase} to confirm.`) !== phrase) return;
+                const result = await this.post('cleanup', {count: summary.fixtureCount, confirmation: phrase});
+                await this.openPanel('overview');
+                this.notice(`${result.deleted} FAKE records deleted.`);
+            }));
+            data.append(controls);
+            parent.append(data);
+        }
+
+        async inquiry(parent) {
+            const card = this.card('Record a FAKE listing inquiry');
+            const listing = await this.picker(card, 'Listing', 'EliListing');
+            const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest');
+            const recipient = await this.picker(card, 'FAKE contact', 'Contact');
+            const message = this.field(card, 'Inquiry details', 'textarea');
+            message.rows = 4;
+            const submissionId = crypto.randomUUID();
+            const submit = this.button('Request approval', async () => {
+                if (!listing.value || !recipient.value || !message.value.trim()) {
+                    throw new Error('Select a listing and enter a synthetic recipient and inquiry details.');
+                }
+                const result = await this.post('inquiry', {
+                    submissionId, listingId: listing.value, requirementId: requirement.value,
+                     contactId: recipient.value, message: message.value,
+                });
+                this.notice(result.replayed ? 'This inquiry already has one workflow and draft.' : 'Inquiry recorded. Draft ready for review.');
+                for (const field of [listing, requirement, recipient, message]) field.disabled = true;
+                const draft = element('a', 'Open approval draft', 'btn btn-primary');
+                draft.href = '#EliWorkspace/draft/id=' + result.draftId;
+                submit.replaceWith(draft);
+            }, true);
+            card.append(submit);
+            parent.append(card);
+        }
+
+        async askAi(parent) {
+            const dedicated = this.options.assistant;
+            const card = this.card('Ask AI');
+            const context = dedicated ? element('div') : card;
+            if (dedicated) {
+                card.className = 'eli-assist-intro';
+                const greeting = card.querySelector('h2');
+                const lead = element('span', 'Hello, Eli.', 'eli-assist-gradient');
+                greeting.replaceChildren(lead, ' What’s next?');
+                card.prepend(element('p', 'BUSSEL ASSIST / INDUSTRIAL CRE', 'eli-assist-eyebrow'));
+                card.append(element('p', 'Find a property fit, understand the tradeoffs, or prepare the next step.'));
+            } else {
+                card.append(element('p', 'Read-only answers from your CRM. Choose a topic or use local AI to route a question.'));
+            }
+            const kind = this.field(context, 'Topic', 'select');
+            for (const [value, label] of [['matches', 'Find matching properties'], ['explain', 'Explain a property match'], ['tasks', 'My open follow-ups']]) {
+                const option = element('option', label);
+                option.value = value;
+                kind.append(option);
+            }
+            const composer = dedicated ? element('div', null, 'eli-assist-composer') : card;
+            const question = dedicated ? element('textarea', null, 'eli-assist-prompt') : this.field(card, 'Optional question for local AI');
+            question.placeholder = dedicated ? 'Ask about a property, requirement, or follow-up…' : 'Why did this warehouse fail?';
+            question.maxLength = 300;
+            const requirement = await this.picker(context, 'Requirement', 'RealEstateRequest');
+            const property = await this.picker(context, 'Property', 'RealEstateProperty');
+            const output = element('div', null, 'eli-panel');
+            if (dedicated) output.setAttribute('aria-live', 'polite');
+            kind.onchange = () => {
+                requirement.parentElement.hidden = kind.value === 'tasks';
+                property.parentElement.hidden = kind.value !== 'explain';
+                output.replaceChildren();
+            };
+            kind.onchange();
+            const answerQuestion = async () => {
+                if (kind.value !== 'tasks' && !requirement.value) throw new Error('Select a requirement first.');
+                if (kind.value === 'explain' && !property.value) throw new Error('Select a property to explain.');
+                const answer = await this.post('assistant-ask', {
+                    kind: kind.value, requirementId: requirement.value, propertyId: property.value,
+                });
+                output.replaceChildren();
+                if (answer.kind === 'tasks') {
+                    output.append(element('h2', `${answer.total} open follow-ups`),
+                        element('p', `Assigned to ${answer.assignee || 'the signed-in user'}.`));
+                    for (const task of answer.tasks) {
+                        const link = element('a', `${task.name} · ${task.due || 'No due date'}`);
+                        link.href = '#Task/view/' + task.id;
+                        output.append(link);
+                    }
+                    const create = element('a', 'Create task', 'btn btn-primary');
+                    create.href = '#Task/create';
+                    output.append(create);
+                    return;
+                }
+                if (answer.missingCriteria.length) {
+                    output.append(element('p', answer.missingCriteria.join(' ')));
+                    return;
+                }
+                this.renderMatches(output, answer);
+            };
+            const getAnswer = this.button('Get answer', answerQuestion, true);
+            let pendingTopic = null;
+            let lastTopic = null;
+            let busy = false;
+            const history = [];
+            const conversation = element('div', null, 'eli-assist-thread');
+            conversation.setAttribute('role', 'log');
+            let previousEvidence = '';
+            const chooseRecord = (select, text) => {
+                const query = text.toLocaleLowerCase();
+                const records = Array.from(select.options).filter(option => option.value);
+                const hits = records.filter(option => {
+                    const name = option.text.toLocaleLowerCase().replace(/^fake /, '');
+                    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, 'u').test(query);
+                });
+                if (hits.length === 1) select.value = hits[0].value;
+                if (hits.length > 1) select.value = '';
+                return records;
+            };
+            const search = async (text, topic = null) => {
+                const query = text.toLocaleLowerCase();
+                const selected = topic || (/\b(follow[- ]?ups?|tasks?|overdue)\b/.test(query) ? 'tasks' :
+                    /\b(why|failed|explain|rejected)\b/.test(query) ? 'explain' :
+                    /\b(match\w*|fit|eligible|shortlist)\b/.test(query) ? 'matches' :
+                    pendingTopic || (/\b(those|them|these|that one)\b/.test(query) ? lastTopic : null));
+                if (!selected) {
+                    const result = await this.post('assistant-ask', {kind: 'search', query: text});
+                    output.replaceChildren(element('h2', `${result.total} CRM results`));
+                    for (const record of result.records) {
+                        const link = element('a', `${record.name} · ${record.label}`);
+                        link.href = `#${record.scope}/view/${record.id}`;
+                        output.append(link);
+                    }
+                    if (!result.total) output.append(element('p', 'No records found. Try a name, address, or town.'));
+                    return;
+                }
+                const next = selected;
+                if (next !== pendingTopic && next !== lastTopic && next !== 'explain') {
+                    requirement.value = '';
+                    property.value = '';
+                }
+                pendingTopic = next;
+                kind.value = next;
+                kind.onchange();
+                if (next !== 'tasks') {
+                    const needs = [[requirement, 'requirement'], ...(next === 'explain' ? [[property, 'property']] : [])];
+                    const missing = [];
+                    for (const [select, label] of needs) {
+                        const records = chooseRecord(select, text);
+                        if (!select.value && records.length === 1) select.value = records[0].value;
+                        if (!select.value) {
+                            const examples = records.slice(0, 3).map(record => record.text).join(', ');
+                            missing.push(`Which ${label}? ${examples ? `Type its name, for example: ${examples}.` : `There are no ${label} records available.`}`);
+                        }
+                    }
+                    if (missing.length) {
+                        output.replaceChildren(...missing.map(message => element('p', message)));
+                        return;
+                    }
+                }
+                await answerQuestion();
+                lastTopic = next;
+                pendingTopic = null;
+            };
+            const send = async (text, topic = null) => {
+                if (busy) return;
+                busy = true;
+                question.value = '';
+                starters.hidden = true;
+                const turn = element('section', null, 'eli-assist-turn');
+                turn.append(element('p', text, 'eli-assist-message-user'));
+                const reply = element('div', 'Checking the CRM…', 'eli-assist-message-reply');
+                turn.append(reply);
+                conversation.append(turn);
+                try {
+                    output.replaceChildren();
+                    await search(text, topic);
+                    const evidence = Array.from(output.children, node => node.textContent).join('\n').trim().slice(0, 7000);
+                    const records = [...output.childNodes];
+                    reply.replaceChildren();
+                    if (pendingTopic) {
+                        reply.append(...records);
+                        return;
+                    }
+                    if (lastTopic) {
+                        previousEvidence = evidence;
+                        reply.append(...records);
+                        lastTopic = pendingTopic = null;
+                        return;
+                    }
+                    const noResults = /^0 CRM results/.test(evidence);
+                    const context = noResults && previousEvidence ? previousEvidence : evidence;
+                    if (!noResults) previousEvidence = evidence;
+                    if (!noResults) {
+                        const sources = element('details', null, 'eli-assist-sources');
+                        sources.append(element('summary', 'CRM records and evidence'), ...records);
+                        reply.append(sources);
+                    }
+                    const response = element('p', 'Preparing an answer…');
+                    reply.prepend(response);
+                    try {
+                        const answer = await this.localChat(history, text, context);
+                        response.textContent = answer;
+                        history.push({role: 'user', content: text}, {role: 'assistant', content: answer.slice(0, 2000)});
+                        if (history.length > 10) history.splice(0, 2);
+                    } catch {
+                        response.textContent = 'Direct CRM search still works. AI answers and drafting are offline. Ask your admin to start Ollama with qwen2.5:7b on the CRM host.';
+                        const sources = reply.querySelector('details');
+                        if (sources) sources.open = true;
+                        else reply.append(...records);
+                    }
+                } catch (error) {
+                    reply.textContent = this.errorMessage(error);
+                } finally {
+                    busy = false;
+                    if (conversation.isConnected) question.focus();
+                }
+            };
+            const route = this.button(dedicated ? '↑' : 'Choose topic with local AI', async () => {
+                const text = question.value.trim();
+                if (!text) throw new Error('Enter a search first.');
+                if (dedicated) {
+                    await send(text);
+                    return;
+                }
+                kind.value = await this.localAction(question.value, ['matches', 'explain', 'tasks']);
+                kind.onchange();
+                this.notice('Topic selected. Check it and choose any related records.');
+            }, dedicated);
+            context.append(getAnswer);
+            if (!dedicated) {
+                card.append(route);
+                parent.append(card, output);
+                return;
+            }
+            const starters = element('div', null, 'eli-assist-starters');
+            starters.append(element('h3', 'Try asking'));
+            const prompts = [
+                ['matches', 'Find properties for a requirement', 'See what fits the recorded industrial specs.'],
+                ['explain', 'Explain why a warehouse didn’t match', 'Check failed and missing specs before price.'],
+                ['tasks', 'Show my open follow-ups', 'See what’s due and open the task directly.'],
+            ];
+            for (const [index, [value, label, subtitle]] of prompts.entries()) {
+                const starter = this.button('', async () => {
+                    await send(label, value);
+                });
+                starter.className = 'eli-assist-starter';
+                const description = element('span', null, 'eli-assist-starter-text');
+                description.append(element('strong', label), element('span', subtitle));
+                const arrow = element('span', '→', 'eli-assist-arrow');
+                arrow.setAttribute('aria-hidden', 'true');
+                starter.append(element('span', `0${index + 1}`, 'eli-assist-index'), description, arrow);
+                starters.append(starter);
+            }
+            question.rows = 1;
+            question.setAttribute('aria-label', 'Search Bussel Assist');
+            route.setAttribute('aria-label', 'Search');
+            route.title = 'Search';
+            route.classList.add('eli-assist-send');
+            question.onkeydown = event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                    event.preventDefault();
+                    route.click();
+                }
+            };
+            const actions = element('div', null, 'eli-assist-composer-actions');
+            actions.append(element('span', 'Search your CRM', 'eli-assist-search-hint'), route);
+            composer.append(question, actions);
+            const bottom = element('div', null, 'eli-assist-bottom');
+            bottom.append(composer, element('p', 'Ask AI is read-only. Proposed changes require approval. Nothing sends automatically.'));
+            parent.classList.add('eli-assist-conversation');
+            parent.append(card, starters, conversation, bottom);
+        }
+
+        async localChat(history, question, evidence) {
+            const response = await this.post('assistant-ai', {mode: 'chat', history, question, evidence});
+            if (!response.available) throw new Error('AI answers are offline.');
+            return response.content;
+        }
+
+        async doIt(parent) {
+            const card = this.card('Let AI Do It');
+            if (this.options.assistant) card.classList.add('eli-assist-intro');
+            const summary = await this.get('summary');
+            card.append(element('p', summary.approver ?
+                'Prepare a follow-up task or a shortlist draft for the Approval Queue.' :
+                'Prepare a follow-up task. The configured approver can prepare shortlist drafts.'));
+            const kind = this.field(card, 'Action', 'select');
+            for (const [value, label] of [['task', 'Create a follow-up task'], ...(summary.approver ? [['shortlist', 'Prepare a shortlist draft']] : [])]) {
+                const option = element('option', label);
+                option.value = value;
+                kind.append(option);
+            }
+            if (summary.approver) {
+                const instruction = this.field(card, 'Optional instruction for local AI');
+                instruction.placeholder = 'Prepare a shortlist for review';
+                instruction.maxLength = 300;
+                card.append(this.button('Choose action with local AI', async () => {
+                    if (!instruction.value.trim()) throw new Error('Enter an instruction first.');
+                    kind.value = await this.localAction(instruction.value, ['task', 'shortlist']);
+                    kind.onchange();
+                    this.notice('Action selected. Fill in the details and preview it.');
+                }));
+            }
+            const property = await this.picker(card, 'Property', 'RealEstateProperty');
+            const title = this.field(card, 'Task title');
+            const due = this.field(card, 'Due date');
+            due.type = 'date';
+            const requirement = await this.picker(card, 'Requirement', 'RealEstateRequest');
+            const recipient = this.field(card, 'Synthetic recipient');
+            recipient.type = 'email';
+            recipient.placeholder = 'demo@example.invalid';
+            const output = element('div', null, 'eli-panel');
+            const invalidate = () => output.replaceChildren();
+            for (const field of [property, title, due, requirement, recipient]) field.oninput = invalidate;
+            kind.onchange = () => {
+                for (const field of [property, title, due]) field.parentElement.hidden = kind.value !== 'task';
+                for (const field of [requirement, recipient]) field.parentElement.hidden = kind.value !== 'shortlist';
+                invalidate();
+            };
+            kind.onchange();
+            card.append(this.button('Preview action', async () => {
+                const input = {kind: kind.value, propertyId: property.value, title: title.value, due: due.value,
+                    requirementId: requirement.value, recipient: recipient.value, requestId: crypto.randomUUID()};
+                const proposal = await this.post('assistant-preview', input);
+                const preview = this.card(proposal.title);
+                if (proposal.kind === 'task') {
+                    preview.append(element('p', `Assign to me · ${property.selectedOptions[0].textContent} · Due ${proposal.due}`));
+                } else {
+                    preview.append(element('p', `To: ${proposal.recipient}`), element('p', proposal.body, 'eli-draft-body'));
+                }
+                const controls = element('div', null, 'eli-actions');
+                controls.append(this.button('Discard', invalidate));
+                controls.append(this.button(proposal.kind === 'task' ? 'Approve and create task' : 'Add draft to Approval Queue', async () => {
+                    const result = await this.post('assistant-apply', {...input, token: proposal.token, expires: proposal.expires});
+                    if (result.type === 'Task') {
+                        location.hash = '#Task/view/' + result.id;
+                    } else {
+                        const link = element('a', 'Open shortlist in Approval Queue', 'btn btn-primary');
+                        link.href = '#EliWorkspace/draft/id=' + result.id;
+                        output.replaceChildren(element('p', 'Draft queued for review. Nothing sent.'), link);
+                    }
+                }, true));
+                preview.append(controls);
+                output.replaceChildren(preview);
+            }, true));
+            parent.append(card, output);
+        }
+
+        async localAction(text, allowed) {
+            let value;
+            try {
+                const mode = allowed.includes('task') ? 'action' : 'ask';
+                const response = await this.post('assistant-ai', {mode, question: text});
+                value = JSON.parse(response.content).action;
+            } catch {
+                throw new Error('AI drafting is offline. Choose the action manually. Ask your admin to start Ollama with qwen2.5:7b on the CRM host.');
+            }
+            if (!allowed.includes(value)) throw new Error('That request is not supported yet.');
+            return value;
+        }
+
+        async migration(parent) {
+            const card = this.card('Migration import');
+            card.append(element('p', 'Preview multiple synthetic CSV exports together. Existing records are skipped; nothing is updated or merged.'));
+            const source = this.field(card, 'Source', 'select');
+            for (const [key, label] of [['ghl', 'GoHighLevel'], ['salesforce', 'Salesforce']]) {
+                const option = element('option', label);
+                option.value = key;
+                source.append(option);
+            }
+            const namespace = this.field(card, 'Stable source account or organization key');
+            namespace.placeholder = 'demo-organization';
+            const upload = this.field(card, 'Export CSV files (select multiple)');
+            upload.type = 'file';
+            upload.accept = '.csv,text/csv';
+            upload.multiple = true;
+            const selectors = element('div');
+            const result = element('div', null, 'eli-panel');
+            const choices = new Map();
+            const kinds = ['companies', 'contacts', 'properties', 'requirements', 'listings', 'opportunities', 'tasks', 'notes'];
+            upload.onchange = () => {
+                choices.clear();
+                selectors.replaceChildren();
+                result.replaceChildren();
+                for (const file of upload.files) {
+                    const choice = this.field(selectors, file.name, 'select');
+                    const blank = element('option', 'Select record type');
+                    blank.value = '';
+                    choice.append(blank);
+                    for (const kind of kinds) {
+                        const option = element('option', kind[0].toUpperCase() + kind.slice(1));
+                        option.value = kind;
+                        choice.append(option);
+                    }
+                    const hint = file.name.toLowerCase().replace(/[^a-z]/g, '');
+                    choice.value = kinds.find(kind => hint.includes(kind) || hint.includes(kind.slice(0, -1))) ??
+                        (hint.includes('account') ? 'companies' : '');
+                    choice.onchange = () => result.replaceChildren();
+                    choices.set(file, choice);
+                }
+            };
+            source.onchange = namespace.oninput = () => result.replaceChildren();
+            const preview = async payload => {
+                const data = await this.post('import-preview', payload);
+                if (!result.isConnected) return;
+                result.replaceChildren();
+                const mappings = this.card('Review field mappings');
+                const selections = {};
+                let currentToken = data.previewToken;
+                const invalidate = () => {
+                    currentToken = null;
+                    confirmation.disabled = true;
+                    this.notice('Mapping changed. Preview again before importing.');
+                };
+                for (const [kind, definition] of Object.entries(data.files)) {
+                    mappings.append(element('h3', kind));
+                    selections[kind] = {};
+                    for (const field of definition.fields) {
+                        const select = this.field(mappings, field, 'select');
+                        const empty = element('option', 'Skip column');
+                        empty.value = '';
+                        select.append(empty);
+                        for (const header of definition.headers) {
+                            const option = element('option', header);
+                            option.value = header;
+                            select.append(option);
+                        }
+                        select.value = definition.mapping[field] ?? '';
+                        select.onchange = invalidate;
+                        selections[kind][field] = select;
+                    }
+                }
+                const actions = element('div', null, 'eli-actions');
+                actions.append(this.button('Preview revised mappings', () => {
+                    const files = payload.files.map(file => ({...file, mapping: Object.fromEntries(
+                        Object.entries(selections[file.kind]).filter(([, select]) => select.value)
+                            .map(([field, select]) => [field, select.value])
+                    )}));
+                    return preview({...payload, files});
+                }));
+                actions.append(this.button('Download header schema for local AI', () => {
+                    const json = JSON.stringify(data.files, null, 2);
+                    const url = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
+                    const link = element('a');
+                    link.href = url;
+                    link.download = 'eli-import-headers.json';
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }));
+                mappings.append(actions);
+                const suggestions = this.field(mappings, 'Load local AI mapping suggestions (optional JSON)');
+                suggestions.type = 'file';
+                suggestions.accept = '.json,application/json';
+                suggestions.onchange = async () => {
+                    try {
+                        const suggested = JSON.parse(await suggestions.files[0].text());
+                        for (const [kind, proposal] of Object.entries(suggested)) {
+                            const controls = selections[kind];
+                            if (!controls) continue;
+                            for (const [field, header] of Object.entries(proposal)) {
+                                const control = Object.hasOwn(controls, field) ? controls[field] : null;
+                                if (control && !control.value && Array.from(control.options).some(option => option.value === header)) {
+                                    control.value = header;
+                                }
+                            }
+                        }
+                        invalidate();
+                    } catch {
+                        this.notice('Could not read the AI mapping JSON.', true);
+                    }
+                };
+                const review = this.card('Batch preview');
+                let ready = 0;
+                for (const [kind, counts] of Object.entries(data.counts)) {
+                    ready += counts.create;
+                    review.append(element('p', `${kind}: ${counts.create} create · ${counts.skip} skip · ${counts.review} need review`));
+                }
+                const details = element('details');
+                details.append(element('summary', 'Review individual records and relationships'));
+                for (const row of data.rows) {
+                    const title = row.values.name || row.values.lastName || row.externalId;
+                    details.append(element('p', `${row.kind} row ${row.row} · ${row.action} · ${title}: ${[...row.errors, ...row.warnings].join(' ')}`));
+                    const fields = Object.entries({...row.values, ...row.references}).map(([key, value]) => `${key}: ${value}`).join(' · ');
+                    details.append(element('p', fields));
+                }
+                review.append(details);
+                const confirmation = this.button(`Import ${ready} FAKE records`, async () => {
+                    if (!currentToken || !window.confirm('Confirm that these exports contain synthetic data only. Create eligible records and skip all other rows?')) return;
+                    const imported = await this.post('import-apply', {...payload, previewToken: currentToken, synthetic: true});
+                    result.replaceChildren();
+                    this.notice(`${Object.values(imported).reduce((total, counts) => total + counts.create, 0)} FAKE records imported.`);
+                }, true);
+                confirmation.disabled = !ready;
+                review.append(confirmation);
+                result.append(review, mappings);
+            };
+            card.append(selectors, this.button('Preview batch', async () => {
+                if (!choices.size || !namespace.value.trim() || Array.from(choices.values()).some(choice => !choice.value)) {
+                    throw new Error('Enter the source key and select a record type for each file.');
+                }
+                if (Array.from(choices.keys()).reduce((size, file) => size + file.size, 0) > 2000000) {
+                    throw new Error('The batch exceeds 2 MB.');
+                }
+                const files = await Promise.all(Array.from(choices, async ([file, choice]) => ({kind: choice.value, csv: await file.text()})));
+                await preview({source: source.value, namespace: namespace.value.trim(), files});
+            }, true));
+            parent.append(card, result);
+        }
+
+        async matcher(parent) {
+            const card = element('div', null, 'eli-card eli-panel-controls');
+            const picker = await this.picker(card, 'Requirement', 'RealEstateRequest');
+            if (this.options.recordId) picker.value = this.options.recordId;
+            const output = element('div', null, 'eli-panel');
+            output.append(element('p', 'Choose a requirement and run the matcher to review property fit.', 'eli-empty'));
+            card.append(this.button('Find matching properties', async () => {
+                if (!picker.value) throw new Error('Select a requirement.');
+                const requirementId = picker.value;
+                const result = await this.get('matches', {id: requirementId});
+                output.replaceChildren();
+                if (result.missingCriteria.length) {
+                    output.append(element('p', result.missingCriteria.join(' ')));
+                    return;
+                }
+                this.renderMatches(output, result, requirementId);
+            }, true));
+            parent.append(this.pageHeading('Requirements / Matcher', 'Match requirements',
+                'Hard filters first. Verified price is used only after fit.'), card, output);
+        }
+
+        async showing(parent) {
+            const card = this.card('Record showing');
+            card.append(element('p', 'Save the showing in the CRM only. No calendar invitation is sent.'));
+            const property = await this.picker(card, 'Property', 'RealEstateProperty', true);
+            if (this.options.recordId) property.value = this.options.recordId;
+            const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest');
+            const opportunity = await this.picker(card, 'Opportunity (optional)', 'Opportunity');
+            const attendee = await this.picker(card, 'FAKE attendee (optional)', 'Contact');
+            const start = this.field(card, 'Starts (local time, MM/DD/YYYY)');
+            const duration = this.field(card, 'Duration in minutes');
+            duration.type = 'number';
+            duration.min = '1';
+            duration.max = '480';
+            duration.value = '30';
+            const feedback = this.field(card, 'Outcome / feedback (optional)', 'textarea');
+            const followUp = this.field(card, 'Follow-up task due (optional)');
+            for (const input of [start, followUp]) input.type = 'datetime-local';
+            const suggestedStart = this.options.showingStart;
+            if (typeof suggestedStart === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(suggestedStart)) {
+                const time = new Date(suggestedStart.replace(' ', 'T') + 'Z');
+                const local = new Date(time.getTime() - time.getTimezoneOffset() * 60000);
+                if (!Number.isNaN(local.getTime())) start.value = local.toISOString().slice(0, 16);
+            }
+            card.append(this.button('Save showing', async () => {
+                if (!property.value || !start.value || !duration.value || !duration.checkValidity()) {
+                    throw new Error('Select a property, enter the start time, and set a duration from 1 to 480 minutes.');
+                }
+                const starts = new Date(start.value);
+                const ends = new Date(starts.getTime() + duration.valueAsNumber * 60000);
+                const result = await this.post('showing', {
+                    propertyId: property.value, requirementId: requirement.value, opportunityId: opportunity.value,
+                    contactId: attendee.value,
+                    start: starts.toISOString(), end: ends.toISOString(), feedback: feedback.value,
+                    followUp: followUp.value ? new Date(followUp.value).toISOString() : '',
+                });
+                location.hash = '#Meeting/view/' + result.showingId;
+            }, true));
+            parent.append(card);
+        }
+
+        async showings(parent) {
+            parent.append(this.pageHeading('Activities / Showings', 'Showings',
+                'Review property visits recorded in the CRM. No invitations are sent.'));
+            const record = element('a', 'Record showing', 'btn btn-primary');
+            record.href = '#EliWorkspace/showing';
+            const actions = element('div', null, 'eli-actions');
+            actions.append(record);
+            parent.append(actions);
+            const showings = await this.get('showings');
+            if (!showings.length) {
+                parent.append(element('p', 'No showings recorded yet. Record a visit once the time is confirmed.', 'eli-empty'));
+            }
+            for (const showing of showings) {
+                const card = element('article', null, 'eli-card');
+                const link = element('a', showing.name);
+                link.href = '#Meeting/view/' + showing.id;
+                const date = showing.start ? new Date(showing.start.replace(' ', 'T') + 'Z') : null;
+                card.append(link, element('p', `${date?.toLocaleString('en-US') ?? 'Date not entered'} · ${showing.status}`));
+                parent.append(card);
+            }
+        }
+
+        renderMatches(output, result, requirementId = null) {
+            const groups = [
+                ['Matches', result.matches],
+                ['Near misses — verify', result.rejected.filter(row => !row.failed.length && row.missing.length)],
+                ['Excluded', result.rejected.filter(row => row.failed.length || !row.missing.length)],
+            ];
+            const sections = [];
+            if (requirementId) {
+                const filters = element('div', null, 'eli-match-filters');
+                filters.setAttribute('role', 'group');
+                filters.setAttribute('aria-label', 'Match result groups');
+                output.append(filters);
+                for (const [index, [label, rows]] of groups.entries()) {
+                    const filter = this.button(`${label} (${rows.length})`, () => {
+                        for (const [i, section] of sections.entries()) {
+                            section.hidden = i !== index;
+                            filters.children[i].setAttribute('aria-pressed', String(i === index));
+                        }
+                    });
+                    filter.setAttribute('aria-pressed', String(index === 0));
+                    filters.append(filter);
+                }
+            }
+            for (const [index, [label, rows]] of groups.entries()) {
+                const section = element('section', null, 'eli-match-section');
+                section.hidden = Boolean(requirementId) && index !== 0;
+                section.append(element('h2', `${label} (${rows.length})`));
+                if (!rows.length) section.append(element('p', 'No properties in this group.', 'eli-empty'));
+                for (const match of rows) {
+                    const card = this.matchCard(match);
+                    if (requirementId && match.eligible) {
+                        const create = this.button('Create opportunity', async () => {
+                            if (!window.confirm(`Create an opportunity for ${match.name}?`)) return;
+                            const deal = await this.post('convert', {requirementId, propertyId: match.id});
+                            const link = element('a', 'Opportunity created — open record');
+                            link.href = '#Opportunity/view/' + deal.id;
+                            create.replaceWith(link);
+                            this.notice(deal.replayed ? 'This opportunity already exists.' : 'Opportunity created.');
+                        }, true);
+                        card.querySelector('.eli-match-header').append(create);
+                    }
+                    section.append(card);
+                }
+                sections.push(section);
+                output.append(section);
+            }
+        }
+
+        matchCard(match) {
+            const card = element('article', null, 'eli-card eli-match-card');
+            const title = element('a', match.name);
+            title.href = '#RealEstateProperty/view/' + match.id;
+            const heading = element('h3');
+            heading.append(title);
+            const header = element('div', null, 'eli-match-header');
+            header.append(element('span', match.rank ? String(match.rank).padStart(2, '0') : '—', 'eli-chip eli-match-rank'), heading);
+            card.append(header);
+            const prices = (match.prices || []).map(({amount, basis}) =>
+                new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format(amount) +
+                ({'USD/SF/year': '/SF/yr', 'USD/month': '/mo', 'USD/year': '/yr', 'USD/SF': '/SF', 'USD total': ' total'}[basis] || ' · basis missing'));
+            card.append(element('p', [
+                match.town || 'Town: Missing', match.offering || 'Offering: Missing',
+                match.availability || 'Availability: Missing',
+                match.status,
+                `Clear height: ${match.clearHeight == null ? 'Missing' : `${match.clearHeight} ft`}`,
+                prices.join(' · ') || 'Price: Not entered',
+            ].filter(Boolean).join(' · '), 'eli-match-specs'));
+            const headlineReasons = match.eligible ? match.passed : [...match.failed, ...match.missing];
+            if (headlineReasons.length) {
+                card.append(element('p', headlineReasons.slice(0, 3).join(' '), 'eli-match-specs'));
+            }
+            card.append(element('p', match.eligible ? 'Next: review the property or create an opportunity in the requirement matcher.' :
+                match.failed.length ? 'Next: review failed criteria before reconsidering.' : 'Next: verify missing information on the property.'));
+            const reasonsBox = element('details', null, 'eli-match-reasons');
+            reasonsBox.append(element('summary', 'Why this result'));
+            reasonsBox.open = !match.eligible;
+            for (const [label, reasons] of [['Pass', match.passed], ['Failed', match.failed], ['Missing', match.missing], ['Review', match.warnings]]) {
+                if (!reasons.length) continue;
+                const list = element('ul');
+                for (const reason of reasons) list.append(element('li', reason));
+                reasonsBox.append(element('strong', label), list);
+            }
+            card.append(reasonsBox);
+            return card;
+        }
+
+        async queue(parent) {
+            const summary = await this.get('summary');
+            parent.append(this.pageHeading('Workspace / Approval', 'Approval Queue', `Approver: ${summary.approverName || 'Not configured'}`));
+            const guardrails = element('div', null, 'eli-approval-guard');
+            guardrails.append(element('span', 'Dry run', 'eli-chip'), element('span', 'SMS off', 'eli-chip'),
+                element('p', 'Approval records a decision only. No email, SMS, or calendar invite is sent.'));
+            if (!summary.approver) guardrails.append(element('p', 'Read-only. Request approval from Listing inquiry.'));
+            parent.append(guardrails);
+            const records = await this.get('queue');
+            const drafts = this.options.recordId ? records.filter(draft => draft.id === this.options.recordId) : records;
+            if (this.options.recordId) {
+                parent.append(this.button('Show all drafts', () => {
+                    this.options.recordId = null;
+                    return this.openPanel('queue');
+                }));
+            }
+            drafts.sort((a, b) => Number(b.status === 'Pending review') - Number(a.status === 'Pending review'));
+            if (!drafts.length) parent.append(element('p', 'There are no drafts to review.'));
+            for (const draft of drafts) {
+                const card = this.card(draft.property);
+                card.classList.add('eli-draft-card');
+                const meta = element('div', null, 'eli-draft-meta');
+                meta.append(element('span', draft.status, 'eli-chip'), element('span', `Revision ${draft.revision}`));
+                card.prepend(meta);
+                card.append(element('p', `To: ${draft.recipient}`), element('p', `Inquiry: ${draft.inquiry}`));
+                const subject = this.field(card, 'Subject');
+                subject.value = draft.subject;
+                subject.readOnly = !summary.approver;
+                const body = this.field(card, 'Draft', 'textarea');
+                body.value = draft.body;
+                body.rows = 5;
+                body.readOnly = !summary.approver;
+                const actions = element('div', null, 'eli-actions');
+                for (const [label, decision] of [['Save edit', 'Edit'], ['Reject', 'Reject'], ['Approve dry run', 'Approve']]) {
+                    if (!summary.approver) break;
+                    if (decision !== 'Edit' && draft.status !== 'Pending review') continue;
+                    actions.append(this.button(label, async () => {
+                        if (decision !== 'Edit' && (subject.value !== draft.subject || body.value !== draft.body)) {
+                            throw new Error('Save your edit before deciding on this revision.');
+                        }
+                        const updated = await this.post('decision', {
+                            id: draft.id, revision: draft.revision, decision, subject: subject.value, body: body.value,
+                        });
+                        await this.openPanel('queue');
+                        this.notice(updated.status + ' — no message sent.');
+                    }, decision === 'Approve'));
+                }
+                card.append(actions);
+                parent.append(card);
+            }
+        }
+
+        async reports(parent) {
+            const card = element('div', null, 'eli-card eli-panel-controls');
+            const kind = this.field(card, 'Report type', 'select');
+            const kinds = {
+                property: ['Client property spec sheet', 'RealEstateProperty'], shortlist: ['Requirement shortlist', 'RealEstateRequest'],
+                landlord: ['Landlord activity', 'EliListing'], missing: ['Missing data'], pipeline: ['Pipeline'], commission: ['Internal commission report'],
+            };
+            for (const [value, [label]] of Object.entries(kinds)) {
+                const option = element('option', label);
+                option.value = value;
+                kind.append(option);
+            }
+            const record = element('div');
+            card.append(record);
+            const output = element('div', null, 'eli-report-preview');
+            const refresh = async () => {
+                record.replaceChildren();
+                output.replaceChildren();
+                const scope = kinds[kind.value][1];
+                if (scope) await this.picker(record, 'Record', scope);
+            };
+            kind.onchange = () => refresh().catch(error => this.notice(this.errorMessage(error), true));
+            await refresh();
+            card.append(this.button('Preview report', async () => {
+                const id = record.querySelector('select')?.value ?? '';
+                const reportKind = kind.value;
+                if (kinds[reportKind][1] && !id) throw new Error('Select a record.');
+                const result = await this.get('report', {kind: reportKind, id});
+                const sheet = this.card(result.title);
+                sheet.classList.add('eli-report-sheet');
+                if (result.note) sheet.append(element('p', result.note));
+                const table = element('table', null, 'table table-striped');
+                const header = table.createTHead().insertRow();
+                for (const column of result.columns) header.append(element('th', column));
+                const tbody = table.createTBody();
+                for (const [rowIndex, row] of result.rows.entries()) {
+                    const tr = tbody.insertRow();
+                    for (const [columnIndex, value] of row.entries()) {
+                        const cell = tr.insertCell();
+                        if (columnIndex === 1 && result.links?.[rowIndex]) {
+                            const link = element('a', value);
+                            link.href = result.links[rowIndex];
+                            cell.append(link);
+                        } else {
+                            cell.textContent = value;
+                        }
+                    }
+                }
+                const wrap = element('div', null, 'eli-table');
+                wrap.append(table);
+                const actions = element('div', null, 'eli-actions');
+                const confirmMissing = () => !result.hasMissing ||
+                    window.confirm('This spec sheet has fields marked Not entered. Continue anyway?');
+                actions.append(this.button('Download CSV', () => this.download(result)));
+                actions.append(this.button('Print / save PDF', () => {
+                    if (confirmMissing()) window.print();
+                }));
+                actions.append(this.button('Download PDF', async () => {
+                    if (!confirmMissing()) return;
+                    const {pdf} = await this.get('report-pdf', {kind: reportKind, id, confirmMissing: result.hasMissing ? '1' : '0'});
+                    const bytes = Uint8Array.from(atob(pdf), character => character.charCodeAt(0));
+                    this.downloadFile(result.title, 'pdf', new Blob([bytes], {type: 'application/pdf'}));
+                }, true));
+                sheet.append(wrap, actions);
+                const rail = this.card('Review before sharing');
+                rail.classList.add('eli-report-rail');
+                rail.append(element('p', result.hasMissing ? 'Some specifications are not entered. Verify them before sharing the sheet.' :
+                    'Check the preview before printing or downloading.'));
+                if (kind.value === 'property') {
+                    rail.append(element('p', 'Client-safe preview. Commission, ownership, and broker details are excluded.'));
+                }
+                output.replaceChildren(sheet, rail);
+            }, true));
+            parent.append(this.pageHeading('Reports / Spec sheets', 'Reports',
+                'Preview and review your report before printing or exporting.'), card, output);
+        }
+
+        download(report) {
+            const quote = value => {
+                let text = String(value ?? '');
+                if (/^\s*[=+\-@]/.test(text) && typeof value !== 'number') text = "'" + text;
+                return '"' + text.replaceAll('"', '""') + '"';
+            };
+            const csv = [report.columns, ...report.rows].map(row => row.map(quote).join(',')).join('\r\n');
+            this.downloadFile(report.title, 'csv', new Blob([csv], {type: 'text/csv;charset=UTF-8'}));
+        }
+
+        downloadFile(title, extension, blob) {
+            const url = URL.createObjectURL(blob);
+            const link = element('a');
+            link.href = url;
+            link.download = title.toLowerCase().replaceAll(' ', '-') + '.' + extension;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+    };
+});

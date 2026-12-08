@@ -56,6 +56,10 @@ class GetMatchingRequests implements Action
 
     public function process(Request $request): Response
     {
+        if (class_exists(\Espo\Modules\EliIndustrialCRM\Binding::class)) {
+            throw new \Espo\Core\Exceptions\Forbidden('Use the Eli CRM Requirement matcher.');
+        }
+
         $id = $request->getRouteParam('id');
 
         if (!$id) {

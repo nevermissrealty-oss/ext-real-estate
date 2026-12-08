@@ -1,0 +1,232 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Api;
+
+use DateTimeImmutable;
+use Espo\Core\Acl;
+use Espo\Core\Api\Action;
+use Espo\Core\Api\Request;
+use Espo\Core\Api\Response;
+use Espo\Core\Api\ResponseComposer;
+use Espo\Core\Exceptions\BadRequest;
+use Espo\Core\Exceptions\Forbidden;
+use Espo\Entities\User;
+use Espo\Modules\EliIndustrialCRM\Tools\Approvals;
+use Espo\Modules\EliIndustrialCRM\Tools\Assistant;
+use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
+use Espo\Modules\EliIndustrialCRM\Tools\Matching;
+use Espo\Modules\EliIndustrialCRM\Tools\LocalAi;
+use Espo\Modules\EliIndustrialCRM\Tools\MigrationImport;
+use Espo\Modules\EliIndustrialCRM\Tools\Records;
+use Espo\Modules\EliIndustrialCRM\Tools\ReportPdf;
+use Espo\Modules\EliIndustrialCRM\Tools\Reports;
+use Espo\Modules\EliIndustrialCRM\Tools\Showings;
+
+final class Workspace implements Action
+{
+    public function __construct(
+        private User $user,
+        private Acl $acl,
+        private Records $records,
+        private Approvals $approvals,
+        private Matching $matching,
+        private Fixtures $fixtures,
+        private Reports $reports,
+        private Showings $showings,
+        private MigrationImport $migration,
+        private Assistant $assistant,
+        private LocalAi $localAi,
+        private ReportPdf $pdf,
+    ) {}
+
+    public function process(Request $request): Response
+    {
+        if (!$this->user->isRegular() && !$this->user->isAdmin()) {
+            throw new Forbidden();
+        }
+        $operation = $request->getRouteParam('operation');
+        $id = $request->getQueryParam('id') ?? '';
+        if (strtoupper($request->getMethod()) === 'GET') {
+            $data = match ($operation) {
+                'summary' => $this->summary(),
+                'choices' => $this->choices($request->getQueryParam('scope')),
+                'matches' => $this->matching->find($id),
+                'match-counts' => $this->matching->counts(),
+                'company-counts' => $this->companyCounts(),
+                'showings' => $this->showings->list(),
+                'queue' => $this->approvals->queue(),
+                'report' => $this->reports->run($request->getQueryParam('kind') ?? '', $id),
+                'report-pdf' => $this->reportPdf($request, $id),
+                'today' => $this->today($request->getQueryParam('day'), $request->getQueryParam('start'), $request->getQueryParam('end')),
+                default => throw new BadRequest('Unknown workspace view.'),
+            };
+        } else {
+            $input = (array) $request->getParsedBody();
+            $data = match ($operation) {
+                'inquiry' => $this->approvals->submit($input),
+                'showing' => $this->showings->create($input),
+                'decision' => $this->approvals->decide($input),
+                'convert' => $this->matching->convert($this->id($input, 'requirementId'), $this->id($input, 'propertyId')),
+                'seed' => $this->fixtures->seed(),
+                'cleanup' => $this->cleanup($input),
+                'import-preview' => $this->migration->preview($input),
+                'import-apply' => $this->migration->apply($input),
+                'assistant-ask' => $this->assistant->ask($input),
+                'assistant-ai' => $this->localAi->reply($input),
+                'assistant-preview' => $this->assistant->preview($input),
+                'assistant-apply' => $this->assistant->apply($input),
+                default => throw new BadRequest('Unknown workspace action.'),
+            };
+        }
+        $response = ResponseComposer::json($data);
+        $response->setHeader('Cache-Control', 'no-store');
+        return $response;
+    }
+
+    private function summary(): array
+    {
+        return [
+            'dryRun' => true, 'sms' => false, 'approver' => $this->approvals->canApprove(),
+            'approverName' => $this->approvals->approverName(),
+            'fixtureCount' => $this->acl->checkAdmin() ? $this->fixtures->count() : null,
+        ];
+    }
+
+    private function choices(?string $scope): array
+    {
+        if (!in_array($scope, ['RealEstateRequest', 'RealEstateProperty', 'EliListing', 'Contact', 'Opportunity'], true)) {
+            throw new BadRequest('Unknown record picker.');
+        }
+        $this->records->requireFields($scope, ['name']);
+        if ($scope === 'Contact') {
+            $this->records->requireFields($scope, ['emailAddress']);
+        }
+        $list = [];
+        foreach ($this->records->visible($scope) as $entity) {
+            if ($scope === 'Contact' && !str_ends_with(strtolower((string) $entity->get('emailAddress')), '@example.invalid')) {
+                continue;
+            }
+            $row = ['id' => $entity->getId(), 'name' => $entity->get('name')];
+            if ($scope === 'RealEstateProperty' && $this->acl->checkField($scope, 'address')) {
+                $row['address'] = trim(implode(', ', array_filter([$entity->get('addressStreet'), $entity->get('addressCity')])));
+            }
+            $list[] = $row;
+        }
+        usort($list, static fn ($a, $b) => strnatcasecmp($a['name'], $b['name']));
+        return $list;
+    }
+
+    private function cleanup(array $input): array
+    {
+        $count = $input['count'] ?? null;
+        if (!is_int($count) || ($input['confirmation'] ?? null) !== "DELETE $count FAKE RECORDS") {
+            throw new BadRequest('Type the confirmation phrase shown with the fixture count.');
+        }
+        return $this->fixtures->delete($count);
+    }
+
+    private function companyCounts(): array
+    {
+        if (!$this->acl->checkScope('Account', 'read')) {
+            throw new Forbidden();
+        }
+        $counts = [];
+        foreach ($this->records->visible('Account') as $account) {
+            $counts[$account->getId()] = ['eliPropertyCount' => null, 'eliPrimaryContactCount' => null];
+        }
+        foreach (['RealEstateProperty' => 'eliPropertyCount', 'Contact' => 'eliPrimaryContactCount'] as $scope => $field) {
+            if (!$this->acl->checkScope($scope, 'read') || !$this->acl->checkField($scope, 'account')) {
+                continue;
+            }
+            foreach ($counts as &$row) {
+                $row[$field] = 0;
+            }
+            unset($row);
+            foreach ($this->records->visible($scope) as $record) {
+                $accountId = $record->get('accountId');
+                if (isset($counts[$accountId])) {
+                    ++$counts[$accountId][$field];
+                }
+            }
+        }
+        return $counts;
+    }
+
+    private function today(?string $day, ?string $start, ?string $end): array
+    {
+        if (!preg_match('/^\d{4}-\d\d-\d\d$/D', $day ?? '') ||
+            !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/D', $start ?? '') ||
+            !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/D', $end ?? '')) {
+            throw new BadRequest('The dashboard needs a valid date.');
+        }
+        $from = (new DateTimeImmutable($start))->format('Y-m-d H:i:s');
+        $until = (new DateTimeImmutable($end))->format('Y-m-d H:i:s');
+        $result = ['tasks' => [], 'showings' => [], 'drafts' => [], 'matches' => []];
+        if ($this->acl->checkScope('Task', 'read')) {
+            $tasks = $this->assistant->ask(['kind' => 'tasks']);
+            $result['tasks'] = array_values(array_filter($tasks['tasks'], static fn ($task) =>
+                $task['due'] && (strlen($task['due']) === 10 ? $task['due'] <= $day : $task['due'] < $until)));
+        }
+        if ($this->acl->checkScope('Meeting', 'read')) {
+            $this->records->requireFields('Meeting', ['name', 'dateStart', 'dateEnd', 'status', 'eliShowing']);
+            foreach ($this->records->visible('Meeting') as $meeting) {
+                if ($meeting->get('eliShowing') && $meeting->get('status') !== 'Not Held' &&
+                    $meeting->get('dateStart') < $until && $meeting->get('dateEnd') > $from) {
+                    $result['showings'][] = ['id' => $meeting->getId(), 'name' => $meeting->get('name'), 'start' => $meeting->get('dateStart')];
+                }
+            }
+        }
+        foreach ($this->approvals->queue() as $draft) {
+            if ($draft['status'] === 'Pending review') {
+                $result['drafts'][] = ['id' => $draft['id'], 'name' => $draft['subject']];
+            }
+        }
+        if ($this->acl->checkScope('RealEstateRequest', 'read') && $this->acl->checkScope('RealEstateProperty', 'read')) {
+            $this->records->requireFields('RealEstateRequest', ['name', 'createdAt']);
+            $newProperties = [];
+            if ($this->acl->checkField('RealEstateProperty', 'createdAt')) {
+                foreach ($this->records->visible('RealEstateProperty') as $property) {
+                    $created = $property->get('createdAt');
+                    if ($created && $created >= $from && $created < $until) {
+                        $newProperties[$property->getId()] = true;
+                    }
+                }
+            }
+            foreach ($this->records->visible('RealEstateRequest') as $requirement) {
+                $created = $requirement->get('createdAt');
+                $newRequirement = $created && $created >= $from && $created < $until;
+                if (!$newRequirement && !$newProperties) {
+                    continue;
+                }
+                $matches = $this->matching->find($requirement->getId())['matches'];
+                if (!$newRequirement) {
+                    $matches = array_filter($matches, static fn ($match) => isset($newProperties[$match['id']]));
+                }
+                if ($matches) {
+                    $result['matches'][] = ['id' => $requirement->getId(), 'name' => $requirement->get('name'), 'total' => count($matches)];
+                }
+            }
+        }
+        return $result;
+    }
+
+    private function id(array $data, string $field): string
+    {
+        if (!is_string($data[$field] ?? null) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $data[$field])) {
+            throw new BadRequest("A valid $field is required.");
+        }
+        return $data[$field];
+    }
+
+    private function reportPdf(Request $request, string $id): array
+    {
+        $kind = $request->getQueryParam('kind') ?? '';
+        $report = $this->reports->run($kind, $id);
+        if (!empty($report['hasMissing']) && $request->getQueryParam('confirmMissing') !== '1') {
+            throw new BadRequest('Some specifications are not entered. Confirm before downloading this report.');
+        }
+        return ['pdf' => base64_encode($this->pdf->render($report))];
+    }
+}

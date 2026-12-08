@@ -1,0 +1,9 @@
+{
+    "module": "EliIndustrialCRM",
+    "name": "Eli Industrial CRM",
+    "description": "Private, dry-run industrial brokerage workspace",
+    "version": "0.1.0",
+    "author": "Never Miss Realty",
+    "acceptableVersions": ["10.1.5"],
+    "php": [">=8.4 <8.6"]
+}

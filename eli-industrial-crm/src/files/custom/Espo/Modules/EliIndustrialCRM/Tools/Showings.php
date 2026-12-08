@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Tools;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Espo\Core\Acl;
+use Espo\Core\Exceptions\BadRequest;
+use Espo\Core\Exceptions\Forbidden;
+use Espo\ORM\EntityManager;
+
+final class Showings
+{
+    public function __construct(
+        private EntityManager $entities,
+        private Records $records,
+        private Acl $acl,
+        private Fixtures $fixtures,
+    ) {}
+
+    public function list(): array
+    {
+        if (!$this->acl->checkScope('Meeting', 'read')) {
+            throw new Forbidden();
+        }
+        $this->records->requireFields('Meeting', ['name', 'eliShowing', 'dateStart', 'status']);
+        $result = [];
+        foreach ($this->records->visible('Meeting') as $meeting) {
+            if ($meeting->get('eliShowing')) {
+                $result[] = ['id' => $meeting->getId(), 'name' => $meeting->get('name'),
+                    'start' => $meeting->get('dateStart'), 'status' => $meeting->get('status')];
+            }
+        }
+        usort($result, static fn ($a, $b) => ($b['start'] ?? '') <=> ($a['start'] ?? ''));
+        return $result;
+    }
+
+    public function create(array $input): array
+    {
+        $followUp = $input['followUp'] ?? '';
+        if (!$this->acl->checkScope('Meeting', 'create') ||
+            ($followUp !== '' && !$this->acl->checkScope('Task', 'create'))) {
+            throw new Forbidden();
+        }
+        $propertyId = $this->id($input, 'propertyId');
+        $property = $this->records->read('RealEstateProperty', $propertyId);
+        $this->records->requireFields('RealEstateProperty', ['name']);
+        $start = $this->date($input['start'] ?? null);
+        $end = $this->date($input['end'] ?? null);
+        if ($end <= $start) {
+            throw new BadRequest('Showing end must be after start.');
+        }
+        $due = $followUp === '' ? null : $this->date($followUp);
+        $requirement = $this->id($input, 'requirementId', false);
+        $opportunity = $this->id($input, 'opportunityId', false);
+        if ($opportunity) {
+            $deal = $this->records->read('Opportunity', $opportunity);
+            $this->records->requireFields('Opportunity', ['property', 'request']);
+            if ($deal->get('propertyId') !== $propertyId ||
+                ($requirement && $deal->get('requestId') && $requirement !== $deal->get('requestId'))) {
+                throw new BadRequest('Choose an opportunity for the selected property and requirement.');
+            }
+            $requirement ??= $deal->get('requestId');
+        }
+        $contact = $this->id($input, 'contactId', false);
+        if ($requirement) {
+            $request = $this->records->read('RealEstateRequest', $requirement);
+            $contact ??= $request->get('contactId');
+        }
+        if ($contact) {
+            $this->records->read('Contact', $contact);
+        }
+        $feedback = $input['feedback'] ?? '';
+        if (!is_string($feedback) || mb_strlen($feedback) > 4000) {
+            throw new BadRequest('Showing feedback must be 4,000 characters or fewer.');
+        }
+        return $this->entities->getTransactionManager()->run(function () use (
+            $property, $propertyId, $start, $end, $due, $requirement, $contact, $feedback, $opportunity
+        ): array {
+            // Serialize bookings for the same property, including concurrent submissions.
+            $this->entities->getRDBRepository('RealEstateProperty')->forUpdate()->where(['id' => $propertyId])->findOne();
+            $overlap = $this->entities->getRDBRepository('Meeting')->where([
+                'parentType' => 'RealEstateProperty', 'parentId' => $propertyId, 'eliShowing' => true,
+                'status' => 'Planned', 'dateStart<' => $end, 'dateEnd>' => $start,
+            ])->findOne();
+            if ($overlap) {
+                throw new BadRequest('This property already has a showing during that time. Choose another time.');
+            }
+            $name = $property->get('name');
+            $showing = $this->records->save('Meeting', [
+                'name' => "Showing — $name", 'status' => 'Planned', 'eliShowing' => true,
+                'parentType' => 'RealEstateProperty', 'parentId' => $propertyId,
+                'dateStart' => $start, 'dateEnd' => $end, 'eliRequirementId' => $requirement,
+                'eliOpportunityId' => $opportunity, 'eliOutcome' => trim($feedback),
+            ], options: ['silent' => true]);
+            if ($contact) {
+                $this->entities->getRDBRepository('Meeting')->getRelation($showing, 'contacts')->relateById($contact);
+            }
+            $task = $due ? $this->records->save('Task', [
+                'name' => "Showing follow-up — $name", 'status' => 'Not Started', 'dateEnd' => $due,
+                'parentType' => 'RealEstateProperty', 'parentId' => $propertyId,
+            ], options: ['silent' => true]) : null;
+            if ($this->fixtures->contains('RealEstateProperty', $propertyId) &&
+                (!$requirement || $this->fixtures->contains('RealEstateRequest', $requirement)) &&
+                (!$opportunity || $this->fixtures->contains('Opportunity', $opportunity))) {
+                $this->fixtures->register($showing);
+                if ($task) {
+                    $this->fixtures->register($task);
+                }
+            }
+            return ['showingId' => $showing->getId(), 'taskId' => $task?->getId()];
+        });
+    }
+
+    private function id(array $input, string $field, bool $required = true): ?string
+    {
+        $id = $input[$field] ?? '';
+        if (!$required && $id === '') {
+            return null;
+        }
+        if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id)) {
+            throw new BadRequest("A valid $field is required.");
+        }
+        return $id;
+    }
+
+    private function date(mixed $input): string
+    {
+        if (!is_string($input) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/D', $input)) {
+            throw new BadRequest('Enter a valid showing or follow-up date.');
+        }
+        $utc = new DateTimeZone('UTC');
+        $date = new DateTimeImmutable($input, $utc);
+        if ($date->format('Y-m-d\TH:i:s') !== substr($input, 0, 19)) {
+            throw new BadRequest('Enter a valid calendar date.');
+        }
+        return $date->format('Y-m-d H:i:s');
+    }
+}

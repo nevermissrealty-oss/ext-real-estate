@@ -52,7 +52,8 @@ class EmailRequester
 
     public function afterSave(Entity $entity): void
     {
-        if (!$this->config->get('realEstateEmailSending')) {
+        if (class_exists(\Espo\Modules\EliIndustrialCRM\Binding::class) ||
+            !$this->config->get('realEstateEmailSending')) {
             return;
         }
 

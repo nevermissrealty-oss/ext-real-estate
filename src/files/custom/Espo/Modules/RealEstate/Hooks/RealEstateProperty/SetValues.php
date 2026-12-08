@@ -75,6 +75,8 @@ class SetValues
             $name = "unknown-address";
         }
 
-        $entity->set('name', $name);
+        if (!class_exists(\Espo\Modules\EliIndustrialCRM\Binding::class) || !$entity->get('name')) {
+            $entity->set('name', $name);
+        }
     }
 }

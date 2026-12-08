@@ -88,6 +88,7 @@ class RealEstate
 
         if (
             $entity->get('stage') == 'Closed Won' &&
+            !$entity->get('eliPipeline') &&
             ($entity->isAttributeChanged('stage') || $entity->isNew()) &&
             $entity->get('requestId') && $entity->get('propertyId')
         ) {
@@ -127,7 +128,7 @@ class RealEstate
         }
 
         if (
-            $entity->isNew() && $entity->get('status') !== 'Closed Lost' &&
+            $entity->isNew() && !$entity->get('eliPipeline') && $entity->get('status') !== 'Closed Lost' &&
             $entity->get('requestId') && $entity->get('propertyId')
         ) {
             $note = $this->entityManager->getNewEntity(Note::ENTITY_TYPE);

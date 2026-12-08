@@ -1,0 +1,58 @@
+# Eli Industrial CRM · Phase 1
+
+An installable EspoCRM companion for private industrial brokerage demos. Dry-run is always on, SMS is off, and fixtures are synthetic. This is not a production deployment profile.
+
+The bundled Bussel Realty mark is from [Bussel Realty’s website](https://bussel.com/images/br-logo.png). The installation sets the company logo, browser title, and icon; EspoCRM attribution is retained.
+
+## Build and install
+
+1. Use a disposable local install with PHP 8.4, Composer, Node.js and MariaDB 10.6+. `versions.json` pins the sibling fork revisions. To build the core, copy the pinned `espocrm/` checkout to a disposable directory and install its locked Composer/npm dependencies. Run `npx grunt offline` on Unix. On native Windows, run `npx grunt clean:start mkdir:tmp internal copy:frontend copy:backend replace clean:beforeFinal copy:final clean:final` to omit the Unix-only permission commands. Use `build/EspoCRM-10.1.5/` as the instance directory. Do not use Real Estate's default upstream `stable` fetch.
+2. From this directory run `php build.php` with PHP extensions `zip` and `gd`. It produces `build/RealEstate-1.8.6-eli.zip` and `build/EliIndustrialCRM-0.1.0.zip`. The first packages the Real Estate fork's Eli-specific compatibility changes.
+3. Run a dedicated MariaDB instance on `127.0.0.1:33579` with an **empty** `eli_fixture` database (or `eli_fixture_<suffix>` via `ELI_FIXTURE_DATABASE`). The bootstrap script is for this private, local passwordless-root database only. Set `ELI_PRIVATE_FIXTURE=1` and a random `ELI_FIXTURE_PASSWORD` of at least 16 characters. Run `php tools/install-fixture.php /absolute/path/to/instance`. Keep other Espo installations and databases separate.
+4. With workers stopped and outbound networking denied, run these commands from the instance directory:
+
+   ```text
+   php command.php extension --file=/absolute/path/RealEstate-1.8.6-eli.zip
+   php command.php extension --file=/absolute/path/EliIndustrialCRM-0.1.0.zip
+   ```
+
+5. Set distinct random `ELI_APPROVER_PASSWORD` and `ELI_BROKER_PASSWORD` values. From this source directory run `php tools/provision-fixture.php /absolute/path/to/instance`. The synthetic accounts are `eli.fixture` and `broker.fixture`; the fixture administrator is `admin`. Use the approver account to review drafts.
+6. For a desktop demo, run `php -S 127.0.0.1:8315 /absolute/path/to/tools/private-router.php` from the instance directory. Use a dedicated PHP configuration that disables `mail`, outbound socket/HTTP functions and subprocess execution; omit the `sockets` extension and provider credentials. Apply environment-level egress restrictions before any private network/HTTPS hosting. The development router is loopback-only and intentionally blocks access to private files. Do not start a scheduler for the desktop demo.
+
+For the iPhone checkpoint use an existing private HTTPS endpoint with authentication and no outbound transport. Open **Eli CRM** in Safari before using Add to Home Screen. The manifest does not enable offline record storage.
+
+## Verify and demo
+
+Run `php tests/matcher.php` and `php tests/no-send.php /absolute/path/to/instance`. `tests/http-smoke.ps1` runs the authenticated workflow against the local router; use `-KeepFixtures` to leave the example behind. With a second instance of the router on port `8316` serving the same disposable instance, run `tests/inquiry-transaction.ps1 -Maria <mariadb-client> -Database <fixture-database>` to exercise parallel submissions and a database-injected failure. `tests/mobile.mjs` runs a 390px Chromium check against a disposable Edge/Chromium profile with remote debugging bound to loopback port `9339`. The Chromium check does not replace real iPhone testing.
+
+In **Eli CRM → Overview**, load the FAKE fixtures as admin. Sign in as the synthetic approver and:
+
+1. Enter a listing inquiry for `FAKE Listing 1` using an `@example.invalid` recipient. Repeat the same submission to see the replay response.
+2. Match `FAKE Requirement 1`. Compare the explanation for a passing warehouse against cheap `FAKE Warehouse 2` and `FAKE Warehouse 3`, which has unknown height.
+3. Edit the draft, save the revision, and choose **Approve dry run**. Reload to verify the saved decision.
+4. Record a showing and follow-up task. Return to the matcher and explicitly confirm **Create opportunity**. Inspect blank commission and preview the reports.
+5. As admin, confirm **Delete all FAKE data**. The action refuses cleanup when an unrelated record still references a fixture.
+
+## Upgrade and rollback
+
+Stop requests and workers and snapshot the database, `data/` (including attachments), `custom/`, and client custom assets. Use the pinned Real Estate package and install the companion before restarting any process. The companion deactivates legacy matching jobs and marks pending legacy send items non-runnable; the scoped Real Estate guards also block stale jobs. Verify existing records still load with unknown industrial fields left blank. To roll back, restore the matching files, database, and attachment snapshot together while still isolated; do not simply uninstall against the only copy of a database.
+
+## Phase 2 boundary
+
+The admin **Eli CRM → Overview → Migration import** wizard accepts multiple synthetic UTF-8 CSVs (2 MB total, 500 rows per file) from GoHighLevel or Salesforce. Select the record type for each CSV and use the same source account/org key for repeat batches. Preview counts, mappings, unresolved links, duplicates and ambiguous pricing before applying. It creates eligible records atomically, skips previously imported source IDs, and flags duplicate contact emails. It does not automatically merge or update existing records. Tasks and notes can retain a Property link; broader Salesforce polymorphic Notes/Tasks/attachments and arbitrary export layouts need explicit mappings before live migration. Synthetic imports participate in the existing **Delete all FAKE data** action; there is no individual import batch undo yet.
+
+For optional private AI suggestions, install Ollama and pull `qwen2.5:7b` separately. Download the **header schema** from the wizard and run:
+
+```powershell
+.\tools\suggest-import-mapping.ps1 -Headers .\eli-import-headers.json -Output .\mapping-suggestions.json
+```
+
+The import helper sends only field names, CSV headers, and existing mapping choices to loopback Ollama. No CSV row data is sent. Load its JSON in the wizard, review each suggestion, and preview again. There is no paid API dependency.
+
+**Ask AI** shows matcher results (including why a selected property passed or failed) and the signed-in user's open follow-ups. **Let AI Do It** previews a task or a shortlist draft and requires a separate confirmation. The shortlist goes to the existing Approval Queue; it never sends. Deal creation and import remain separate workflows.
+
+For natural-language responses on any device, run Ollama with `qwen2.5:7b` on the **CRM server**, listening only on `127.0.0.1:11434`. Set `ELI_LOCAL_AI=1` for the Espo PHP worker and enable PHP cURL in a server profile whose network policy permits loopback Ollama and otherwise retains the required egress restrictions. The outbound-blocked Phase 1 fixture profile intentionally disables cURL. Serve Espo over private HTTPS for laptops and phones. Browsers call the authenticated, same-origin Espo endpoint, so devices don't need Ollama installed and no `OLLAMA_ORIGINS` override is needed. Model requests stay on that server. The model cannot create or approve changes, and direct CRM results still work if it is offline.
+
+Run `tests/assistant.ps1` with the synthetic users and FAKE seed data to verify the assistant workflows without the model.
+
+Future Composio adapters can submit source-linked intake suggestions through an authenticated, idempotent Espo endpoint. They do not own matching or approval, and cannot send directly. A future GHL migration needs a fresh export, preview/deduplication, exact count and relationship reconciliation, and rollback. Keep GHL live until Eli has used Espo daily for about two weeks and explicitly approves the switch.
