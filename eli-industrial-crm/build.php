@@ -8,8 +8,16 @@ $stock = dirname($root);
 $pins = json_decode(file_get_contents("$root/versions.json"), true, flags: JSON_THROW_ON_ERROR);
 
 foreach (['core' => dirname($stock) . '/espocrm', 'realEstate' => $stock] as $key => $repo) {
-    $head = trim((string) shell_exec('git -C ' . escapeshellarg($repo) . ' rev-parse HEAD'));
-    if ($head !== $pins[$key]) {
+    $git = 'git -C ' . escapeshellarg($repo);
+    $head = trim((string) shell_exec("$git rev-parse --verify HEAD"));
+    $pin = $pins[$key];
+    if ($key === 'realEstate') {
+        // This pin is the required base of the checkout that contains this builder.
+        exec("$git merge-base --is-ancestor -- " . escapeshellarg($pin) . ' HEAD', result_code: $status);
+        if ($status !== 0) {
+            throw new RuntimeException("Unable to verify realEstate base $pin at HEAD $head (git exit $status)");
+        }
+    } elseif ($head !== $pin) {
         throw new RuntimeException("Unexpected $key revision: $head");
     }
 }
