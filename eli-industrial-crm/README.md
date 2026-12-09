@@ -39,6 +39,14 @@ Record the property, tenant name, contact name and email, and expiry date under 
 
 The same panel accepts a UTF-8 CSV spreadsheet export (up to 500 rows). Use YYYY-MM-DD dates. The preview reports inferred column mappings, flags missing fields, and identifies repeated property addresses within the file. It has no apply action and creates no records.
 
+## Connectors
+
+Open **Settings menu > Connectors**. Gmail, Google Sheets, and Google Calendar show **Not connected** on the private fixture. The fixture never contacts Composio.
+
+A future approved HTTPS setup needs the server environment variable `COMPOSIO_API_KEY` and custom OAuth configuration IDs in `COMPOSIO_GMAIL_AUTH_CONFIG`, `COMPOSIO_SHEETS_AUTH_CONFIG`, and `COMPOSIO_CALENDAR_AUTH_CONFIG`. The server checks that each enabled configuration uses its Google read-only scope before requesting an authorization link. If Composio cannot disclose the exact scopes for verification, Connect stays unavailable. Each CRM user authorizes their own account. Refresh the screen after returning from authorization, or use Disconnect to revoke that user's connection.
+
+Gmail drafts stay in Espo's Approval Queue because Google's Gmail draft-write scopes also permit sending. This connector layer does not execute toolkit actions, move records, or deliver messages.
+
 ## Upgrade and rollback
 
 Stop requests and workers and snapshot the database, `data/` (including attachments), `custom/`, and client custom assets. Use the pinned Real Estate package and install the companion before restarting any process. The companion deactivates legacy matching jobs and marks pending legacy send items non-runnable; the scoped Real Estate guards also block stale jobs. Verify existing records still load with unknown industrial fields left blank. To roll back, restore the matching files, database, and attachment snapshot together while still isolated; do not simply uninstall against the only copy of a database.

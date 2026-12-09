@@ -367,6 +367,14 @@ $write('metadata/app/defaultDashboardLayouts', [
     ]]],
 ]);
 
+$write('metadata/scopes/EliConnectors', ['module' => 'EliIndustrialCRM']);
+$write('metadata/clientDefs/EliConnectors', ['controller' => 'eli-industrial-crm:controllers/connectors']);
+$write('i18n/en_US/EliConnectors', ['labels' => ['Connectors' => 'Connectors']]);
+$write('metadata/app/clientNavbar', ['menuItems' => ['eliConnectors' => [
+    'order' => 2, 'groupIndex' => 1, 'link' => '#EliConnectors',
+    'labelTranslation' => 'EliConnectors.labels.Connectors', 'iconClass' => 'fas fa-plug',
+    'accessDataList' => [['inPortalDisabled' => true]],
+]]]);
 $write('metadata/scopes/EliWorkspace', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/scopes/EliAssistant', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/app/client', [

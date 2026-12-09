@@ -8,5 +8,15 @@
         "route": "EliWorkspace/:operation",
         "method": "post",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Workspace"
+    },
+    {
+        "route": "EliConnectors",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Connectors"
+    },
+    {
+        "route": "EliConnectors",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Connectors"
     }
 ]
