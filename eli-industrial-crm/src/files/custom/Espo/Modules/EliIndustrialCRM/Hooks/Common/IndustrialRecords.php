@@ -66,8 +66,13 @@ final class IndustrialRecords
             !$entity->get('partyId') && !$entity->get('companyId')) {
             throw new BadRequest('An active listing needs a represented Contact or Company.');
         }
-        if ($type === 'EliLease' && $entity->get('endsOn') < $entity->get('startsOn')) {
-            throw new BadRequest('Lease end date precedes start date.');
+        if ($type === 'EliLease') {
+            if ($entity->get('startsOn') && $entity->get('endsOn') < $entity->get('startsOn')) {
+                throw new BadRequest('Lease end date precedes start date.');
+            }
+            if ($entity->get('tenantLegalName')) {
+                $entity->set('name', mb_substr($entity->get('tenantLegalName') . ' — Lease', 0, 255));
+            }
         }
         if ($type === 'Opportunity') {
             $stage = $entity->get('eliStage');

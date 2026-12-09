@@ -121,6 +121,19 @@ final class Approvals
             ->where($filters)->order('status', 'DESC')->find();
         $result = [];
         foreach ($records as $draft) {
+            if ($draft->get('leaseId')) {
+                try {
+                    $property = $this->leaseProperty($draft->get('leaseId'));
+                } catch (NotFound) {
+                    continue;
+                }
+                $result[] = $this->present($draft) + [
+                    'property' => $property->get('name'),
+                    'sourceLabel' => 'Lease expiry',
+                    'inquiry' => 'Eight-month lease follow-up.',
+                ];
+                continue;
+            }
             if ($draft->get('requirementId')) {
                 try {
                     $source = $this->shortlistSource($draft->get('requirementId'));
@@ -189,7 +202,9 @@ final class Approvals
             if (!$draft) {
                 throw new NotFound();
             }
-            if ($draft->get('requirementId')) {
+            if ($draft->get('leaseId')) {
+                $this->leaseProperty($draft->get('leaseId'));
+            } elseif ($draft->get('requirementId')) {
                 $this->shortlistSource($draft->get('requirementId'));
                 $this->checkShortlistProperties($draft->get('shortlistPropertyIds') ?? []);
             } else {
@@ -250,6 +265,13 @@ final class Approvals
             $this->fixtures->register($revision);
         }
         return $draft;
+    }
+
+    private function leaseProperty(string $id): Entity
+    {
+        $lease = $this->records->read('EliLease', $id);
+        $this->records->requireFields('RealEstateProperty', ['name']);
+        return $this->records->read('RealEstateProperty', $lease->get('propertyId') ?? '');
     }
 
     private function shortlistSource(string $id): Entity

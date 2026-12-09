@@ -35,6 +35,14 @@ class AfterInstall
             }
         });
 
+        $scheduled = $manager->getRDBRepository('ScheduledJob');
+        if (!$scheduled->where(['job' => 'EliLeaseExpiry'])->findOne()) {
+            $job = $manager->getNewEntity('ScheduledJob');
+            $job->set(['name' => 'Lease expiry drafts', 'job' => 'EliLeaseExpiry',
+                'status' => 'Active', 'scheduling' => '0 8 * * *']);
+            $manager->saveEntity($job);
+        }
+
         $jobs = $manager->getRDBRepository('ScheduledJob')->where([
             'job' => ['SendPropertyMatches', 'PropertyMatchingUpdate'],
         ])->find();

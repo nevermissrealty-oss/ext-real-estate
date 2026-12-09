@@ -7,7 +7,7 @@ define('eli-industrial-crm:handlers/empty-list', [], () => {
         KnowledgeBaseArticle: ['No articles yet', 'Keep internal brokerage procedures and reference notes here.', 'Draft article', '#KnowledgeBaseArticle/create'],
         Email: ['No email records', 'Demo messages go through the Approval Queue. Approval records a dry run only.', 'Request approval', '#EliWorkspace/inquiry'],
         EliListing: ['No listings yet', 'Link a property to a represented company or contact to start a listing.', 'Create listing', '#EliListing/create'],
-        EliLease: ['No current leases', 'Record a signed lease with the property, tenant, start date, and expiration.', 'Record lease', '#EliLease/create'],
+        EliLease: ['No current leases', 'Record a lease with the property, tenant, tenant contact, and expiry date.', 'Record lease', '#EliLease/create'],
         EliNote: ['No working notes yet', 'Use a note to record internal property or brokerage follow-up.', 'Add a working note', '#EliNote/create'],
     };
 

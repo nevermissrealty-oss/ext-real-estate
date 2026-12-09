@@ -123,11 +123,17 @@ $custom = [
     ],
     'EliLease' => [
         'property' => $link('RealEstateProperty') + ['required' => true],
-        'tenant' => $link('Account') + ['required' => true],
-        'opportunity' => $link('Opportunity'),
-        'leasedSf' => $number() + ['required' => true],
-        'startsOn' => $date + ['required' => true],
+        'name' => $string + ['required' => false, 'readOnly' => true],
+        'tenantLegalName' => $string + ['required' => true],
+        'tenantContactName' => $string,
+        'tenantContactEmail' => $string,
         'endsOn' => $date + ['required' => true],
+        'tenant' => $link('Account'),
+        'opportunity' => $link('Opportunity'),
+        'leasedSf' => $number(),
+        'startsOn' => $date,
+        'assignedUser' => $link('User') + ['required' => false],
+        'teams' => ['type' => 'linkMultiple', 'required' => false],
     ],
     'EliNote' => [
         'property' => $link('RealEstateProperty') + ['required' => true],
@@ -145,6 +151,7 @@ $internal = [
     'EliApprovalDraft' => [
         'run' => $link('EliWorkflowRun'), 'inquiry' => $link('EliInquiry'),
         'requirement' => $link('RealEstateRequest'),
+        'lease' => $link('EliLease'),
         'shortlistPropertyIds' => ['type' => 'array'],
         'recipient' => $string, 'subject' => $string, 'body' => $text, 'status' => $string,
         'revision' => $number(), 'decisionBy' => $link('User'), 'decidedAt' => $dateTime,
@@ -215,6 +222,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $definition['fields']['type'] = ['default' => $scope === 'RealEstateProperty' ? 'Warehouse' : null];
         $definition['fields'][$scope === 'RealEstateProperty' ? 'requestType' : 'propertyType'] = ['default' => null];
     }
+    if ($scope === 'EliApprovalDraft') {
+        $definition['indexes']['eliLeaseUnique'] = ['columns' => ['leaseId'], 'unique' => true];
+    }
     if ($scope === 'EliLease') {
         $definition['collection'] = ['orderBy' => 'endsOn', 'order' => 'asc'];
     }
@@ -230,6 +240,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'EliLease') {
         $translation['labels']['Create EliLease'] = 'Record lease';
         $translation['fields']['tenant'] = 'Current tenant';
+        $translation['fields']['tenantLegalName'] = 'Tenant name';
         $translation['fields']['endsOn'] = 'Lease expiration';
         $translation['fields']['startsOn'] = 'Lease start';
         $translation['presetFilters'] = ['current' => 'Current leases'];
@@ -309,7 +320,7 @@ foreach ([
     'Account' => ['name', 'eliRole', 'phoneNumber', 'emailAddress', 'billingAddress',
         'eliPropertyCount', 'eliPrimaryContactCount', 'eliContactCompleteness'],
     'Contact' => ['name', 'eliRole', 'account', 'phoneNumber', 'emailAddress', 'eliContactCompleteness'],
-    'EliLease' => ['name', 'property', 'tenant', 'endsOn', 'startsOn', 'leasedSf'],
+    'EliLease' => ['name', 'property', 'tenantLegalName', 'tenantContactName', 'endsOn'],
 ] as $scope => $fields) {
     $write("layouts/$scope/list", array_map(static fn ($field) =>
         $field === 'name' ? ['name' => 'name', 'link' => true, 'width' => 24] : ['name' => $field], $fields));
@@ -422,6 +433,9 @@ $write('metadata/selectDefs/RealEstateProperty', ['primaryFilterClassNameMap' =>
 $write('metadata/selectDefs/EliListing', ['primaryFilterClassNameMap' => [
     'sale' => Sale::class, 'lease' => Lease::class,
 ]]);
+$write('metadata/app/scheduledJobs', [
+    'EliLeaseExpiry' => ['scheduling' => '0 8 * * *', 'isDefault' => false],
+]);
 $write('metadata/selectDefs/EliLease', ['primaryFilterClassNameMap' => ['current' => Current::class]]);
 $write('metadata/clientDefs/Calendar', ['calendarView' => 'eli-industrial-crm:views/demo-calendar']);
 $write('i18n/en_US/Global', [

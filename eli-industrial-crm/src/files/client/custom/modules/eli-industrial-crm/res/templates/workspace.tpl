@@ -24,6 +24,7 @@
         <button type="button" class="btn btn-default" data-panel="matcher">Match requirements</button>
         <button type="button" class="btn btn-default" data-panel="showing">Record showing</button>
         <button type="button" class="btn btn-default" data-panel="queue">Approval queue</button>
+        <button type="button" class="btn btn-default" data-panel="leaseFollowUp">Lease follow-up</button>
         <button type="button" class="btn btn-default" data-panel="reports">Reports</button>
         {{/unless}}
         <button type="button" class="btn btn-default" data-panel="askAi">Ask AI</button>

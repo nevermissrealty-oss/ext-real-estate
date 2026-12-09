@@ -18,6 +18,8 @@ use Espo\Modules\EliIndustrialCRM\Tools\Assistant;
 use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
 use Espo\Modules\EliIndustrialCRM\Tools\LocalAi;
+use Espo\Modules\EliIndustrialCRM\Tools\LeaseExpiry;
+use Espo\Modules\EliIndustrialCRM\Tools\LeasePreview;
 use Espo\Modules\EliIndustrialCRM\Tools\MigrationImport;
 use Espo\Modules\EliIndustrialCRM\Tools\Records;
 use Espo\Modules\EliIndustrialCRM\Tools\ReportPdf;
@@ -39,6 +41,8 @@ final class Workspace implements Action
         private Assistant $assistant,
         private LocalAi $localAi,
         private ReportPdf $pdf,
+        private LeaseExpiry $leaseExpiry,
+        private LeasePreview $leasePreview,
     ) {}
 
     public function process(Request $request): Response
@@ -48,6 +52,10 @@ final class Workspace implements Action
         }
         $operation = $request->getRouteParam('operation');
         $id = $request->getQueryParam('id') ?? '';
+        if (in_array($operation, ['lease-missing-recipients', 'lease-preview'], true) &&
+            !$this->acl->checkAdmin() && !$this->approvals->canApprove()) {
+            throw new Forbidden();
+        }
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
                 'summary' => $this->summary(),
@@ -57,6 +65,7 @@ final class Workspace implements Action
                 'company-counts' => $this->companyCounts(),
                 'showings' => $this->showings->list(),
                 'queue' => $this->approvals->queue(),
+                'lease-missing-recipients' => $this->leaseExpiry->missingRecipients(),
                 'report' => $this->reports->run($request->getQueryParam('kind') ?? '', $id),
                 'report-pdf' => $this->reportPdf($request, $id),
                 'today' => $this->today($request->getQueryParam('day'), $request->getQueryParam('start'), $request->getQueryParam('end')),
@@ -71,6 +80,7 @@ final class Workspace implements Action
                 'convert' => $this->matching->convert($this->id($input, 'requirementId'), $this->id($input, 'propertyId')),
                 'seed' => $this->fixtures->seed(),
                 'cleanup' => $this->cleanup($input),
+                'lease-preview' => $this->leasePreview->preview($input['csv'] ?? null),
                 'import-preview' => $this->migration->preview($input),
                 'import-apply' => $this->migration->apply($input),
                 'assistant-ask' => $this->assistant->ask($input),

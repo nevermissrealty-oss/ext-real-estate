@@ -33,6 +33,12 @@ In **Eli CRM → Overview**, load the FAKE fixtures as admin. Sign in as the syn
 4. Record a showing and follow-up task. Return to the matcher and explicitly confirm **Create opportunity**. Inspect blank commission and preview the reports.
 5. As admin, confirm **Delete all FAKE data**. The action refuses cleanup when an unrelated record still references a fixture.
 
+## Lease follow-up
+
+Record the property, tenant name, contact name and email, and expiry date under **Properties > Leases**. The daily Espo scheduled job **Lease expiry drafts** checks unexpired leases through eight calendar months ahead (using UTC dates). It catches up if a prior check was missed and keeps one draft per lease even after a review decision. The job only creates drafts for synthetic @example.invalid recipients. Use **Workspace > Lease follow-up** to find leases in the window that need a valid synthetic contact. The demo keeps the scheduler stopped. Run just this job from the disposable site with `php command.php run-job EliLeaseExpiry`.
+
+The same panel accepts a UTF-8 CSV spreadsheet export (up to 500 rows). Use YYYY-MM-DD dates. The preview reports inferred column mappings, flags missing fields, and identifies repeated property addresses within the file. It has no apply action and creates no records.
+
 ## Upgrade and rollback
 
 Stop requests and workers and snapshot the database, `data/` (including attachments), `custom/`, and client custom assets. Use the pinned Real Estate package and install the companion before restarting any process. The companion deactivates legacy matching jobs and marks pending legacy send items non-runnable; the scoped Real Estate guards also block stale jobs. Verify existing records still load with unknown industrial fields left blank. To roll back, restore the matching files, database, and attachment snapshot together while still isolated; do not simply uninstall against the only copy of a database.

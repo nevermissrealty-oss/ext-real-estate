@@ -17,6 +17,6 @@ final class Current implements Filter
     public function apply(SelectBuilder $queryBuilder): void
     {
         $today = (new DateTimeImmutable('today', new DateTimeZone($this->timeZone->get())))->format('Y-m-d');
-        $queryBuilder->where(['startsOn<=' => $today, 'endsOn>=' => $today]);
+        $queryBuilder->where(['endsOn>=' => $today, 'OR' => [['startsOn' => null], ['startsOn<=' => $today]]]);
     }
 }

@@ -861,6 +861,59 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             return card;
         }
 
+        async leaseFollowUp(parent) {
+            parent.append(this.pageHeading('Workspace / Leases', 'Lease follow-up',
+                'Upcoming expiries within eight months. Drafts wait in the Approval Queue and never send.'));
+            const missing = this.card('No recipient — needs tenant contact');
+            const rows = await this.get('lease-missing-recipients');
+            if (!rows.length) missing.append(element('p', 'No leases in this window need a tenant contact.'));
+            for (const row of rows) {
+                const link = element('a', row.property);
+                link.href = '#EliLease/view/' + row.id;
+                const details = element('p', `${row.tenant || 'Tenant missing'} · Expires ${row.expiry}`);
+                const article = element('article');
+                article.append(link, details);
+                missing.append(article);
+            }
+            parent.append(missing);
+
+            const card = this.card('Lease spreadsheet preview');
+            card.append(element('p', 'Choose a UTF-8 CSV export. Use YYYY-MM-DD for dates. The preview creates no CRM records.'));
+            const file = this.field(card, 'Lease spreadsheet (CSV)');
+            file.type = 'file';
+            file.accept = '.csv,text/csv';
+            const output = element('div');
+            output.setAttribute('aria-live', 'polite');
+            const labels = {
+                address: 'Property address', tenant: 'Tenant', contact: 'Tenant contact name',
+                email: 'Tenant email', expiry: 'Lease expiry date', squareFeet: 'Square footage',
+            };
+            card.append(this.button('Preview spreadsheet', async () => {
+                output.replaceChildren();
+                if (!file.files[0]) throw new Error('Choose a CSV file first.');
+                if (file.files[0].size > 1024 * 1024) throw new Error('Choose a CSV file no larger than 1 MB.');
+                const preview = await this.post('lease-preview', {csv: await file.files[0].text()});
+                output.append(element('h3', `${preview.rowCount} rows · ${preview.duplicateCount} duplicates`));
+                const mapping = element('dl');
+                for (const [field, label] of Object.entries(labels)) {
+                    mapping.append(element('dt', label), element('dd', preview.mapping[field] || 'Unmapped'));
+                }
+                output.append(mapping);
+                for (const row of preview.rows) {
+                    const entry = element('article', null, 'eli-card');
+                    entry.append(element('h4', `Row ${row.row} · ${row.values.address || 'Address missing'}`));
+                    for (const [field, label] of Object.entries(labels)) {
+                        if (field !== 'address' && row.values[field]) entry.append(element('p', `${label}: ${row.values[field]}`));
+                    }
+                    const issues = [...row.flags];
+                    if (row.duplicateOf !== null) issues.push(`Duplicate of row ${row.duplicateOf}`);
+                    if (issues.length) entry.append(element('p', issues.join(' · ')));
+                    output.append(entry);
+                }
+            }, true), output);
+            parent.append(card);
+        }
+
         async queue(parent) {
             const summary = await this.get('summary');
             parent.append(this.pageHeading('Workspace / Approval', 'Approval Queue', `Approver: ${summary.approverName || 'Not configured'}`));
@@ -894,7 +947,8 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 const meta = element('div', null, 'eli-draft-meta');
                 meta.append(element('span', draft.status, 'eli-chip'), element('span', `Revision ${draft.revision}`));
                 card.prepend(meta);
-                card.append(element('p', `To: ${draft.recipient}`), element('p', `Inquiry: ${draft.inquiry}`));
+                card.append(element('p', `To: ${draft.recipient}`),
+                    element('p', `${draft.sourceLabel || 'Inquiry'}: ${draft.inquiry}`));
                 const subject = this.field(card, 'Subject');
                 subject.value = draft.subject;
                 subject.readOnly = !summary.approver;
