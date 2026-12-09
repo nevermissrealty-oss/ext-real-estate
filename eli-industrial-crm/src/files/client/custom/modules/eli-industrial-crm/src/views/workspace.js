@@ -838,8 +838,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 ({'USD/SF/year': '/SF/yr', 'USD/month': '/mo', 'USD/year': '/yr', 'USD/SF': '/SF', 'USD total': ' total'}[basis] || ' · basis missing'));
             card.append(element('p', [
                 match.town || 'Town: Missing', match.offering || 'Offering: Missing',
-                match.availability || 'Availability: Missing',
-                match.status,
+                match.status || 'Status: Missing',
                 `Clear height: ${match.clearHeight == null ? 'Missing' : `${match.clearHeight} ft`}`,
                 prices.join(' · ') || 'Price: Not entered',
             ].filter(Boolean).join(' · '), 'eli-match-specs'));

@@ -38,10 +38,10 @@ final class Fixtures
             $properties = [];
             for ($i = 1; $i <= 20; $i++) {
                 $properties[] = $this->create('RealEstateProperty', [
-                    'name' => "FAKE Warehouse $i", 'type' => 'Warehouse', 'status' => 'In Process',
+                    'name' => "FAKE Warehouse $i", 'type' => 'Warehouse', 'status' => 'Available',
                     'addressStreet' => "$i Fixture Way", 'addressCity' => 'Eli Demo Town',
                     'addressState' => 'NJ', 'addressPostalCode' => '00000', 'eliCounty' => 'FAKE County',
-                    'eliOffering' => $i <= 15 ? 'Lease' : 'Sale', 'eliAvailability' => 'Available',
+                    'eliOffering' => $i <= 15 ? 'Lease' : 'Sale',
                     'eliAvailableSf' => 24000, 'eliBuildingSf' => 40000,
                     'eliDivisibility' => $i === 4 ? 'Divisible' : 'Whole',
                     'eliDivisibleMin' => $i === 4 ? 15000 : null, 'eliDivisibleMax' => $i === 4 ? 30000 : null,

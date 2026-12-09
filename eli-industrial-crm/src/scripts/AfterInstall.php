@@ -1,5 +1,7 @@
 <?php
 
+use Espo\ORM\Query\UpdateBuilder;
+
 class AfterInstall
 {
     public function run($container): void
@@ -17,6 +19,22 @@ class AfterInstall
             ->apply();
 
         $manager = $container->get('entityManager');
+        // Convert legacy property states once. An unverified active record stays off the market.
+        $active = ['New', 'Assigned', 'In Process'];
+        $mappings = [
+            [['status' => $active, 'eliAvailability' => 'Available'], 'Available'],
+            [['status' => 'Completed', 'eliOffering' => 'Lease'], 'Leased'],
+            [['status' => 'Completed', 'eliOffering' => 'Sale'], 'Sold'],
+            [['status' => [...$active, 'Completed', 'Canceled', 'Lost']], 'Off Market'],
+        ];
+        $manager->getTransactionManager()->run(function () use ($manager, $mappings): void {
+            foreach ($mappings as [$where, $status]) {
+                $query = UpdateBuilder::create()->in('RealEstateProperty')
+                    ->where($where)->set(['status' => $status])->build();
+                $manager->getQueryExecutor()->execute($query);
+            }
+        });
+
         $jobs = $manager->getRDBRepository('ScheduledJob')->where([
             'job' => ['SendPropertyMatches', 'PropertyMatchingUpdate'],
         ])->find();

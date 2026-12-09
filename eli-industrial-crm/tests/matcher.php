@@ -19,13 +19,17 @@ $requirement = [
     'eliDocks' => 2, 'eliClearHeight' => 28, 'eliTowns' => 'Eli Demo Town',
 ];
 $property = [
-    'id' => 'one', 'name' => 'FAKE Warehouse', 'eliOffering' => 'Lease', 'eliAvailability' => 'Available',
+    'id' => 'one', 'name' => 'FAKE Warehouse', 'eliOffering' => 'Lease', 'status' => 'Available',
     'eliAvailableSf' => 24000, 'eliClearHeight' => 30, 'eliDocks' => 3, 'addressCity' => 'eli demo town',
     'eliDivisibility' => 'Whole', 'eliAskingRent' => 14, 'eliRentBasis' => 'USD/SF/year',
 ];
 $evaluate = static fn (array $r, array $p): array => $matcher->evaluate($r, $p, '2026-01-01');
 $valid = $evaluate($requirement, $property);
 expect($valid['eligible'] && count($valid['passed']) >= 6, 'Complete property requires reasons and should match');
+foreach (['Leased', 'Sold', 'Off Market', null] as $status) {
+    expect(!$evaluate($requirement, array_replace($property, ['status' => $status]))['eligible'],
+        'Only Available properties are eligible');
+}
 $blank = $evaluate($requirement, array_replace($property, ['eliClearHeight' => null]));
 expect(!$blank['eligible'] && str_contains(implode(' ', $blank['missing']), '28 ft'), 'Blank height must fail');
 expect(!$evaluate(['eliTransaction' => 'Lease'], $property)['eligible'], 'No criteria must never match');

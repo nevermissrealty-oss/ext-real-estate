@@ -22,7 +22,7 @@ final class Matcher
     ];
 
     public const PROPERTY_FIELDS = [
-        'name', 'addressCity', 'status', 'eliAvailability', 'eliOffering', 'eliAvailableSf', 'eliDivisibility',
+        'name', 'addressCity', 'status', 'eliOffering', 'eliAvailableSf', 'eliDivisibility',
         'eliDivisibleMin', 'eliDivisibleMax', 'eliListingExpires', 'eliSaleQuote', 'eliSaleBasis',
         'eliSaleTotal', 'eliSalePerSf', 'eliAskingRent', 'eliRentBasis',
     ];
@@ -64,7 +64,7 @@ final class Matcher
     public static function missingPropertyFields(array $property): array
     {
         $fields = ['addressStreet' => 'Street', 'addressCity' => 'Town', 'eliOffering' => 'Transaction type',
-            'eliAvailability' => 'Availability', 'eliAvailableSf' => 'Available SF'];
+            'status' => 'Status', 'eliAvailableSf' => 'Available SF'];
         foreach (self::SPECS as $field => [$label]) {
             $fields[$field] = $label;
         }
@@ -85,7 +85,6 @@ final class Matcher
             'failed' => [], 'missing' => [], 'warnings' => [], 'score' => 0,
             'eligible' => false, 'comparablePrice' => null,
             'town' => $property['addressCity'] ?? null,
-            'availability' => $property['eliAvailability'] ?? null,
             'status' => $property['status'] ?? null,
             'offering' => $property['eliOffering'] ?? null,
             'clearHeight' => $property['eliClearHeight'] ?? null,
@@ -99,8 +98,8 @@ final class Matcher
         $offering = $transaction === 'Buy' ? 'Sale' : 'Lease';
         $actualOffering = $property['eliOffering'] ?? null;
         $this->criterion($result, 'Transaction type', $actualOffering, in_array($actualOffering, [$offering, 'Both'], true), $offering);
-        $availability = $property['eliAvailability'] ?? null;
-        $this->criterion($result, 'Availability', $availability, $availability === 'Available', 'Available');
+        $status = $property['status'] ?? null;
+        $this->criterion($result, 'Status', $status, $status === 'Available', 'Available');
         $expiration = $property['eliListingExpires'] ?? null;
         if ($expiration && $expiration < $today) {
             $result['failed'][] = 'Listing expired on ' . $expiration . '.';

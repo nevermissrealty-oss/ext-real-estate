@@ -1,7 +1,7 @@
 define('eli-industrial-crm:views/industrial-search', ['views/record/search'], Search => {
     return class extends Search {
         resetFilters() {
-            this.presetName = null;
+            this.presetName = this.options.primaryFiltersDisabled ? this.primary : null;
             this.bool = {};
             super.resetFilters();
         }

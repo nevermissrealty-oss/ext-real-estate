@@ -241,6 +241,8 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['links'] = ['eliShowings' => 'Showing history'];
     }
     if ($scope === 'RealEstateProperty') {
+        $translation['fields']['eliOffering'] = 'Deal Type';
+        $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Leased'];
         $translation['links'] = ['eliListings' => 'Listings', 'eliLeases' => 'Leases'];
     }
     $write("i18n/en_US/$scope", $translation);
@@ -265,7 +267,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         }
         $groups = match ($scope) {
             'RealEstateProperty' => [
-                'Overview' => ['name', 'address', 'type', 'eliOffering', 'eliAvailability', 'status', 'eliMatchCount'],
+                'Overview' => ['name', 'address', 'type', 'eliOffering', 'status', 'eliMatchCount'],
                 'Industrial specifications' => ['eliAvailableSf', 'eliBuildingSf', 'eliDivisibility', 'eliDivisibleMin',
                     'eliDivisibleMax', ...array_keys($specs)],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
@@ -278,7 +280,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
             ],
             default => [],
         };
-        $remaining = array_diff($names, ['eliPriceDisplay', 'eliTownDisplay'], ...array_values($groups));
+        $remaining = array_diff($names, ['eliPriceDisplay', 'eliTownDisplay', 'eliAvailability'], ...array_values($groups));
         if ($remaining) {
             $groups[$groups ? 'Record information' : 'Overview'] = array_values($remaining);
         }
@@ -300,7 +302,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
 
 foreach ([
     'RealEstateProperty' => ['name', 'eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliDriveIns', 'eliOffering',
-        'eliPriceDisplay', 'eliTownDisplay', 'eliAvailability', 'eliMatchCount'],
+        'eliPriceDisplay', 'eliTownDisplay', 'status', 'eliMatchCount'],
     'RealEstateRequest' => ['name', 'propertyType', 'eliTransaction', 'eliMinSf', 'eliMaxSf', 'eliClearHeight', 'eliDocks',
         'eliDriveIns', 'eliTowns', 'status', 'eliMatchCount'],
     'Opportunity' => ['name', 'eliPipeline', 'eliStage', 'amount', 'eliCommissionAmount', 'closeDate', 'eliNextStep', 'property', 'request'],
@@ -363,7 +365,17 @@ $write('metadata/app/client', [
 ]);
 $write('metadata/entityDefs/RealEstateProperty', array_replace_recursive(
     $files["$path/metadata/entityDefs/RealEstateProperty.json"],
-    ['collection' => ['textFilterFields' => ['name', 'addressStreet', 'addressCity']]]
+    [
+        'collection' => ['textFilterFields' => ['name', 'addressStreet', 'addressCity']],
+        'fields' => [
+            'status' => [
+                'options' => ['Available', 'Leased', 'Sold', 'Off Market'],
+                'default' => 'Available',
+                'style' => ['Available' => 'success', 'Leased' => 'info', 'Sold' => 'info', 'Off Market' => 'muted'],
+            ],
+            'eliAvailability' => ['filterDisabled' => true, 'layoutListDisabled' => true, 'layoutDetailDisabled' => true],
+        ],
+    ]
 ));
 $write('metadata/entityDefs/RealEstateRequest', array_replace_recursive(
     $files["$path/metadata/entityDefs/RealEstateRequest.json"],
@@ -402,6 +414,11 @@ foreach (['Lead', 'Meeting', 'Call', 'Case', 'KnowledgeBaseArticle', 'Email', 'E
     }
     $write("metadata/clientDefs/$scope", $defs);
 }
+$write('metadata/selectDefs/RealEstateProperty', ['primaryFilterClassNameMap' => [
+    'forSale' => \Espo\Modules\EliIndustrialCRM\Classes\Select\RealEstateProperty\PrimaryFilters\ForSale::class,
+    'forLease' => \Espo\Modules\EliIndustrialCRM\Classes\Select\RealEstateProperty\PrimaryFilters\ForLease::class,
+    'leased' => \Espo\Modules\EliIndustrialCRM\Classes\Select\RealEstateProperty\PrimaryFilters\Leased::class,
+]]);
 $write('metadata/selectDefs/EliListing', ['primaryFilterClassNameMap' => [
     'sale' => Sale::class, 'lease' => Lease::class,
 ]]);
@@ -423,7 +440,7 @@ foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'ma
             'list' => 'eli-industrial-crm:views/industrial-list'],
         'recordViews' => ['detail' => 'eli-industrial-crm:views/industrial-detail'] +
             ($scope === 'RealEstateProperty' ? ['list' => 'eli-industrial-crm:views/property-list'] : []),
-        'filterList' => ['actual', 'completed'],
+        'filterList' => $scope === 'RealEstateProperty' ? [] : ['actual', 'completed'],
         'viewSetupHandlers' => $scope === 'RealEstateProperty'
             ? ['list' => ['__APPEND__', 'eli-industrial-crm:handlers/property-navigation']] : [],
         'sidePanels' => ['detail' => [

@@ -106,7 +106,7 @@ $record = Request "Opportunity/$($deal.id)"
 Assert-Check (!$record.eliCommissionAmount -and !$record.eliCommissionRate -and !$record.eliCommissionBasis -and !$record.eliCommissionTerm -and !$record.eliCommissionSide) 'Commission defaulted unexpectedly'
 $record = Request "Opportunity/$($deal.id)" @{eliStage='Won'} -method PUT
 $property = Request "RealEstateProperty/$($choice.id)"
-Assert-Check ($property.status -ne 'Completed' -and $property.eliAvailability -eq 'Available') 'A deal closed the entire building'
+Assert-Check ($property.status -eq 'Available') 'A deal closed the entire building'
 Request 'EliWorkspace/report?kind=commission' -as 'broker.fixture' -expected 403
 $commission = Request 'EliWorkspace/report?kind=commission'
 Assert-Check ($commission.note -match 'Not entered') 'Commission report omitted blanks'

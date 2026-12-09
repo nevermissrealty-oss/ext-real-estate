@@ -19,15 +19,19 @@ define('eli-industrial-crm:handlers/property-navigation', [], () => {
                     nav.append(link);
                 }
                 anchor.before(nav);
-                if (view.scope !== 'EliListing') return;
+                if (view.scope !== 'EliListing' && view.scope !== 'RealEstateProperty') return;
 
                 const filters = document.createElement('nav');
                 filters.className = 'eli-property-navigation eli-listing-navigation';
-                filters.setAttribute('aria-label', 'Listing types');
+                const propertyList = view.scope === 'RealEstateProperty';
+                filters.setAttribute('aria-label', propertyList ? 'Property views' : 'Listing types');
                 const active = view.options.params?.primaryFilter ?? '';
-                for (const [filter, title] of [['', 'All listings'], ['sale', 'Sale'], ['lease', 'Lease']]) {
+                const tabs = propertyList
+                    ? [['', 'All properties'], ['forSale', 'For Sale'], ['forLease', 'For Lease'], ['leased', 'Leased']]
+                    : [['', 'All listings'], ['sale', 'Sale'], ['lease', 'Lease']];
+                for (const [filter, title] of tabs) {
                     const link = document.createElement('a');
-                    link.href = filter ? `#EliListing/list/primaryFilter=${filter}` : '#EliListing';
+                    link.href = filter ? `#${view.scope}/list/primaryFilter=${filter}` : `#${view.scope}`;
                     link.textContent = title;
                     if (filter === active) link.setAttribute('aria-current', 'page');
                     filters.append(link);
