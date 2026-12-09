@@ -15,7 +15,7 @@ use PDO;
 final class Fixtures
 {
     private const ORDER = [
-        'EliAssistantAction', 'EliImportLink', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
+        'EliAssistantAction', 'EliImportLink', 'EliImportBatch', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
         'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
         'RealEstateRequest', 'Contact', 'RealEstateProperty', 'Account', 'EmailAddress',
     ];
@@ -32,8 +32,12 @@ final class Fixtures
     {
         $this->assertAdmin();
         return $this->withFixtureLock(function (): array {
-            if ($this->count()) {
-                return ['created' => false, 'registered' => $this->count()];
+            foreach ($this->entities->getRDBRepository('RealEstateProperty')->where(['name' => 'FAKE Warehouse 1'])->find() as $property) {
+                if ($this->entities->getRDBRepository('EliFixture')->where([
+                    'fixtureKey' => 'RealEstateProperty:' . $property->getId(), 'importBatchId' => null,
+                ])->findOne()) {
+                    return ['created' => false, 'registered' => $this->count()];
+                }
             }
             $properties = [];
             for ($i = 1; $i <= 20; $i++) {
@@ -97,22 +101,33 @@ final class Fixtures
             ->where(['fixtureKey' => "$type:$id"])->findOne();
     }
 
-    public function register(Entity $record): void
+    public function register(Entity $record, ?string $importBatchId = null): void
     {
         $type = $record->getEntityType();
         $id = $record->getId();
         $this->records->save('EliFixture', [
             'name' => 'FAKE provenance', 'recordType' => $type, 'recordId' => $id, 'fixtureKey' => "$type:$id",
+            'importBatchId' => $importBatchId,
         ]);
     }
 
     public function delete(int $expected): array
     {
+        return $this->deleteRegistered([], $expected);
+    }
+
+    public function deleteImportBatch(string $id): array
+    {
+        return $this->deleteRegistered(['importBatchId' => $id], null);
+    }
+
+    private function deleteRegistered(array $filter, ?int $expected): array
+    {
         $this->assertAdmin();
-        return $this->withFixtureLock(function () use ($expected): array {
-            $registry = $this->entities->getRDBRepository('EliFixture')->forUpdate()->find();
+        return $this->withFixtureLock(function () use ($expected, $filter): array {
+            $registry = $this->entities->getRDBRepository('EliFixture')->forUpdate()->where($filter)->find();
             $items = iterator_to_array($registry, false);
-            if (count($items) !== $expected) {
+            if ($expected !== null && count($items) !== $expected) {
                 throw new Conflict('The fixture count changed. Refresh and confirm again.');
             }
             if (!$items) {
@@ -138,7 +153,15 @@ final class Fixtures
             $deleted = 0;
             foreach (self::ORDER as $type) {
                 foreach ($records[$type] ?? [] as $record) {
-                    $this->entities->removeEntity($record, ['silent' => true]);
+                    if ($type === 'EliImportLink') {
+                        // Release the source identity so an undone batch can be imported again.
+                        $this->entities->getRDBRepository($type)->deleteFromDb($record->getId());
+                    } else {
+                        $this->entities->removeEntity($record, ['silent' => true]);
+                        if ($filter) {
+                            $this->entities->getRDBRepository($type)->deleteFromDb($record->getId(), onlyDeleted: true);
+                        }
+                    }
                     ++$deleted;
                 }
             }
@@ -154,6 +177,11 @@ final class Fixtures
     {
         if (!$ids) {
             return;
+        }
+        foreach ($this->entities->getRDBRepository('EliApprovalDraft')->forUpdate()->find() as $draft) {
+            if (!isset($ids[$draft->getId()]) && array_intersect_key(array_fill_keys($draft->get('shortlistPropertyIds') ?? [], true), $ids)) {
+                throw new Conflict('A retained shortlist refers to a Property being removed. Resolve it before undo or cleanup.');
+            }
         }
         $pdo = $this->entities->getPDO();
         if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
@@ -187,6 +215,7 @@ final class Fixtures
                         'entity_email_address', 'entity_phone_number', 'entity_collaborator', 'stream_subscription' => 'entity_id',
                         'meeting_user' => 'meeting_id',
                         'note_team', 'note_user' => 'note_id',
+                        'opportunity_contact' => 'opportunity_id',
                         default => null,
                     };
                     if ($ownerColumn && isset($ids[$row[$ownerColumn]])) {
@@ -198,7 +227,7 @@ final class Fixtures
                         count(array_filter($other, static fn ($value) => isset($ids[$value]))) === count($other)) {
                         continue;
                     }
-                    throw new Conflict("A non-fixture record in $table references a fixture. Unlink it before cleanup.");
+                    throw new Conflict('A retained record refers to a record being removed. Unlink it before undo or cleanup.');
                 }
             }
         }
@@ -228,8 +257,9 @@ final class Fixtures
         return $record;
     }
 
-    private function withFixtureLock(Closure $operation): array
+    public function withFixtureLock(Closure $operation): array
     {
+        $this->assertAdmin();
         $pdo = $this->entities->getPDO();
         if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
             throw new Conflict('Fixture operations require MariaDB.');

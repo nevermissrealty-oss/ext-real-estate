@@ -51,6 +51,7 @@ foreach ($source in @('ghl', 'salesforce')) {
     $payload.synthetic = $true
     $payload.previewToken = '0' * 64
     Call 'EliWorkspace/import-apply' $payload -Expected 409
+    $earlierBatches = @(Call 'EliWorkspace/import-batches' $null | ForEach-Object {$_.id})
     $payload.previewToken = $preview.previewToken
     $applied = Call 'EliWorkspace/import-apply' $payload
     if ($applied.opportunities.create -ne 1) { throw "$source apply counts are wrong" }
@@ -70,5 +71,16 @@ foreach ($source in @('ghl', 'salesforce')) {
             }
         }
     }
-    Write-Output "$source synthetic preview, approval, persistence, and replay passed."
+    $batch = Call 'EliWorkspace/import-batches' $null | Where-Object {$earlierBatches -notcontains $_.id}
+    if (!$batch.id -or $batch.count -ne 4) { throw "$source synthetic batch history is wrong" }
+    Call 'EliWorkspace/import-undo' @{id=$batch.id; confirmation='invalid'} -Expected 403
+    $null = Call 'EliWorkspace/import-undo' @{id=$batch.id; confirmation='UNDO FAKE IMPORT'}
+    $undone = Call 'EliWorkspace/import-preview' $payload
+    if ($undone.counts.contacts.create -ne 1 -or $undone.counts.opportunities.create -ne 1) {
+        throw "$source undo did not release the batch source links"
+    }
+    foreach ($row in ($replay.rows | Where-Object {$_.existing})) {
+        Call "$($row.scope)/$($row.existing)" $null -Expected 404
+    }
+    Write-Output "$source synthetic preview, approval, persistence, replay, and scoped undo passed."
 }

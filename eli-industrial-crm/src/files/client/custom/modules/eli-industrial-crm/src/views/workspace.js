@@ -547,6 +547,27 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
 
         async migration(parent) {
             const card = this.card('Migration import');
+            const batches = this.card('Synthetic import history');
+            const updateBatches = async () => {
+                const rows = await this.get('import-batches');
+                batches.replaceChildren(element('h2', 'Synthetic import history'));
+                if (!rows.length) batches.append(element('p', 'No active synthetic batches.'));
+                for (const batch of rows) {
+                    const entry = element('div');
+                    entry.append(element('p', `${batch.name} · ${batch.source} · ${batch.count} records`));
+                    entry.append(this.button('Undo this batch', async () => {
+                        if (window.prompt('This removes records made by this synthetic batch. Type UNDO FAKE IMPORT to confirm.') !==
+                            'UNDO FAKE IMPORT') return;
+                        await this.post('import-undo', {id: batch.id, confirmation: 'UNDO FAKE IMPORT'});
+                        result.replaceChildren();
+                        await updateBatches();
+                        this.notice('Synthetic batch undone.');
+                    }));
+                    batches.append(entry);
+                }
+            };
+            const fieldLabel = field => field.replace(/^eli/, '').replace(/([a-z])([A-Z])/g, '$1 $2')
+                .replace(/Ref$/, ' link').replace(/^./, first => first.toUpperCase());
             card.append(element('p', 'Preview multiple synthetic CSV exports together. Existing records are skipped; nothing is updated or merged.'));
             const source = this.field(card, 'Source', 'select');
             for (const [key, label] of [['ghl', 'GoHighLevel'], ['salesforce', 'Salesforce']]) {
@@ -602,7 +623,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     mappings.append(element('h3', kind));
                     selections[kind] = {};
                     for (const field of definition.fields) {
-                        const select = this.field(mappings, field, 'select');
+                        const select = this.field(mappings, fieldLabel(field), 'select');
                         const empty = element('option', 'Skip column');
                         empty.value = '';
                         select.append(empty);
@@ -664,16 +685,30 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 const details = element('details');
                 details.append(element('summary', 'Review individual records and relationships'));
                 for (const row of data.rows) {
-                    const title = row.values.name || row.values.lastName || row.externalId;
+                    const title = row.values.name || row.values.lastName || 'Unnamed record';
                     details.append(element('p', `${row.kind} row ${row.row} · ${row.action} · ${title}: ${[...row.errors, ...row.warnings].join(' ')}`));
-                    const fields = Object.entries({...row.values, ...row.references}).map(([key, value]) => `${key}: ${value}`).join(' · ');
+                    const fields = [
+                        ...Object.entries(row.values).map(([key, value]) => `${fieldLabel(key)}: ${value}`),
+                        ...Object.keys(row.references).map(key => fieldLabel(key)),
+                    ].join(' · ');
                     details.append(element('p', fields));
                 }
                 review.append(details);
+                const issues = data.rows.filter(row => row.errors.length || row.warnings.length);
+                if (issues.length) {
+                    review.append(this.button('Download error report', () => {
+                        this.download({
+                            title: 'Import error report',
+                            columns: ['Record type', 'Row', 'Action', 'Errors', 'Warnings'],
+                            rows: issues.map(row => [row.kind, row.row, row.action, row.errors.join(' '), row.warnings.join(' ')]),
+                        });
+                    }));
+                }
                 const confirmation = this.button(`Import ${ready} FAKE records`, async () => {
                     if (!currentToken || !window.confirm('Confirm that these exports contain synthetic data only. Create eligible records and skip all other rows?')) return;
                     const imported = await this.post('import-apply', {...payload, previewToken: currentToken, synthetic: true});
                     result.replaceChildren();
+                    await updateBatches();
                     this.notice(`${Object.values(imported).reduce((total, counts) => total + counts.create, 0)} FAKE records imported.`);
                 }, true);
                 confirmation.disabled = !ready;
@@ -690,7 +725,8 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 const files = await Promise.all(Array.from(choices, async ([file, choice]) => ({kind: choice.value, csv: await file.text()})));
                 await preview({source: source.value, namespace: namespace.value.trim(), files});
             }, true));
-            parent.append(card, result);
+            parent.append(card, result, batches);
+            await updateBatches();
         }
 
         async matcher(parent) {

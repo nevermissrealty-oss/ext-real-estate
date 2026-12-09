@@ -19,7 +19,7 @@ final class MigrationImport
         'eliPowerAmps', 'eliOfficePercent', 'eliParking', 'eliTrailerParking', 'eliMinSf', 'eliMaxSf',
     ];
     private const OPTIONS = [
-        'eliOffering' => ['Sale', 'Lease', 'Both'], 'eliAvailability' => ['Available', 'Under offer', 'Unavailable', 'Verify'],
+        'eliOffering' => ['Sale', 'Lease', 'Both'], 'status' => ['Available', 'Leased', 'Sold', 'Off Market'],
         'eliDivisibility' => ['Whole', 'Divisible', 'Verify'], 'eliTransaction' => ['Buy', 'Lease'],
         'eliSaleBasis' => ['USD total', 'USD/SF', 'Unverified'], 'eliRentBasis' => ['USD/SF/year', 'USD/month', 'USD/year'],
         'eliPipeline' => ['Tenant & Buyer', 'Landlord & Seller'],
@@ -54,12 +54,23 @@ final class MigrationImport
         if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token)) {
             throw new BadRequest('Preview and approve the batch before applying it.');
         }
-        return $this->entities->getTransactionManager()->run(function () use ($input, $token): array {
+        return $this->fixtures->withFixtureLock(function () use ($input, $token): array {
             $plan = $this->plan($input);
             if (!hash_equals($this->token($plan), $token)) {
                 throw new Conflict('Input or existing records changed. Run a fresh preview.');
             }
             $counts = $plan['counts'];
+            $created = array_sum(array_column($counts, 'create'));
+            if ($created === 0) {
+                return $counts;
+            }
+            $batch = $this->records->save('EliImportBatch', [
+                'name' => 'FAKE import — ' . gmdate('Y-m-d H:i:s') . ' UTC',
+                'sourceLabel' => $plan['source'] === 'ghl' ? 'HighLevel' : 'Salesforce',
+                'recordCount' => $created, 'importedAt' => gmdate('Y-m-d H:i:s'),
+            ]);
+            $batchId = $batch->getId();
+            $this->fixtures->register($batch, $batchId);
             $ids = [];
             foreach ($plan['rows'] as $key => $row) {
                 if ($row['existing']) {
@@ -87,23 +98,49 @@ final class MigrationImport
                     $this->entities->getRDBRepository('Opportunity')->getRelation($record, 'contacts')->relateById($contact);
                 }
                 $ids[$key] = $record->getId();
-                $this->fixtures->register($record);
+                $this->fixtures->register($record, $batchId);
                 $link = $this->records->save('EliImportLink', [
                     'name' => 'FAKE migration source link', 'sourceKey' => $key, 'targetId' => $record->getId(),
                     'targetType' => $row['scope'],
                 ]);
-                $this->fixtures->register($link);
+                $this->fixtures->register($link, $batchId);
                 if ($row['kind'] === 'contacts' && isset($values['emailAddress'])) {
                     $email = $this->entities->getRDBRepository('EmailAddress')->where([
                         'lower' => strtolower($values['emailAddress']),
                     ])->findOne();
                     if ($email && !$this->fixtures->contains('EmailAddress', $email->getId())) {
-                        $this->fixtures->register($email);
+                        $this->fixtures->register($email, $batchId);
                     }
                 }
             }
             return $counts;
         });
+    }
+
+    public function batches(): array
+    {
+        $this->assertAdmin();
+        $batches = [];
+        foreach ($this->entities->getRDBRepository('EliImportBatch')->order('importedAt', 'DESC')->find() as $batch) {
+            $batches[] = [
+                'id' => $batch->getId(), 'name' => $batch->get('name'),
+                'source' => $batch->get('sourceLabel'), 'count' => $batch->get('recordCount'),
+            ];
+        }
+        return $batches;
+    }
+
+    public function undo(array $input): array
+    {
+        $this->assertAdmin();
+        if (getenv('ELI_PRIVATE_FIXTURE') !== '1' || ($input['confirmation'] ?? null) !== 'UNDO FAKE IMPORT') {
+            throw new Forbidden('Confirm undo for this synthetic batch.');
+        }
+        $id = $input['id'] ?? null;
+        if (!is_string($id) || !$this->entities->getEntityById('EliImportBatch', $id)) {
+            throw new BadRequest('This synthetic import batch is no longer available.');
+        }
+        return $this->fixtures->deleteImportBatch($id);
     }
 
     private function plan(array $input): array
@@ -187,7 +224,8 @@ final class MigrationImport
                     $dependency = $this->key($prefix, $targetKind, $ref);
                     if ((!isset($rows[$dependency]) || ($rows[$dependency]['errors'] && !$rows[$dependency]['existing'])) &&
                         !$this->existing($dependency)) {
-                        $errors[] = "Unresolved $inputField: $ref.";
+                        $errors[] = 'Unresolved ' . strtolower(preg_replace('/(?<!^)[A-Z]/', ' $0',
+                            preg_replace('/Ref$/', '', $inputField))) . ' link.';
                     } else {
                         $refs[$field] = $dependency;
                     }
@@ -220,6 +258,7 @@ final class MigrationImport
             if ($value === '') {
                 continue;
             }
+            $label = strtolower(preg_replace('/(?<!^)[A-Z]/', ' $0', preg_replace('/^eli/', '', $field)));
             if ($field === 'eliStage') {
                 $value = DealStage::normalize($value);
             }
@@ -233,25 +272,25 @@ final class MigrationImport
             }
             if (in_array($field, self::NUMBERS, true)) {
                 if (!preg_match('/^\d+(?:\.\d+)?$/D', $value) || !is_finite((float) $value)) {
-                    $errors[] = "Enter an unambiguous non-negative number for $field.";
+                    $errors[] = "Enter an unambiguous non-negative number for $label.";
                     continue;
                 }
                 $value = (float) $value;
             }
             if (isset(self::OPTIONS[$field]) && !in_array($value, self::OPTIONS[$field], true)) {
-                $errors[] = "$field '$value' needs a destination value: " . implode(', ', self::OPTIONS[$field]) . '.';
+                $errors[] = ucfirst($label) . " needs a destination value: " . implode(', ', self::OPTIONS[$field]) . '.';
                 continue;
             }
             if (in_array($field, ['closeDate', 'dateEndDate'], true) &&
                 (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) ||
                     !checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4)))) {
-                $errors[] = "$field must use YYYY-MM-DD.";
+                $errors[] = ucfirst($label) . " must use YYYY-MM-DD.";
                 continue;
             }
             $values[$field] = $value;
         }
         if ($kind === 'properties') {
-            $values += ['type' => 'Warehouse'];
+            $values += ['type' => 'Warehouse', 'status' => 'Off Market'];
             if (Matcher::hasAmbiguousQuote($values)) {
                 unset($values['eliSaleTotal'], $values['eliSalePerSf']);
                 $warnings[] = 'Unverified sale quote retained as text; numeric sale prices remain blank.';

@@ -34,7 +34,7 @@ final class ImportMapping
             'addressState' => 'State', 'addressPostalCode' => 'ZIP|Postal Code', 'eliCounty' => 'County',
             'eliAvailableSf' => 'Available SF', 'eliBuildingSf' => 'Building SF|Total Building SF',
             'eliClearHeight' => 'Clear Height|Ceiling Height', 'eliDocks' => 'Docks|Loading Docks',
-            'eliDriveIns' => 'Drive Ins', 'eliOffering' => 'Offering|Transaction Type', 'eliAvailability' => 'Availability',
+            'eliDriveIns' => 'Drive Ins', 'eliOffering' => 'Offering|Transaction Type', 'status' => 'Property Status|Availability|Status',
             'eliDivisibility' => 'Divisibility', 'eliDivisibleMin' => 'Divisible Min', 'eliDivisibleMax' => 'Divisible Max',
             'eliSaleQuote' => 'Sale Price|Asking Price', 'eliSaleTotal' => 'Sale Price Total',
             'eliSalePerSf' => 'Sale Price Per SF|Sale $/SF', 'eliSaleBasis' => 'Sale Price Basis',

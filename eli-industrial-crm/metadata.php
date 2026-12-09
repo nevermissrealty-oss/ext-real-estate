@@ -164,7 +164,9 @@ $internal = [
         'conversionKey' => $string, 'property' => $link('RealEstateProperty'),
         'requirement' => $link('RealEstateRequest'), 'opportunity' => $link('Opportunity'),
     ],
-    'EliFixture' => ['recordType' => $string, 'recordId' => $string, 'fixtureKey' => $string],
+    'EliFixture' => ['recordType' => $string, 'recordId' => $string, 'fixtureKey' => $string,
+        'importBatchId' => $string],
+    'EliImportBatch' => ['recordCount' => $number(), 'sourceLabel' => $string, 'importedAt' => $dateTime],
     'EliImportLink' => ['sourceKey' => $string, 'targetId' => $string, 'targetType' => $string],
     'EliAssistantAction' => ['actionKey' => $string, 'targetId' => $string, 'targetType' => $string],
 ];

@@ -59,6 +59,7 @@ final class Workspace implements Action
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
                 'summary' => $this->summary(),
+                'import-batches' => $this->migration->batches(),
                 'choices' => $this->choices($request->getQueryParam('scope')),
                 'matches' => $this->matching->find($id),
                 'match-counts' => $this->matching->counts(),
@@ -83,6 +84,7 @@ final class Workspace implements Action
                 'lease-preview' => $this->leasePreview->preview($input['csv'] ?? null),
                 'import-preview' => $this->migration->preview($input),
                 'import-apply' => $this->migration->apply($input),
+                'import-undo' => $this->migration->undo($input),
                 'assistant-ask' => $this->assistant->ask($input),
                 'assistant-ai' => $this->localAi->reply($input),
                 'assistant-preview' => $this->assistant->preview($input),
