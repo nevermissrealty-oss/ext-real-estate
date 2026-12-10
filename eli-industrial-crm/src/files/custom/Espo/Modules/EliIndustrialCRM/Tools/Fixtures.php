@@ -53,7 +53,35 @@ final class Fixtures
                     'eliDriveIns' => $i === 5 ? 0 : 1, 'eliSprinkler' => 'Yes',
                     'eliAskingRent' => $i === 2 ? 7 : 12 + $i % 3, 'eliRentBasis' => 'USD/SF/year',
                     'eliSaleQuote' => $i === 16 ? '150' : null,
-                    'eliSaleBasis' => $i === 16 ? 'Unverified' : null, 'eliSource' => 'FAKE fixture',
+                    'eliSaleBasis' => $i === 16 ? 'Unverified' : ($i > 16 ? 'USD total' : null),
+                    'eliSaleTotal' => $i > 16 ? 3_000_000 + $i * 200_000 : null,
+                    'eliAvailableOn' => $i % 4 === 0 ? gmdate('Y-m-d', strtotime('+4 months')) : gmdate('Y-m-d'),
+                    'eliLeaseTerms' => $i % 5 === 0 ? 'Gross' : 'NNN',
+                    'eliLatitude' => $i <= 17 ? 40.37 + ($i % 6) * .018 : null,
+                    'eliLongitude' => $i <= 17 ? -74.52 + ($i % 7) * .023 : null,
+                    'eliSource' => 'FAKE fixture',
+                ]);
+            }
+            foreach ([
+                ['FAKE Inventory Edison', 'Edison', 'Lease', 'Available', 86000, 32, 10, 2, 40.521, -74.381, 14.5, null],
+                ['FAKE Inventory Carteret', 'Carteret', 'Lease', 'Available', 145000, 28, 20, 1, 40.585, -74.228, 17, null],
+                ['FAKE Inventory Newark', 'Newark', 'Sale', 'Available', 310000, 36, 30, 4, 40.714, -74.167, null, 18_500_000],
+                ['FAKE Inventory Cranbury', 'Cranbury', 'Lease', 'Available', 68000, null, null, null, 40.315, -74.504, null, null],
+                ['FAKE Inventory Woodbridge', 'Woodbridge', 'Lease', 'Leased', 112500, 30, 6, 1, 40.554, -74.276, 15.25, null],
+                ['FAKE Inventory Elizabeth', 'Elizabeth', 'Sale', 'Leased', 42000, 24, 2, 1, null, null, null, null],
+            ] as [$name, $town, $deal, $status, $size, $height, $docks, $doors, $lat, $lng, $rent, $price]) {
+                $this->create('RealEstateProperty', [
+                    'name' => $name, 'type' => 'Warehouse', 'addressStreet' => 'FAKE Demo Way', 'addressCity' => $town,
+                    'addressState' => 'NJ', 'addressPostalCode' => '00000', 'eliOffering' => $deal, 'status' => $status,
+                    'eliAvailableSf' => $size, 'eliClearHeight' => $height, 'eliDocks' => $docks, 'eliDriveIns' => $doors,
+                    'eliLatitude' => $lat, 'eliLongitude' => $lng, 'eliAskingRent' => $rent, 'eliRentBasis' => 'USD/SF/year',
+                    'eliLeaseTerms' => 'NNN', 'eliSaleTotal' => $price, 'eliSaleBasis' => $price ? 'USD total' : null,
+                    'eliCallBroker' => $town === 'Cranbury', 'eliSource' => 'FAKE fixture',
+                    'eliAvailableOn' => match ($town) {
+                        'Carteret' => gmdate('Y-m-d', strtotime('+2 months')),
+                        'Newark' => '2027-03-01',
+                        default => gmdate('Y-m-d'),
+                    },
                 ]);
             }
             $contacts = [];

@@ -16,6 +16,7 @@ use Espo\Entities\User;
 use Espo\Modules\EliIndustrialCRM\Tools\Approvals;
 use Espo\Modules\EliIndustrialCRM\Tools\Assistant;
 use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
+use Espo\Modules\EliIndustrialCRM\Tools\Inventory;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
 use Espo\Modules\EliIndustrialCRM\Tools\LocalAi;
 use Espo\Modules\EliIndustrialCRM\Tools\LeaseExpiry;
@@ -43,6 +44,7 @@ final class Workspace implements Action
         private ReportPdf $pdf,
         private LeaseExpiry $leaseExpiry,
         private LeasePreview $leasePreview,
+        private Inventory $inventory,
     ) {}
 
     public function process(Request $request): Response
@@ -59,6 +61,7 @@ final class Workspace implements Action
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
                 'summary' => $this->summary(),
+                'inventory' => $this->inventory->list(),
                 'import-batches' => $this->migration->batches(),
                 'choices' => $this->choices($request->getQueryParam('scope')),
                 'matches' => $this->matching->find($id),
