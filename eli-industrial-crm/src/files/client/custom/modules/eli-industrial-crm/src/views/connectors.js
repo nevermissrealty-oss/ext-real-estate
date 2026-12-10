@@ -1,4 +1,16 @@
 define('eli-industrial-crm:views/connectors', ['view'], View => {
+    const icons = {
+        gmail: 'fas fa-envelope', googlesheets: 'fas fa-table', googlecalendar: 'far fa-calendar-alt',
+        microsoft_excel: 'fas fa-file-excel', outlook: 'fas fa-envelope-open',
+        googledrive: 'fas fa-folder-open', mailchimp: 'fas fa-bullhorn', docusign: 'fas fa-file-signature',
+    };
+    const outlookCards = [
+        {label: 'Outlook Mail', icon: icons.outlook, read: 'mail', draft: 'mail-draft',
+            description: 'Read inquiries and alerts. Proposed replies stay in Approval Queue.'},
+        {label: 'Outlook Calendar', icon: 'far fa-calendar-alt', read: 'calendar', draft: 'calendar-draft',
+            description: 'Read showings and follow-ups. Proposed calendar changes stay in Approval Queue.'},
+    ];
+
     function element(tag, text, className) {
         const node = document.createElement(tag);
         if (text) node.textContent = text;
@@ -7,7 +19,7 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
     }
 
     function button(label, handler) {
-        const control = element('button', label, 'btn btn-default');
+        const control = element('button', label, 'btn ec-button');
         control.type = 'button';
         control.onclick = handler;
         return control;
@@ -35,7 +47,8 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
         template = 'eli-industrial-crm:connectors';
 
         afterRender() {
-            this.status = this.el.querySelector('[role=status]');
+            this.notice = this.el.querySelector('[data-role=notice]');
+            this.status = this.el.querySelector('[data-role=notice-text]');
             this.cards = this.el.querySelector('[data-role=connectors]');
             this.refreshButton = this.el.querySelector('[data-action=refresh]');
             this.refreshButton.onclick = () => this.refresh();
@@ -45,35 +58,60 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
         async refresh(message) {
             this.refreshButton.disabled = true;
             this.cards.replaceChildren();
-            this.status.textContent = 'Checking connections…';
+            this.showNotice('Checking connections…');
             try {
                 const states = await Espo.Ajax.getRequest('EliConnectors');
                 const messages = Object.values(states).map(state => state.message);
                 const sharedMessage = messages.every(value => value === messages[0]) ? messages[0] : null;
-                this.status.textContent = message || sharedMessage || '';
+                this.showNotice(message || sharedMessage);
                 for (const [id, state] of Object.entries(states)) {
-                    this.cards.append(this.card(id, state, sharedMessage));
+                    if (id !== 'outlook') {
+                        this.cards.append(this.card(id, state, sharedMessage));
+                        continue;
+                    }
+                    for (const {label, icon, description, read, draft} of outlookCards) {
+                        this.cards.append(this.card(id, {...state, label, icon, description,
+                            reads: {[read]: state.reads[read]}, drafts: {[draft]: state.drafts[draft]}}, sharedMessage));
+                    }
                 }
             } catch {
-                this.status.textContent = 'Connector status is temporarily unavailable. Try refreshing.';
+                this.showNotice('Connector status is temporarily unavailable. Try refreshing.');
             } finally {
                 this.refreshButton.disabled = false;
             }
         }
 
+        showNotice(message) {
+            this.status.textContent = message || '';
+            this.notice.hidden = !message;
+        }
+
         card(id, state, sharedMessage) {
-            const column = element('section', null, 'col-xs-12 col-sm-6 col-lg-4');
-            const panel = element('div', null, 'panel panel-default');
-            const body = element('div', null, 'panel-body');
-            body.append(element('h2', state.label, 'h4'), element('p', state.description),
-                element('p', state.connected ? 'Connected' : 'Not connected'));
-            if ((state.message && !sharedMessage) || state.pending) {
-                body.append(element('p', state.message || 'Authorization is pending. Refresh after completing it.', 'help-block'));
+            const card = element('section', null, 'ec-card');
+            const main = element('div', null, 'ec-card-main');
+            const identity = element('div', null, 'ec-identity');
+            const icon = element('span', null, 'ec-provider-icon ec-icon-' + id);
+            const glyph = element('span', null, state.icon || icons[id]);
+            icon.setAttribute('aria-hidden', 'true');
+            icon.append(glyph);
+            const name = element('div');
+            name.append(element('h2', state.label), element('span',
+                state.connected ? 'Connected' : 'Not connected', state.connected ? 'ec-pill ec-connected' : 'ec-pill'));
+            identity.append(icon, name);
+            const description = element('div', null, 'ec-description');
+            description.append(element('p', state.description));
+            if (id === 'outlook') {
+                description.append(element('p', 'One Microsoft sign-in connects both.', 'ec-note'));
             }
-            const status = element('p', null, 'help-block');
+            if ((state.message && !sharedMessage) || state.pending) {
+                description.append(element('p', state.message || 'Authorization is pending. Refresh after completing it.', 'ec-note'));
+            }
+            const status = element('p', null, 'ec-card-status');
             status.setAttribute('role', 'status');
-            const output = element('div');
-            const actions = element('div', null, 'btn-toolbar');
+            const output = element('div', null, 'ec-detail');
+            const actions = element('div', null, 'ec-actions');
+            const connection = element('div', null, 'ec-controls');
+            const operations = element('div', null, 'ec-controls');
             for (const [operation, title] of [['connect', 'Connect'], ['disconnect', 'Disconnect']]) {
                 const control = button(title, () => {
                     if (state.message) {
@@ -98,7 +136,8 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
                     });
                 });
                 control.setAttribute('aria-label', title + ' ' + state.label);
-                actions.append(control);
+                if (operation === 'connect') control.classList.add('ec-connect');
+                connection.append(control);
             }
             for (const [kind, title] of Object.entries(state.reads)) {
                 const read = button(title, () => this.run(read, status, async () => {
@@ -120,18 +159,18 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
                     output.append(rows);
                     render();
                 }));
-                actions.append(read);
+                operations.append(read);
             }
             if (id === 'microsoft_excel') {
-                actions.append(button('Preview XLSX', () => this.preview(output, status)));
+                operations.append(button('Preview XLSX', () => this.preview(output, status)));
             }
             for (const [action, title] of Object.entries(state.drafts)) {
-                actions.append(button(title, () => this.draft(output, status, id, action, title)));
+                operations.append(button(title, () => this.draft(output, status, id, action, title)));
             }
-            body.append(actions, status, output);
-            panel.append(body);
-            column.append(panel);
-            return column;
+            actions.append(connection, operations);
+            main.append(identity, description, actions);
+            card.append(main, status, output);
+            return card;
         }
 
         async run(control, status, execute) {

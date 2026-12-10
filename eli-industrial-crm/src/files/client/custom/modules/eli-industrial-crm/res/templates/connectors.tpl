@@ -1,9 +1,16 @@
-<div class="container-fluid">
-    <header class="page-header">
-        <h1>Connectors</h1>
-        <p>Manage your own connections. Provider access is read-only. Proposed changes stay in the CRM Approval Queue.</p>
+<div class="eli-connectors">
+    <header class="ec-heading">
+        <div>
+            <h1>Connectors</h1>
+            <p>Manage your own connections. Provider access is read-only. Proposed changes stay in the CRM Approval Queue.</p>
+        </div>
+        <button class="btn ec-button ec-refresh" type="button" data-action="refresh">
+            <span class="fas fa-sync-alt" aria-hidden="true"></span> Refresh status
+        </button>
     </header>
-    <button class="btn btn-default" type="button" data-action="refresh">Refresh status</button>
-    <p class="help-block" role="status" aria-live="polite"></p>
-    <div class="row" data-role="connectors"></div>
+    <div class="ec-notice" data-role="notice" role="status" aria-live="polite" hidden>
+        <span class="fas fa-info-circle" aria-hidden="true"></span>
+        <span data-role="notice-text"></span>
+    </div>
+    <div class="ec-cards" data-role="connectors"></div>
 </div>

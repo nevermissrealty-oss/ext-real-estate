@@ -436,6 +436,7 @@ $write('metadata/app/jsLibs', ['eli-leaflet' => [
 $write('metadata/app/client', [
     'cssList' => ['__APPEND__', 'client/custom/modules/eli-industrial-crm/res/branding.css',
         'client/custom/modules/eli-industrial-crm/res/inventory.css',
+        'client/custom/modules/eli-industrial-crm/res/connectors.css',
         'client/custom/modules/eli-industrial-crm/res/quick-log.css',
         'client/custom/modules/eli-industrial-crm/res/leaflet/leaflet.css'],
     'favicon' => 'client/custom/modules/eli-industrial-crm/res/eli-192.png',
