@@ -5,14 +5,30 @@ declare(strict_types=1);
 namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use RuntimeException;
+use Espo\Core\Utils\Config;
+use Espo\ORM\EntityManager;
 
 final class ComposioClient
 {
     private const BASE = 'https://backend.composio.dev/api/v3.1';
 
+    public function __construct(private Config $config, private EntityManager $entities) {}
+
+    public function fixture(): bool
+    {
+        return getenv('ELI_CONNECTOR_FIXTURE') === '1' && getenv('ELI_PRIVATE_FIXTURE') === '1' &&
+            PHP_SAPI === 'cli-server' && ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' &&
+            preg_match('/^eli_fixture(?:_[a-z0-9]+)?$/D', (string) $this->config->get('database.dbname'));
+    }
+
+    public function configId(string $key, string $variable): string
+    {
+        return $this->fixture() ? $key : ($variable === '' ? '' : trim((string) getenv($variable)));
+    }
+
     public function configured(): bool
     {
-        return trim((string) getenv('COMPOSIO_API_KEY')) !== '';
+        return $this->fixture() || trim((string) getenv('COMPOSIO_API_KEY')) !== '';
     }
 
     public function authConfig(string $id): array
@@ -22,6 +38,10 @@ final class ComposioClient
 
     public function accounts(string $owner, string $toolkit, string $authConfig): array
     {
+        if ($this->fixture()) {
+            $row = $this->fixtureAccount($owner, $authConfig);
+            return $row?->get('active') ? [$row->getId() => 'ACTIVE'] : [];
+        }
         $query = [
             'user_ids' => $owner,
             'auth_config_ids' => $authConfig,
@@ -39,7 +59,7 @@ final class ComposioClient
             foreach ($result['items'] as $item) {
                 if (($item['auth_config']['id'] ?? null) !== $authConfig ||
                     ($item['toolkit']['slug'] ?? null) !== $toolkit ||
-                    ($item['user_id'] ?? $owner) !== $owner ||
+                    ($item['user_id'] ?? null) !== $owner ||
                     ($item['experimental']['account_type'] ?? 'PRIVATE') !== 'PRIVATE') {
                     throw new RuntimeException('Connector status could not be verified.');
                 }
@@ -56,8 +76,14 @@ final class ComposioClient
         throw new RuntimeException('Connector status is temporarily unavailable.');
     }
 
-    public function connect(string $owner, string $authConfig, string $callback): string
+    public function connect(string $owner, string $authConfig, string $callback): ?string
     {
+        if ($this->fixture()) {
+            $row = $this->fixtureAccount($owner, $authConfig) ?? $this->entities->getNewEntity('EliConnectorFixture');
+            $row->set(['connectionKey' => $owner . ':' . $authConfig, 'active' => true]);
+            $this->entities->saveEntity($row);
+            return null;
+        }
         $result = $this->request('POST', '/connected_accounts/link', [
             'user_id' => $owner, 'auth_config_id' => $authConfig, 'callback_url' => $callback,
         ]);
@@ -73,13 +99,69 @@ final class ComposioClient
 
     public function revoke(string $id): void
     {
+        if ($this->fixture()) {
+            $row = $this->entities->getEntityById('EliConnectorFixture', $id);
+            if ($row) {
+                $row->set('active', false);
+                $this->entities->saveEntity($row);
+            }
+            return;
+        }
         $this->request('POST', '/connected_accounts/' . rawurlencode($id) . '/revoke');
+    }
+
+    private function fixtureAccount(string $owner, string $toolkit): ?\Espo\ORM\Entity
+    {
+        return $this->entities->getRDBRepository('EliConnectorFixture')
+            ->where(['connectionKey' => $owner . ':' . $toolkit])->findOne();
+    }
+
+    public function read(string $toolkit, string $kind, string $owner, string $account): array
+    {
+        [, $action, $fields] = ConnectorCatalog::READS[$toolkit][$kind];
+        if ($this->fixture()) {
+            return [array_combine($fields, match ($kind) {
+                'ranges' => ['FAKE Leases', 'A1:C3', 3],
+                'mail' => ['FAKE Warehouse inquiry', '2026-12-09', 'Normal', 'FAKE tenant asks about available space.'],
+                'calendar' => ['FAKE Warehouse showing', '2026-12-09 10:00', '2026-12-09 11:00'],
+                'files' => ['FAKE Warehouse flyer', 'application/pdf', 'https://drive.google.com/file/d/fake-flyer/view'],
+                'audiences' => ['FAKE Warehouse contacts', 4],
+                'campaigns' => ['FAKE Quarterly update', 'Draft'],
+                'envelopes' => ['FAKE Lease document', 'Created'],
+            })];
+        }
+        if (!$action) {
+            throw new RuntimeException('This provider read is available only in the synthetic fixture.');
+        }
+        $result = $this->request('POST', '/tools/execute/' . $action, [
+            'connected_account_id' => $account, 'user_id' => $owner, 'arguments' => (object) [],
+        ]);
+        if (($result['successful'] ?? false) !== true) {
+            throw new RuntimeException('The connector read could not complete.');
+        }
+        $data = $result['data'] ?? [];
+        $rows = $data['files'] ?? $data['value'] ?? $data['response_data']['value'] ??
+            $data['response_data']['files'] ?? null;
+        if (!is_array($rows) || !array_is_list($rows)) {
+            throw new RuntimeException('The connector read returned an unsupported response.');
+        }
+        return array_map(static function (array $row) use ($fields): array {
+            $output = [];
+            foreach ($fields as $field) {
+                $value = $row[$field] ?? null;
+                if (in_array($field, ['start', 'end'], true) && is_array($value)) {
+                    $value = $value['dateTime'] ?? null;
+                }
+                $output[$field] = is_scalar($value) ? mb_substr((string) $value, 0, 1000) : null;
+            }
+            return $output;
+        }, array_slice(array_filter($rows, 'is_array'), 0, 100));
     }
 
     private function request(string $method, string $path, ?array $body = null): array
     {
         $key = trim((string) getenv('COMPOSIO_API_KEY'));
-        if ($key === '' || preg_match('/[\r\n]/', $key) || !function_exists('curl_init')) {
+        if ($this->fixture() || $key === '' || preg_match('/[\r\n]/', $key) || !function_exists('curl_init')) {
             throw new RuntimeException('The server connection to the connector service is unavailable.');
         }
         $curl = curl_init(self::BASE . $path);

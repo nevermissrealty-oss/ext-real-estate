@@ -121,6 +121,12 @@ final class Approvals
             ->where($filters)->order('status', 'DESC')->find();
         $result = [];
         foreach ($records as $draft) {
+            if ($draft->get('connectorAction')) {
+                if ($draft->get('assignedUserId') === $this->user->getId() && $this->canApprove()) {
+                    $result[] = $this->connectorDraft($draft);
+                }
+                continue;
+            }
             if ($draft->get('leaseId')) {
                 try {
                     $property = $this->leaseProperty($draft->get('leaseId'));
@@ -177,7 +183,64 @@ final class Approvals
             }
         }
 
+        foreach ($this->entities->getRDBRepository('EliApprovalDraft')->where([
+            'connectorRequesterId' => $this->user->getId(), 'assignedUserId!=' => $this->user->getId(),
+        ])->find() as $draft) {
+            $result[] = $this->connectorDraft($draft);
+        }
         return $result;
+    }
+
+    private function connectorDraft(Entity $draft): array
+    {
+        return $this->present($draft) + [
+            'property' => $draft->get('name'), 'sourceLabel' => 'Connector draft',
+            'inquiry' => 'Proposed action for review only.',
+        ];
+    }
+
+    public function prepareConnector(string $connector, array $input): array
+    {
+        $action = $input['action'] ?? '';
+        $label = is_string($action) ? (ConnectorCatalog::DRAFTS[$connector][$action] ?? null) : null;
+        if (!$label) {
+            throw new BadRequest('Choose a supported connector draft.');
+        }
+        $approver = $this->config->get('eliApproverId');
+        $user = $approver ? $this->entities->getEntityById('User', $approver) : null;
+        $team = $this->records->team();
+        if (!$user || !$user->get('isActive') || !in_array($team, $user->getLinkMultipleIdList('teams'), true)) {
+            throw new Forbidden('An active CRE team approver is required.');
+        }
+        $body = $this->text($input, 'body', 6000);
+        $reference = [];
+        if ($action === 'file-reference') {
+            $link = $this->text($input, 'reference', 1000);
+            if (!preg_match('~^https://(?:drive|docs)\.google\.com/[^\s]+$~D', $link)) {
+                throw new BadRequest('Enter a Google Drive or Docs reference URL.');
+            }
+            $scope = $input['recordType'] ?? '';
+            if (!in_array($scope, ['RealEstateProperty', 'EliLease', 'Opportunity'], true)) {
+                throw new BadRequest('Choose a Property, Lease or Opportunity.');
+            }
+            $record = $this->records->read($scope, $this->text($input, 'recordId', 36));
+            $this->records->requireFields($scope, ['name']);
+            $reference = ['connectorRecordType' => $scope, 'connectorRecordId' => $record->getId(),
+                'connectorReference' => $link];
+            $body = "Record: " . $record->get('name') . "\nReference: $link\n\n$body";
+        }
+        return $this->entities->getTransactionManager()->run(function () use ($connector, $action, $label, $input, $body, $approver, $team, $reference): array {
+            $draft = $this->records->save('EliApprovalDraft', [
+                'name' => $label, 'connectorAction' => "$connector:$action",
+                'connectorRequesterId' => $this->user->getId(), 'subject' => $this->text($input, 'subject', 255),
+                'body' => $body, 'status' => 'Pending review', 'revision' => 1,
+            ] + $reference, $approver, $team, ['silent' => true]);
+            if ($team === $this->config->get('eliFixtureTeamId')) {
+                $this->fixtures->register($draft);
+            }
+            $this->audit($draft, 'Created', $team);
+            return $this->present($draft);
+        });
     }
 
     public function approverName(): ?string
@@ -207,7 +270,7 @@ final class Approvals
             } elseif ($draft->get('requirementId')) {
                 $this->shortlistSource($draft->get('requirementId'));
                 $this->checkShortlistProperties($draft->get('shortlistPropertyIds') ?? []);
-            } else {
+            } elseif (!$draft->get('connectorAction')) {
                 $inquiry = $this->entities->getEntityById('EliInquiry', $draft->get('inquiryId'));
                 if (!$inquiry) {
                     throw new NotFound();

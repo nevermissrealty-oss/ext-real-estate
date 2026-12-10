@@ -162,7 +162,10 @@ $internal = [
         'recipient' => $string, 'message' => $text,
     ],
     'EliWorkflowRun' => ['inquiry' => $link('EliInquiry'), 'flow' => $string],
+    'EliConnectorFixture' => ['connectionKey' => $string, 'active' => ['type' => 'bool']],
     'EliApprovalDraft' => [
+        'connectorAction' => $string, 'connectorRequester' => $link('User'),
+        'connectorRecordType' => $string, 'connectorRecordId' => $string, 'connectorReference' => $text,
         'run' => $link('EliWorkflowRun'), 'inquiry' => $link('EliInquiry'),
         'requirement' => $link('RealEstateRequest'),
         'lease' => $link('EliLease'),
@@ -185,6 +188,7 @@ $internal = [
     'EliAssistantAction' => ['actionKey' => $string, 'targetId' => $string, 'targetType' => $string],
 ];
 $unique = [
+    'EliConnectorFixture' => 'connectionKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey',

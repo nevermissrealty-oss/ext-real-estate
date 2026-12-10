@@ -119,7 +119,7 @@ final class Workspace implements Action
 
     private function choices(?string $scope): array
     {
-        if (!in_array($scope, ['RealEstateRequest', 'RealEstateProperty', 'EliListing', 'Contact', 'Opportunity'], true)) {
+        if (!in_array($scope, ['RealEstateRequest', 'RealEstateProperty', 'EliListing', 'Contact', 'Opportunity', 'EliLease'], true)) {
             throw new BadRequest('Unknown record picker.');
         }
         $this->records->requireFields($scope, ['name']);

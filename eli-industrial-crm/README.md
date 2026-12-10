@@ -70,3 +70,30 @@ For natural-language responses on any device, run Ollama with `qwen2.5:7b` on th
 Run `tests/assistant.ps1` with the synthetic users and FAKE seed data to verify the assistant workflows without the model.
 
 Future Composio adapters can submit source-linked intake suggestions through an authenticated, idempotent Espo endpoint. They do not own matching or approval, and cannot send directly. A future GHL migration needs a fresh export, preview/deduplication, exact count and relationship reconciliation, and rollback. Keep GHL live until Eli has used Espo daily for about two weeks and explicitly approves the switch.
+
+### Phase 1 connector plumbing
+
+Open **Connectors** from settings. Connection state follows the signed-in CRM user.
+With no server key all cards show **Not connected**. Excel ZIP-based XLSX previews
+run independently of the connector state. Select a worksheet and optionally a range
+with its header row first. Each preview supports up to 100 columns and 500 data rows
+from a workbook up to 1 MB. Property previews use the existing matcher and show
+missing data explicitly. The preview does not import records.
+
+| Connector | Phase 1 authorization and reads |
+| --- | --- |
+| Excel | Graph workbook ranges require write-capable permissions for the relevant calls. Live authorization is disabled. Preview a local exported workbook instead. |
+| Outlook | A custom OAuth configuration must report exactly `Mail.Read` and `Calendars.Read`. The CRM allows only the contracted list operations. |
+| Google Drive / Docs | A custom OAuth configuration must report exactly Drive metadata read-only. The CRM lists and filters file metadata. A reference proposal stores the URL and CRM record reference in a draft. |
+| Mailchimp | Live authorization is disabled until a read-only configuration can be verified. Audience and campaign views are available in the synthetic stub. |
+| DocuSign | Live authorization is disabled because the signature permission also allows sending. Envelope status is available in the synthetic stub. |
+
+All proposed updates, replies, calendar changes, file references, campaigns and
+signature requests go to the CRM Approval Queue. The requester can view the draft.
+The designated team approver can edit, reject, or approve in dry run. Decisions have
+no provider execution path.
+
+For private loopback fixture verification, set `ELI_CONNECTOR_FIXTURE=1` alongside
+`ELI_PRIVATE_FIXTURE=1` on the PHP development server using an `eli_fixture` database.
+The stub records per-user synthetic connection state locally. It uses no API key
+and makes no provider calls.

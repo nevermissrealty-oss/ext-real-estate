@@ -983,8 +983,8 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 const meta = element('div', null, 'eli-draft-meta');
                 meta.append(element('span', draft.status, 'eli-chip'), element('span', `Revision ${draft.revision}`));
                 card.prepend(meta);
-                card.append(element('p', `To: ${draft.recipient}`),
-                    element('p', `${draft.sourceLabel || 'Inquiry'}: ${draft.inquiry}`));
+                if (draft.recipient) card.append(element('p', `To: ${draft.recipient}`));
+                card.append(element('p', `${draft.sourceLabel || 'Inquiry'}: ${draft.inquiry}`));
                 const subject = this.field(card, 'Subject');
                 subject.value = draft.subject;
                 subject.readOnly = !summary.approver;
