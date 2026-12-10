@@ -26,6 +26,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\Records;
 use Espo\Modules\EliIndustrialCRM\Tools\ReportPdf;
 use Espo\Modules\EliIndustrialCRM\Tools\Reports;
 use Espo\Modules\EliIndustrialCRM\Tools\Showings;
+use Espo\Modules\EliIndustrialCRM\Tools\QuickLog;
 
 final class Workspace implements Action
 {
@@ -45,6 +46,7 @@ final class Workspace implements Action
         private LeaseExpiry $leaseExpiry,
         private LeasePreview $leasePreview,
         private Inventory $inventory,
+        private QuickLog $quickLog,
     ) {}
 
     public function process(Request $request): Response
@@ -61,6 +63,9 @@ final class Workspace implements Action
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
                 'summary' => $this->summary(),
+                'quick-log-search' => $this->quickLog->search(
+                    $request->getQueryParam('kind') ?? '', $request->getQueryParam('q') ?? '',
+                ),
                 'inventory' => $this->inventory->list(),
                 'import-batches' => $this->migration->batches(),
                 'choices' => $this->choices($request->getQueryParam('scope')),
@@ -78,6 +83,9 @@ final class Workspace implements Action
         } else {
             $input = (array) $request->getParsedBody();
             $data = match ($operation) {
+                'quick-log-save' => $this->quickLog->save($input),
+                'quick-log-contact' => $this->quickLog->createContact($input),
+                'quick-log-property' => $this->quickLog->createProperty($input),
                 'inquiry' => $this->approvals->submit($input),
                 'showing' => $this->showings->create($input),
                 'decision' => $this->approvals->decide($input),

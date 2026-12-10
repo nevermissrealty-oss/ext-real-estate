@@ -16,7 +16,7 @@ final class Fixtures
 {
     private const ORDER = [
         'EliAssistantAction', 'EliImportLink', 'EliImportBatch', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
-        'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
+        'EliQuickActivity', 'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
         'RealEstateRequest', 'Contact', 'RealEstateProperty', 'Account', 'EmailAddress',
     ];
 
@@ -84,6 +84,10 @@ final class Fixtures
                     },
                 ]);
             }
+            $companies = [
+                $this->create('Account', ['name' => 'FAKE Harbor Logistics']),
+                $this->create('Account', ['name' => 'FAKE Meridian Warehousing']),
+            ];
             $contacts = [];
             for ($i = 1; $i <= 10; $i++) {
                 $address = "fake$i@example.invalid";
@@ -91,7 +95,10 @@ final class Fixtures
                 $existingAddress = $emailRepo->where(['lower' => $address])->findOne();
                 $contacts[] = $this->create('Contact', [
                     'firstName' => 'FAKE', 'lastName' => "Broker Contact $i", 'emailAddress' => $address,
+                    'accountId' => $companies[($i - 1) % count($companies)]->getId(),
                 ]);
+                $this->entities->getRDBRepository('Contact')->getRelation($contacts[$i - 1], 'accounts')
+                    ->relate($companies[($i - 1) % count($companies)]);
                 $email = $existingAddress ? null : $emailRepo->where(['lower' => $address])->findOne();
                 if ($email) {
                     $this->register($email);

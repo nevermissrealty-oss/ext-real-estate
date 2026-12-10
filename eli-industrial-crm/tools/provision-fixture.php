@@ -38,7 +38,7 @@ $level = static fn (string $visibility): object => (object) [
     'delete' => 'no', 'stream' => $visibility,
 ];
 $scopes = ['Calendar' => true, 'Activities' => true];
-foreach (['RealEstateProperty', 'RealEstateRequest', 'EliListing', 'EliLease', 'Contact', 'Account', 'Opportunity', 'Meeting', 'Document'] as $scope) {
+foreach (['RealEstateProperty', 'RealEstateRequest', 'EliListing', 'EliLease', 'EliQuickActivity', 'Contact', 'Account', 'Opportunity', 'Meeting', 'Document'] as $scope) {
     $scopes[$scope] = $level('team');
 }
 foreach (['Task', 'EliNote'] as $scope) {

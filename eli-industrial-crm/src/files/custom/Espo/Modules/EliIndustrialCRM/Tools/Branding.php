@@ -48,7 +48,7 @@ final class Branding
         $this->writer->set('applicationName', 'Bussel Realty CRM');
         $this->writer->set('dateFormat', 'MM/DD/YYYY');
         $this->writer->set('timeFormat', 'hh:mm a');
-        $front = ['EliWorkspace', 'EliAssistant', 'RealEstateProperty', 'RealEstateRequest',
+        $front = ['EliQuickLog', 'EliWorkspace', 'EliAssistant', 'RealEstateProperty', 'RealEstateRequest',
             'Opportunity', 'EliShowings', 'Task', 'EliReports'];
         $nested = [...$front, 'EliListing', 'EliLease'];
         $other = array_values(array_filter($this->config->get('tabList', []), static fn ($tab) => !in_array($tab, $nested, true)));

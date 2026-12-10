@@ -140,6 +140,15 @@ $custom = [
         'assignedUser' => $link('User') + ['required' => false],
         'teams' => ['type' => 'linkMultiple', 'required' => false],
     ],
+    'EliQuickActivity' => [
+        'loggedOn' => $date + ['required' => true],
+        'contact' => $link('Contact') + ['required' => true],
+        'property' => $link('RealEstateProperty') + ['required' => true, 'view' => 'eli-industrial-crm:views/fields/log-property'],
+        'communicationType' => $enum('Showing', 'Email', 'Call', 'Text'),
+        'interestStatus' => $enum('Interested', 'Not Interested', 'Under Consideration'),
+        'notes' => $text,
+        'submissionKey' => $string + ['readOnly' => true, 'layoutDetailDisabled' => true, 'layoutListDisabled' => true],
+    ],
     'EliNote' => [
         'property' => $link('RealEstateProperty') + ['required' => true],
         'body' => $text + ['required' => true],
@@ -179,7 +188,7 @@ $unique = [
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey',
-    'EliAssistantAction' => 'actionKey',
+    'EliAssistantAction' => 'actionKey', 'EliQuickActivity' => 'submissionKey',
 ];
 
 foreach ($existing + $custom + $internal as $scope => $fields) {
@@ -215,6 +224,13 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $labels = ['eliPriceDisplay' => 'Price / basis', 'eliTownDisplay' => 'Town',
             'eliAvailableSf' => 'Available SF', 'eliClearHeight' => 'Clear height', 'eliDriveIns' => 'Drive-ins'] + $labels;
     }
+    if (in_array($scope, ['Contact', 'RealEstateProperty'], true)) {
+        $links['eliQuickActivities'] = ['type' => 'hasMany', 'entity' => 'EliQuickActivity',
+            'foreign' => $scope === 'Contact' ? 'contact' : 'property'];
+    }
+    if ($scope === 'EliQuickActivity') {
+        $links['contact']['foreign'] = $links['property']['foreign'] = 'eliQuickActivities';
+    }
     if ($scope === 'EliListing' || $scope === 'EliLease') {
         $links['property']['foreign'] = $scope === 'EliListing' ? 'eliListings' : 'eliLeases';
     }
@@ -238,7 +254,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     $write("metadata/entityDefs/$scope", $definition);
     $translation = ['fields' => $labels];
     if ($isPublicRecord) {
-        $recordLabel = ['EliListing' => 'Listing', 'EliLease' => 'Lease', 'EliNote' => 'Working Note'][$scope];
+        $recordLabel = ['EliListing' => 'Listing', 'EliLease' => 'Lease', 'EliNote' => 'Working Note', 'EliQuickActivity' => 'Logged Activity'][$scope];
         $translation['labels'] = ["Create $scope" => "Create $recordLabel"];
     }
     if ($scope === 'EliListing') {
@@ -266,15 +282,21 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Leased'];
         $translation['links'] = ['eliListings' => 'Listings', 'eliLeases' => 'Leases'];
     }
+    if (in_array($scope, ['Contact', 'RealEstateProperty'], true)) {
+        $translation['links']['eliQuickActivities'] = 'Quick-log activity';
+    }
+    if ($scope === 'EliQuickActivity') {
+        $translation['fields']['loggedOn'] = 'Date';
+    }
     $write("i18n/en_US/$scope", $translation);
     if ($isPublicRecord || $isInternal) {
         $write("metadata/scopes/$scope", $isPublicRecord ? [
             'entity' => true, 'object' => true, 'acl' => true, 'module' => 'EliIndustrialCRM',
-            'type' => 'Base', 'layouts' => true, 'tab' => true,
+            'type' => 'Base', 'layouts' => true, 'tab' => $scope !== 'EliQuickActivity',
         ] : ['entity' => true, 'module' => 'EliIndustrialCRM']);
     }
     if (!$isInternal) {
-        $names = array_keys($fields);
+        $names = array_values(array_diff(array_keys($fields), ['submissionKey']));
         if (!$isPublicRecord) {
             $base = match ($scope) {
                 'RealEstateProperty' => ['name', 'address', 'type', 'status', 'images', 'account', 'contacts', 'assignedUser', 'teams'],
@@ -353,11 +375,26 @@ $write('layouts/Opportunity/kanban', [
     ['name' => 'property', 'link' => true],
 ]);
 $write('layouts/Opportunity/relationships', ['documents', 'eliShowings']);
-$write('layouts/RealEstateProperty/relationships', ['eliListings', 'eliLeases', 'opportunities', 'documents']);
+$write('layouts/RealEstateProperty/relationships', ['eliQuickActivities', 'eliListings', 'eliLeases', 'opportunities', 'documents']);
 $layoutLocation['Opportunity']['kanban'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['Opportunity']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['RealEstateProperty']['relationships'] = ['module' => 'EliIndustrialCRM'];
+$write('layouts/Contact/relationships', ['eliQuickActivities', 'opportunities', 'cases', 'targetLists']);
+$quickList = [
+    ['name' => 'name', 'link' => true], ['name' => 'loggedOn'], ['name' => 'contact'],
+    ['name' => 'property'], ['name' => 'interestStatus'],
+];
+$write('layouts/EliQuickActivity/list', $quickList);
+$write('layouts/EliQuickActivity/listSmall', $quickList);
+$layoutLocation['Contact']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $write('metadata/app/layouts', $layoutLocation);
+$quickPanel = ['create' => false, 'select' => false,
+    'rowActionsView' => 'views/record/row-actions/relationship-no-unlink'];
+$write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel]]);
+$write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controllers/opening']);
+$write('metadata/scopes/EliQuickLog', ['tab' => true, 'module' => 'EliIndustrialCRM']);
+$write('metadata/clientDefs/EliQuickLog', ['controller' => 'eli-industrial-crm:controllers/opening', 'iconClass' => 'fas fa-pen']);
+
 $write('metadata/scopes/Opportunity', ['statusField' => 'eliStage', 'kanbanStatusIgnoreList' => []]);
 $write('metadata/entityDefs/Opportunity', array_replace_recursive(
     $files["$path/metadata/entityDefs/Opportunity.json"],
@@ -395,6 +432,7 @@ $write('metadata/app/jsLibs', ['eli-leaflet' => [
 $write('metadata/app/client', [
     'cssList' => ['__APPEND__', 'client/custom/modules/eli-industrial-crm/res/branding.css',
         'client/custom/modules/eli-industrial-crm/res/inventory.css',
+        'client/custom/modules/eli-industrial-crm/res/quick-log.css',
         'client/custom/modules/eli-industrial-crm/res/leaflet/leaflet.css'],
     'favicon' => 'client/custom/modules/eli-industrial-crm/res/eli-192.png',
     'faviconAlternate' => 'client/custom/modules/eli-industrial-crm/res/eli-192.png',
@@ -404,6 +442,7 @@ $write('metadata/entityDefs/RealEstateProperty', array_replace_recursive(
     [
         'collection' => ['textFilterFields' => ['name', 'addressStreet', 'addressCity']],
         'fields' => [
+            'name' => ['readOnly' => false, 'view' => 'views/fields/varchar'],
             'status' => [
                 'options' => ['Available', 'Leased', 'Sold', 'Off Market'],
                 'default' => 'Available',
@@ -466,10 +505,12 @@ $write('metadata/clientDefs/Calendar', ['calendarView' => 'eli-industrial-crm:vi
 $write('i18n/en_US/Global', [
     'scopeNames' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'RealEstateRequest' => 'Requirement',
         'EliListing' => 'Listing', 'EliLease' => 'Lease', 'EliNote' => 'Working Note', 'Account' => 'Company',
-        'EliReports' => 'Reports', 'EliShowings' => 'Showings'],
+        'EliReports' => 'Reports', 'EliShowings' => 'Showings', 'EliQuickLog' => 'Quick Log',
+        'EliQuickActivity' => 'Logged Activity'],
     'scopeNamesPlural' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'RealEstateRequest' => 'Requirements',
         'EliListing' => 'Listings', 'EliLease' => 'Leases', 'EliNote' => 'Working Notes', 'Account' => 'Companies',
-        'EliReports' => 'Reports', 'EliShowings' => 'Showings'],
+        'EliReports' => 'Reports', 'EliShowings' => 'Showings', 'EliQuickLog' => 'Quick Log',
+        'EliQuickActivity' => 'Logged Activity'],
 ]);
 
 foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'matchingProperties'] as $scope => $panel) {
@@ -489,6 +530,7 @@ foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'ma
                 'view' => 'crm:views/record/panels/history'],
             ['name' => 'tasks', 'label' => 'Tasks', 'view' => 'crm:views/record/panels/tasks'],
         ]],
+        'relationshipPanels' => $scope === 'RealEstateProperty' ? ['eliQuickActivities' => $quickPanel] : [],
         'dynamicHandler' => null,
         'dynamicLogic' => ['panels' => [$panel => ['visible' => ['conditionGroup' => [['type' => 'isTrue', 'attribute' => 'eliShowLegacyMatches']]]]]],
     ]);

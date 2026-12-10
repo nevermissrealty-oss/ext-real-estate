@@ -90,7 +90,7 @@ final class Showings
             }
             $name = $property->get('name');
             $showing = $this->records->save('Meeting', [
-                'name' => "Showing — $name", 'status' => 'Planned', 'eliShowing' => true,
+                'name' => "Showing — $name", 'description' => "Property: $name", 'status' => 'Planned', 'eliShowing' => true,
                 'parentType' => 'RealEstateProperty', 'parentId' => $propertyId,
                 'dateStart' => $start, 'dateEnd' => $end, 'eliRequirementId' => $requirement,
                 'eliOpportunityId' => $opportunity, 'eliOutcome' => trim($feedback),
