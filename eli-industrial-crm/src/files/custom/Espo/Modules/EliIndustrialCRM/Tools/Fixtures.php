@@ -16,7 +16,7 @@ final class Fixtures
 {
     private const ORDER = [
         'EliAssistantAction', 'EliImportLink', 'EliImportBatch', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
-        'EliQuickActivity', 'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
+        'EliConnectorFixture', 'EliQuickActivity', 'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
         'RealEstateRequest', 'Contact', 'RealEstateProperty', 'Account', 'EmailAddress',
     ];
 
@@ -188,8 +188,8 @@ final class Fixtures
             $deleted = 0;
             foreach (self::ORDER as $type) {
                 foreach ($records[$type] ?? [] as $record) {
-                    if ($type === 'EliImportLink') {
-                        // Release the source identity so an undone batch can be imported again.
+                    if (in_array($type, ['EliImportLink', 'EliConnectorFixture'], true)) {
+                        // Release the unique identity for a subsequent import or synthetic connection.
                         $this->entities->getRDBRepository($type)->deleteFromDb($record->getId());
                     } else {
                         $this->entities->removeEntity($record, ['silent' => true]);

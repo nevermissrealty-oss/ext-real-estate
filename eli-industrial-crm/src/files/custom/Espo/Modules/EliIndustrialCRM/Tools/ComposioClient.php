@@ -12,7 +12,11 @@ final class ComposioClient
 {
     private const BASE = 'https://backend.composio.dev/api/v3.1';
 
-    public function __construct(private Config $config, private EntityManager $entities) {}
+    public function __construct(
+        private Config $config,
+        private EntityManager $entities,
+        private Fixtures $fixtures,
+    ) {}
 
     public function fixture(): bool
     {
@@ -79,9 +83,16 @@ final class ComposioClient
     public function connect(string $owner, string $authConfig, string $callback): ?string
     {
         if ($this->fixture()) {
-            $row = $this->fixtureAccount($owner, $authConfig) ?? $this->entities->getNewEntity('EliConnectorFixture');
-            $row->set(['connectionKey' => $owner . ':' . $authConfig, 'active' => true]);
-            $this->entities->saveEntity($row);
+            $this->entities->getTransactionManager()->run(function () use ($owner, $authConfig): void {
+                $row = $this->entities->getRDBRepository('EliConnectorFixture')->forUpdate()
+                    ->where(['connectionKey' => $owner . ':' . $authConfig])->findOne()
+                    ?? $this->entities->getNewEntity('EliConnectorFixture');
+                $row->set(['connectionKey' => $owner . ':' . $authConfig, 'active' => true]);
+                $this->entities->saveEntity($row);
+                if (!$this->fixtures->contains('EliConnectorFixture', $row->getId())) {
+                    $this->fixtures->register($row);
+                }
+            });
             return null;
         }
         $result = $this->request('POST', '/connected_accounts/link', [
