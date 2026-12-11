@@ -61,6 +61,9 @@ $existing = [
         'eliLatitude' => ['type' => 'float', 'min' => -90, 'max' => 90, 'notNull' => false],
         'eliLongitude' => ['type' => 'float', 'min' => -180, 'max' => 180, 'notNull' => false],
         'eliLeaseTerms' => $enum('NNN', 'Gross', 'Modified Gross'),
+        'eliGeocodeStatus' => $string + ['readOnly' => true, 'view' => 'eli-industrial-crm:views/fields/geocode-status'],
+        'eliGeocodeSource' => $string + ['readOnly' => true],
+        'eliGeocodedAt' => $dateTime + ['readOnly' => true],
         'eliCallBroker' => ['type' => 'bool', 'default' => false],
         'eliAskingRent' => $number('float'),
         'eliRentBasis' => $enum('USD/SF/year', 'USD/month', 'USD/year'),
@@ -289,6 +292,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['fields']['eliOffering'] = 'Deal Type';
         $translation['fields']['eliAvailableOn'] = 'Availability date';
         $translation['fields']['eliLeaseTerms'] = 'Lease terms';
+        $translation['fields']['eliGeocodeStatus'] = 'Map location status';
+        $translation['fields']['eliGeocodeSource'] = 'Coordinate source';
+        $translation['fields']['eliGeocodedAt'] = 'Coordinates recorded';
         $translation['fields']['eliCallBroker'] = 'Call Broker for price';
         $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Leased'];
         $translation['links'] = ['eliListings' => 'Listings', 'eliLeases' => 'Leases'];
@@ -326,7 +332,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
                     'eliDivisibleMax', ...array_keys($specs)],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
                     'eliSaleBasis', 'eliTaxCam', 'eliTaxCamBasis', 'eliListingExpires', 'eliAvailableOn', 'eliLeaseTerms', 'eliCallBroker'],
-                'Map location' => ['eliLatitude', 'eliLongitude'],
+                'Map location' => ['eliLatitude', 'eliLongitude', 'eliGeocodeStatus', 'eliGeocodeSource', 'eliGeocodedAt'],
             ],
             'RealEstateRequest' => [
                 'Overview' => ['name', 'eliTransaction', 'propertyType', 'status', 'eliCompany', 'contact', 'eliMatchCount'],

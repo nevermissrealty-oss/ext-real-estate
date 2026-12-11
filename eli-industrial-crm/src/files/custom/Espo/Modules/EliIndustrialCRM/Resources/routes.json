@@ -28,5 +28,10 @@
         "route": "EliOpportunityPipelines",
         "method": "post",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\OpportunityPipelines"
+    },
+  {
+        "route": "EliPropertyGeocode",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GeocodeProperties"
     }
 ]
