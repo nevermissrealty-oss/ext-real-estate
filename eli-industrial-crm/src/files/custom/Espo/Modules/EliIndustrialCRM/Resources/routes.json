@@ -18,5 +18,10 @@
         "route": "EliConnectors",
         "method": "post",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Connectors"
+    },
+    {
+        "route": "EliPropertyGeocode",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GeocodeProperties"
     }
 ]

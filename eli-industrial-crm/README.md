@@ -107,3 +107,28 @@ For private loopback fixture verification, set `ELI_CONNECTOR_FIXTURE=1` alongsi
 `ELI_PRIVATE_FIXTURE=1` on the PHP development server using an `eli_fixture` database.
 The stub records per-user synthetic connection state locally. It uses no API key
 and makes no provider calls.
+
+
+### Property map coordinates
+
+Saving a Property with a US street address, city and state attempts the keyless US
+Census address geocoder. The optional ZIP is included if supplied. Only a Census
+`Match` with precision `Exact` saves coordinates. Census can interpolate its
+coordinates along a street segment, even for an exact address match. Source and
+timestamp appear in the Property’s **Map location** section. No-match and outage
+outcomes leave the Property list-only and explain the missing coordinates.
+
+A complete manually entered coordinate pair is retained on unrelated edits. An
+address change replaces the previous pair with a new exact match or clears it.
+**Properties → Geocode missing** retries editable Properties in batches. It reports
+located, no exact match, lookup errors, incomplete addresses, and records that
+changed while the lookup ran. Already located records are skipped.
+
+The private synthetic fixture prevents live Census calls. Run
+`php tests/geocode-parser.php` for the Census response contract. For the loopback
+integration test, copy `tests/FixtureAddressGeocoder.php` into the disposable
+installation’s module `Tools` directory, bind `AddressGeocoder` to
+`FixtureAddressGeocoder` in that installation only, and clear Espo’s cache. Serve
+the same fixture on ports 8351 and 8352 with `ELI_GEOCODE_TEST_BACKFILL=1` on 8352
+only. Run `node tests/property-geocode.mjs` with `ELI_APPROVER_PASSWORD` set for
+the synthetic user.
