@@ -434,6 +434,11 @@ $write('metadata/app/clientNavbar', ['menuItems' => ['eliConnectors' => [
 ]]]);
 $write('metadata/scopes/EliWorkspace', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/scopes/EliAssistant', ['tab' => true, 'module' => 'EliIndustrialCRM']);
+$write('metadata/scopes/EliAssistActionPage', ['tab' => true, 'module' => 'EliIndustrialCRM']);
+$write('metadata/clientDefs/EliAssistActionPage', [
+    'controller' => 'eli-industrial-crm:controllers/workspace',
+    'iconClass' => 'fas fa-magic',
+]);
 $write('metadata/app/jsLibs', ['eli-leaflet' => [
     'path' => 'client/custom/modules/eli-industrial-crm/res/leaflet/leaflet.js',
     'exportsTo' => 'window', 'exportsAs' => 'L',
@@ -513,11 +518,11 @@ $write('metadata/app/scheduledJobs', [
 $write('metadata/selectDefs/EliLease', ['primaryFilterClassNameMap' => ['current' => Current::class]]);
 $write('metadata/clientDefs/Calendar', ['calendarView' => 'eli-industrial-crm:views/demo-calendar']);
 $write('i18n/en_US/Global', [
-    'scopeNames' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'RealEstateRequest' => 'Requirement',
+    'scopeNames' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'EliAssistActionPage' => 'Let AI Do It', 'RealEstateRequest' => 'Requirement',
         'EliListing' => 'Listing', 'EliLease' => 'Lease', 'EliNote' => 'Working Note', 'Account' => 'Company',
         'EliReports' => 'Reports', 'EliShowings' => 'Showings', 'EliQuickLog' => 'Quick Log',
         'EliQuickActivity' => 'Logged Activity'],
-    'scopeNamesPlural' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'RealEstateRequest' => 'Requirements',
+    'scopeNamesPlural' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'EliAssistActionPage' => 'Let AI Do It', 'RealEstateRequest' => 'Requirements',
         'EliListing' => 'Listings', 'EliLease' => 'Leases', 'EliNote' => 'Working Notes', 'Account' => 'Companies',
         'EliReports' => 'Reports', 'EliShowings' => 'Showings', 'EliQuickLog' => 'Quick Log',
         'EliQuickActivity' => 'Logged Activity'],

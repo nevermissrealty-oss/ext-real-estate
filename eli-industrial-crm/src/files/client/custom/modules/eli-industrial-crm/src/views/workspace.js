@@ -12,7 +12,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
         template = 'eli-industrial-crm:workspace';
 
         data() {
-            return {assistant: !!this.options.assistant};
+            return {assistant: !!this.options.assistant, assistantTitle: this.options.actionPage ? 'Let AI Do It' : 'Bussel Assist'};
         }
 
         afterRender() {
@@ -226,26 +226,13 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const dedicated = this.options.assistant;
             const card = this.card('Ask AI');
             const context = dedicated ? element('div') : card;
-            if (dedicated) {
-                card.className = 'eli-assist-intro';
-                const greeting = card.querySelector('h2');
-                const lead = element('span', 'Hello, Eli.', 'eli-assist-gradient');
-                greeting.replaceChildren(lead, ' What’s next?');
-                card.prepend(element('p', 'BUSSEL ASSIST / INDUSTRIAL CRE', 'eli-assist-eyebrow'));
-                card.append(element('p', 'Find a property fit, understand the tradeoffs, or prepare the next step.'));
-            } else {
-                card.append(element('p', 'Read-only answers from your CRM. Choose a topic or use AI to route a question.'));
-            }
+            if (!dedicated) card.append(element('p', 'Read-only answers from your CRM. Choose a topic or use AI to route a question.'));
             const kind = this.field(context, 'Topic', 'select');
             for (const [value, label] of [['matches', 'Find matching properties'], ['explain', 'Explain a property match'], ['tasks', 'My open follow-ups']]) {
                 const option = element('option', label);
                 option.value = value;
                 kind.append(option);
             }
-            const composer = dedicated ? element('div', null, 'eli-assist-composer') : card;
-            const question = dedicated ? element('textarea', null, 'eli-assist-prompt') : this.field(card, 'Optional question for AI');
-            question.placeholder = dedicated ? 'Ask about a property, requirement, or follow-up…' : 'Why did this warehouse fail?';
-            question.maxLength = 300;
             const requirement = await this.picker(context, 'Requirement', 'RealEstateRequest');
             const property = await this.picker(context, 'Property', 'RealEstateProperty');
             const output = element('div', null, 'eli-panel');
@@ -285,9 +272,6 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const getAnswer = this.button('Get answer', answerQuestion, true);
             let pendingTopic = null;
             let lastTopic = null;
-            let busy = false;
-            const conversation = element('div', null, 'eli-assist-thread');
-            conversation.setAttribute('role', 'log');
             const chooseRecord = (select, text) => {
                 const query = text.toLocaleLowerCase();
                 const records = Array.from(select.options).filter(option => option.value);
@@ -345,17 +329,32 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 lastTopic = next;
                 pendingTopic = null;
             };
-            const send = async (text, topic = null) => {
-                if (busy) return;
-                busy = true;
-                question.value = '';
-                starters.hidden = true;
-                const turn = element('section', null, 'eli-assist-turn');
-                turn.append(element('p', text, 'eli-assist-message-user'));
-                const reply = element('div', 'Checking the CRM…', 'eli-assist-message-reply');
-                turn.append(reply);
-                conversation.append(turn);
-                try {
+            if (!dedicated) {
+                const question = this.field(card, 'Optional question for AI');
+                question.placeholder = 'Why did this warehouse fail?';
+                question.maxLength = 300;
+                card.append(this.button('Choose topic with AI', async () => {
+                    if (!question.value.trim()) throw new Error('Enter a search first.');
+                    kind.value = await this.localAction(question.value, ['matches', 'explain', 'tasks']);
+                    kind.onchange();
+                    this.notice('Topic selected. Check it and choose any related records.');
+                }));
+                context.append(getAnswer);
+                parent.append(card, output);
+                return;
+            }
+            this.assistConversation(parent, {
+                heading: 'What’s next?',
+                intro: 'Find a property fit, understand the tradeoffs, or prepare the next step.',
+                placeholder: 'Ask about a property, requirement, or follow-up…',
+                verb: 'Search', hint: 'Search your CRM',
+                footer: 'Ask AI is read-only. Nothing sends automatically.',
+                prompts: [
+                    ['matches', 'Find properties for a requirement', 'See what fits the recorded industrial specs.'],
+                    ['explain', 'Explain why a warehouse didn’t match', 'Check failed and missing specs before price.'],
+                    ['tasks', 'Show my open follow-ups', 'See what’s due and open the task directly.'],
+                ],
+                respond: async (text, topic, reply) => {
                     output.replaceChildren();
                     const response = topic ? null : await this.post('assistant-ai', {
                         question: text, requirementId: requirement.value, propertyId: property.value,
@@ -369,6 +368,82 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                         if (response) reply.append(element('p', response.message));
                         reply.append(...output.childNodes);
                     }
+                },
+            });
+        }
+
+        async actionConversation(parent) {
+            const summary = await this.get('summary');
+            this.assistConversation(parent, {
+                heading: 'What should I prepare?',
+                intro: summary.approver ? 'Prepare a shortlist, a follow-up task, and an email draft to review.' :
+                    'Prepare a follow-up task or property note for review.',
+                placeholder: 'Ask for a shortlist or a follow-up…',
+                verb: 'Prepare', hint: 'Prepare a CRM action',
+                footer: 'Review and confirm before creating records. Nothing sends automatically.',
+                prompts: [
+                    ...(summary.approver ? [['bundle', 'Prepare a shortlist and draft the email',
+                        'Choose a requirement, review the match, and prepare the next step.']] : []),
+                    ['manual', 'Choose an action manually', 'Select the records and review a preview.'],
+                    ['task', 'Prepare a follow-up task', 'Pick a property and due date before confirming.'],
+                ],
+                respond: async (text, topic, reply) => {
+                    const evidence = element('div');
+                    let source = null;
+                    if (summary.approver && !topic) {
+                        const response = await this.post('assistant-ai', {mode: 'action', question: text});
+                        if (response.available) {
+                            source = response.answer.source;
+                            if (response.answer.kind === 'clarify') this.renderAiEvidence(evidence, response.answer);
+                            else {
+                                const details = element('details', null, 'eli-assist-sources');
+                                details.append(element('summary', 'CRM matcher evidence'));
+                                this.renderAiEvidence(details, response.answer);
+                                evidence.append(details);
+                            }
+                        } else {
+                            evidence.append(element('p', response.message));
+                        }
+                    }
+                    if (!source && summary.approver && !topic) {
+                        evidence.append(element('p', 'Select the exact requirement before previewing.'));
+                    }
+                    const form = element('div');
+                    await this.doIt(form, {summary, source, instruction: topic ? '' : text, kind: topic});
+                    reply.replaceChildren(evidence, form);
+                },
+            });
+        }
+
+        assistConversation(parent, settings) {
+            const card = this.card('');
+            card.className = 'eli-assist-intro';
+            card.querySelector('h2').replaceChildren(element('span', 'Hello, Eli.', 'eli-assist-gradient'), ' ' + settings.heading);
+            card.prepend(element('p', 'BUSSEL ASSIST / INDUSTRIAL CRE', 'eli-assist-eyebrow'));
+            card.append(element('p', settings.intro));
+
+            const starters = element('div', null, 'eli-assist-starters');
+            starters.append(element('h3', 'Try asking'));
+            const conversation = element('div', null, 'eli-assist-thread');
+            conversation.setAttribute('role', 'log');
+            const question = element('textarea', null, 'eli-assist-prompt');
+            question.rows = 1;
+            question.maxLength = 300;
+            question.placeholder = settings.placeholder;
+            question.setAttribute('aria-label', settings.hint);
+            let busy = false;
+            const send = async (text, topic = null) => {
+                if (busy) return;
+                busy = true;
+                question.value = '';
+                starters.hidden = true;
+                const turn = element('section', null, 'eli-assist-turn');
+                turn.append(element('p', text, 'eli-assist-message-user'));
+                const reply = element('div', 'Checking the CRM…', 'eli-assist-message-reply');
+                turn.append(reply);
+                conversation.append(turn);
+                try {
+                    await settings.respond(text, topic, reply);
                 } catch (error) {
                     reply.textContent = this.errorMessage(error);
                 } finally {
@@ -376,34 +451,22 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     if (conversation.isConnected) question.focus();
                 }
             };
-            const route = this.button(dedicated ? '↑' : 'Choose topic with AI', async () => {
+            const route = this.button('↑', async () => {
                 const text = question.value.trim();
-                if (!text) throw new Error('Enter a search first.');
-                if (dedicated) {
-                    await send(text);
-                    return;
+                if (!text) throw new Error('Enter a request first.');
+                await send(text);
+            }, true);
+            route.setAttribute('aria-label', settings.verb);
+            route.title = settings.verb;
+            route.classList.add('eli-assist-send');
+            question.onkeydown = event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                    event.preventDefault();
+                    route.click();
                 }
-                kind.value = await this.localAction(question.value, ['matches', 'explain', 'tasks']);
-                kind.onchange();
-                this.notice('Topic selected. Check it and choose any related records.');
-            }, dedicated);
-            context.append(getAnswer);
-            if (!dedicated) {
-                card.append(route);
-                parent.append(card, output);
-                return;
-            }
-            const starters = element('div', null, 'eli-assist-starters');
-            starters.append(element('h3', 'Try asking'));
-            const prompts = [
-                ['matches', 'Find properties for a requirement', 'See what fits the recorded industrial specs.'],
-                ['explain', 'Explain why a warehouse didn’t match', 'Check failed and missing specs before price.'],
-                ['tasks', 'Show my open follow-ups', 'See what’s due and open the task directly.'],
-            ];
-            for (const [index, [value, label, subtitle]] of prompts.entries()) {
-                const starter = this.button('', async () => {
-                    await send(label, value);
-                });
+            };
+            for (const [index, [value, label, subtitle]] of settings.prompts.entries()) {
+                const starter = this.button('', () => send(label, value));
                 starter.className = 'eli-assist-starter';
                 const description = element('span', null, 'eli-assist-starter-text');
                 description.append(element('strong', label), element('span', subtitle));
@@ -412,22 +475,12 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 starter.append(element('span', `0${index + 1}`, 'eli-assist-index'), description, arrow);
                 starters.append(starter);
             }
-            question.rows = 1;
-            question.setAttribute('aria-label', 'Search Bussel Assist');
-            route.setAttribute('aria-label', 'Search');
-            route.title = 'Search';
-            route.classList.add('eli-assist-send');
-            question.onkeydown = event => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-                    event.preventDefault();
-                    route.click();
-                }
-            };
+            const composer = element('div', null, 'eli-assist-composer');
             const actions = element('div', null, 'eli-assist-composer-actions');
-            actions.append(element('span', 'Search your CRM', 'eli-assist-search-hint'), route);
+            actions.append(element('span', settings.hint, 'eli-assist-search-hint'), route);
             composer.append(question, actions);
             const bottom = element('div', null, 'eli-assist-bottom');
-            bottom.append(composer, element('p', 'Ask AI is read-only. Proposed changes require approval. Nothing sends automatically.'));
+            bottom.append(composer, element('p', settings.footer));
             parent.classList.add('eli-assist-conversation');
             parent.append(card, starters, conversation, bottom);
         }
@@ -480,10 +533,9 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             if (!records.length && !answer.message) output.append(element('p', 'That information is not in the CRM results.'));
         }
 
-        async doIt(parent) {
-            const card = this.card('Let AI Do It');
-            if (this.options.assistant) card.classList.add('eli-assist-intro');
-            const summary = await this.get('summary');
+        async doIt(parent, context) {
+            const card = this.card('Action details');
+            const {summary, source} = context;
             card.append(element('p', summary.approver ?
                 'Prepare a follow-up task or a shortlist draft for the Approval Queue.' :
                 'Prepare a follow-up task. The configured approver can prepare shortlist drafts.'));
@@ -501,7 +553,8 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const recipient = this.field(card, summary.assistantProduction ? 'Recipient email' : 'Synthetic recipient');
             recipient.type = 'email';
             recipient.placeholder = 'demo@example.invalid';
-            const instruction = this.field(card, 'Ask AI to find the requirement');
+            const instruction = this.field(card, 'Draft instructions');
+            instruction.value = context.instruction;
             instruction.maxLength = 300;
             const body = this.field(card, 'Draft or note text', 'textarea');
             body.maxLength = 4000;
@@ -518,29 +571,10 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 body.parentElement.hidden = !['note', 'email'].includes(kind.value);
                 invalidate();
             };
-            if (summary.approver) kind.value = 'bundle';
+            if (summary.approver && context.kind !== 'task') kind.value = 'bundle';
+            if (source) requirement.value = source.id;
             kind.onchange();
             card.append(this.button('Preview action', async () => {
-                const evidence = element('div');
-                if (['bundle', 'shortlist'].includes(kind.value) && instruction.value.trim()) {
-                    const result = await this.post('assistant-ai', {
-                        mode: 'action', question: instruction.value, requirementId: requirement.value,
-                    });
-                    if (result.available) {
-                        this.renderAiEvidence(evidence, result.answer);
-                        if (result.answer.kind === 'clarify') {
-                            output.replaceChildren(evidence);
-                            return;
-                        }
-                        requirement.value = result.answer.source.id;
-                    } else {
-                        evidence.append(element('p', result.message));
-                        if (!requirement.value) {
-                            output.replaceChildren(evidence, element('p', 'Select a requirement to continue.'));
-                            return;
-                        }
-                    }
-                }
                 const input = {kind: kind.value, propertyId: property.value, title: title.value, due: due.value,
                     instruction: instruction.value.trim(), generateDraft: !!instruction.value.trim(),
                     requirementId: requirement.value, recipient: recipient.value, body: body.value, requestId: crypto.randomUUID()};
@@ -606,7 +640,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 }
                 controls.append(confirm);
                 preview.append(controls);
-                output.replaceChildren(preview, evidence);
+                output.replaceChildren(preview);
             }, true));
             parent.append(card, output);
         }
