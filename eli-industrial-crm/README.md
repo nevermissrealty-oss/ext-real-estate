@@ -108,6 +108,29 @@ For private loopback fixture verification, set `ELI_CONNECTOR_FIXTURE=1` alongsi
 The stub records per-user synthetic connection state locally. It uses no API key
 and makes no provider calls.
 
+### Properties → Lease Expiration
+
+The Lease Expiration tab opens the live schedule for Properties whose status is
+Leased. A Property with multiple Lease records contributes one row per Lease.
+A Property awaiting its first Lease appears as a missing-expiry row. The tenant
+email bucket can overlap any date bucket. The date buckets use the same
+calendar-month cutoff as the installed daily expiry job. Property SF and Leased
+SF are shown separately.
+
+The configured approver or an administrator can run the existing expiry check
+from this tab. Only a lease linked to a currently Leased Property is eligible.
+The check still creates dry-run Approval Queue drafts for synthetic recipients
+only. The tab shows each visible draft's current status and links to its review.
+
+Administrators can preview a synthetic CSV or XLSX in a disposable private
+fixture. The preview shows the recognized columns and counts rows as new,
+updated, duplicate, or error. Address and tenant uniquely identify a candidate.
+Ambiguous matches and Properties outside Leased require manual review. Confirming
+applies eligible rows atomically and preserves existing Property master values.
+Undo restores updated lease fields and removes batch-created records. It refuses
+to undo a lease edited since the batch or a batch with dependent retained
+records. No CoStar connection is used. A real export and hosted import have not
+been verified.
 ### Opportunity pipelines
 
 Open **Opportunities** for the Tenant & Buyer Representation and Landlord & Seller

@@ -20,6 +20,16 @@
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Connectors"
     },
     {
+        "route": "EliLeaseExpiration",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\LeaseExpirationBoard"
+    },
+    {
+        "route": "EliLeaseExpiration",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\LeaseExpirationBoard"
+    },
+  {
         "route": "EliOpportunityPipelines",
         "method": "get",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\OpportunityPipelines"

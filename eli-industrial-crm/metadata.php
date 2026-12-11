@@ -137,7 +137,7 @@ $custom = [
         'tenantLegalName' => $string + ['required' => true],
         'tenantContactName' => $string,
         'tenantContactEmail' => $string,
-        'endsOn' => $date + ['required' => true],
+        'endsOn' => $date,
         'tenant' => $link('Account'),
         'opportunity' => $link('Opportunity'),
         'leasedSf' => $number(),
@@ -188,6 +188,7 @@ $internal = [
     ],
     'EliFixture' => ['recordType' => $string, 'recordId' => $string, 'fixtureKey' => $string,
         'importBatchId' => $string],
+    'EliLeaseImportBatch' => ['changes' => $text, 'importedAt' => $dateTime],
     'EliImportBatch' => ['recordCount' => $number(), 'sourceLabel' => $string, 'importedAt' => $dateTime],
     'EliImportLink' => ['sourceKey' => $string, 'targetId' => $string, 'targetType' => $string],
     'EliAssistUsage' => ['provider' => $string, 'model' => $string, 'startedAt' => $dateTime,
@@ -296,7 +297,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['fields']['eliGeocodeSource'] = 'Coordinate source';
         $translation['fields']['eliGeocodedAt'] = 'Coordinates recorded';
         $translation['fields']['eliCallBroker'] = 'Call Broker for price';
-        $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Leased'];
+        $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Lease Expiration'];
         $translation['links'] = ['eliListings' => 'Listings', 'eliLeases' => 'Leases'];
     }
     if (in_array($scope, ['Contact', 'RealEstateProperty'], true)) {
@@ -352,7 +353,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
             $panels[] = ['label' => $label, 'rows' => array_chunk($cells, 2)];
         }
         $write("layouts/$scope/detail", $panels);
-        if (in_array($scope, ['RealEstateProperty', 'RealEstateRequest', 'Opportunity'], true)) {
+        if (in_array($scope, ['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'EliLease'], true)) {
             $write("layouts/$scope/detailSmall", $panels);
         }
         if ($isPublicRecord) {
@@ -452,6 +453,7 @@ $write('metadata/app/jsLibs', ['eli-leaflet' => [
 $write('metadata/app/client', [
     'cssList' => ['__APPEND__', 'client/custom/modules/eli-industrial-crm/res/branding.css',
         'client/custom/modules/eli-industrial-crm/res/inventory.css',
+        'client/custom/modules/eli-industrial-crm/res/lease-expiration.css',
         'client/custom/modules/eli-industrial-crm/res/opportunity-pipelines.css',
         'client/custom/modules/eli-industrial-crm/res/connectors.css',
         'client/custom/modules/eli-industrial-crm/res/quick-log.css',
