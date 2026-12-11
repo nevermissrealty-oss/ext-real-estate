@@ -4,7 +4,7 @@ define('eli-industrial-crm:views/fields/deal-next-step', ['views/fields/varchar'
             const data = super.data();
             if (!this.isReadMode()) return data;
             const close = this.model.get('closeDate');
-            const open = !['Won', 'Lost'].includes(this.model.get('eliStage'));
+            const open = !['Closed', 'Lost', 'Won'].includes(this.model.get('eliStage'));
             const overdue = open && close && close < this.getDateTime().getToday();
             const next = this.model.get(this.name) || 'Not entered';
             return {...data, isNotEmpty: true, value: overdue ? `Past close date · ${next}` : next,
