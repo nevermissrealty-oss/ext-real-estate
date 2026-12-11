@@ -1,5 +1,5 @@
 define('eli-industrial-crm:controllers/workspace', ['controller'], Controller => {
-    const matchPanel = {EliReports: 'reports', EliShowings: 'showings'};
+    const matchPanel = {EliReports: 'reports', EliShowings: 'showings', EliAssistActionPage: 'actionConversation'};
 
     return class extends Controller {
         defaultAction = 'workspace';
@@ -34,7 +34,8 @@ define('eli-industrial-crm:controllers/workspace', ['controller'], Controller =>
 
         showWorkspace(panel, recordId, showingStart) {
             this.main('eli-industrial-crm:views/workspace', {
-                assistant: this.name === 'EliAssistant',
+                assistant: ['EliAssistant', 'EliAssistActionPage'].includes(this.name),
+                actionPage: this.name === 'EliAssistActionPage',
                 panel,
                 recordId,
                 showingStart,

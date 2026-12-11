@@ -235,3 +235,39 @@ body[data-navbar="side"] #navbar .nav-link .short-label {
     .eli-record-metrics > div, .eli-today-metrics > a { padding: 10px; }
     .eli-today-sections { grid-template-columns: minmax(0, 1fr); }
 }
+
+#navbar .eli-assist-subnav {
+    margin: 0;
+    padding: 3px 8px 5px 48px;
+}
+
+#navbar .eli-assist-subnav .nav-link {
+    display: block;
+    padding: 7px 8px;
+    border-radius: 4px;
+    color: var(--navbar-inverse-link-color);
+    line-height: 1.4;
+}
+
+#navbar .eli-assist-subnav .nav-link:hover,
+#navbar .eli-assist-subnav .nav-link:focus-visible {
+    background: var(--navbar-inverse-link-hover-bg);
+}
+
+#navbar .eli-assist-subnav .nav-link[aria-current="page"] {
+    background: var(--navbar-inverse-link-active-bg);
+    color: var(--navbar-inverse-link-active-color);
+    font-weight: 600;
+}
+
+@media (min-width: 768px) {
+    body.minimized[data-navbar="side"] #navbar .eli-assist-subnav {
+        padding-inline: 3px;
+    }
+
+    body.minimized[data-navbar="side"] #navbar .eli-assist-subnav .nav-link {
+        padding-inline: 3px;
+        font-size: 11px;
+        text-align: center;
+    }
+}

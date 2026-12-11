@@ -50,7 +50,7 @@ final class Branding
         $this->writer->set('timeFormat', 'hh:mm a');
         $front = ['EliQuickLog', 'EliWorkspace', 'EliAssistant', 'RealEstateProperty', 'RealEstateRequest',
             'Opportunity', 'EliShowings', 'Task', 'EliReports'];
-        $nested = [...$front, 'EliListing', 'EliLease'];
+        $nested = [...$front, 'EliAssistActionPage', 'EliListing', 'EliLease'];
         $other = array_values(array_filter($this->config->get('tabList', []), static fn ($tab) => !in_array($tab, $nested, true)));
         $this->writer->set('tabList', [...$front, ...$other]);
         $search = $this->config->get('globalSearchEntityList', []);

@@ -1,7 +1,7 @@
 <section class="eli-workspace{{#if assistant}} eli-assist{{/if}}">
     {{#if assistant}}
     <header class="eli-assist-top">
-        <div><a href="#EliWorkspace">Workspace</a> <span aria-hidden="true">/</span> <strong>Bussel Assist</strong></div>
+        <div><a href="#EliWorkspace">Workspace</a> <span aria-hidden="true">/</span> <strong>{{assistantTitle}}</strong></div>
         <div class="eli-assist-state"><span>Private workspace</span> Dry run · SMS off</div>
     </header>
     <div class="eli-assist-content">
@@ -17,8 +17,8 @@
         <span class="eli-badge">Dry run · SMS off</span>
     </header>
     {{/if}}
-    <nav aria-label="{{#if assistant}}Bussel Assist{{else}}Industrial workspace{{/if}}" class="eli-navigation">
-        {{#unless assistant}}
+    {{#unless assistant}}
+    <nav aria-label="Industrial workspace" class="eli-navigation">
         <button type="button" class="btn btn-default" data-panel="overview">Overview</button>
         <button type="button" class="btn btn-default" data-panel="inquiry">Listing inquiry</button>
         <button type="button" class="btn btn-default" data-panel="matcher">Match requirements</button>
@@ -26,10 +26,9 @@
         <button type="button" class="btn btn-default" data-panel="queue">Approval queue</button>
         <button type="button" class="btn btn-default" data-panel="leaseFollowUp">Lease follow-up</button>
         <button type="button" class="btn btn-default" data-panel="reports">Reports</button>
-        {{/unless}}
         <button type="button" class="btn btn-default" data-panel="askAi">Ask AI</button>
-        <button type="button" class="btn btn-default" data-panel="doIt">Let AI Do It</button>
     </nav>
+    {{/unless}}
     <p class="eli-status" role="status" aria-live="polite"></p>
     <div class="eli-panel"></div>
     {{#if assistant}}</div>{{/if}}
