@@ -1,6 +1,6 @@
 define('eli-industrial-crm:controllers/opening', ['controllers/home'], Home => class extends Home {
     actionIndex() {
-        if (!this.getAcl().checkScope('EliQuickActivity', 'create')) {
+        if (this.name !== 'EliQuickLog' || !this.getAcl().checkScope('EliQuickActivity', 'create')) {
             super.actionIndex();
             return;
         }
