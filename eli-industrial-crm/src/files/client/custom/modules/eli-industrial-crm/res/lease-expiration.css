@@ -1,0 +1,13 @@
+.eli-lease-expiration { padding: 14px; }
+.eli-lease-expiration header h2 { margin: 0 0 4px; font-size: 22px; }
+.eli-lease-expiration .ele-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 7px 0; }
+.eli-lease-expiration .ele-controls button[aria-pressed=true] { color: #fff; background: #245568; border-color: #245568; }
+.eli-lease-expiration .ele-rows { display: grid; gap: 8px; }
+.eli-lease-expiration .ele-row, .eli-lease-expiration .ele-import:not(:empty) { padding: 12px; border: 1px solid #d9e2ea; border-radius: 7px; background: #fff; }
+.eli-lease-expiration .ele-import:not(:empty) { margin: 10px 0; }
+.eli-lease-expiration .ele-import label { display: block; margin: 5px 0; }
+.eli-lease-expiration .ele-import input { display: block; max-width: 100%; }
+.eli-lease-expiration .ele-row h3 { margin: 0 0 8px; font-size: 15px; }
+.eli-lease-expiration .ele-row dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 5px 10px; margin: 0; }
+.eli-lease-expiration .ele-row dd { overflow-wrap: anywhere; }
+.eli-lease-expiration button { white-space: normal; }

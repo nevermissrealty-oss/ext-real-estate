@@ -27,7 +27,7 @@ define('eli-industrial-crm:handlers/property-navigation', [], () => {
                 filters.setAttribute('aria-label', propertyList ? 'Property views' : 'Listing types');
                 const active = view.options.params?.primaryFilter ?? '';
                 const tabs = propertyList
-                    ? [['', 'All properties'], ['forSale', 'For Sale'], ['forLease', 'For Lease'], ['leased', 'Leased']]
+                    ? [['', 'All properties'], ['forSale', 'For Sale'], ['forLease', 'For Lease'], ['leased', 'Lease Expiration']]
                     : [['', 'All listings'], ['sale', 'Sale'], ['lease', 'Lease']];
                 for (const [filter, title] of tabs) {
                     const link = document.createElement('a');

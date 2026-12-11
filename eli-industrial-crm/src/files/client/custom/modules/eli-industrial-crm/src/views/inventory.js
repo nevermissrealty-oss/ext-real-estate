@@ -1,5 +1,5 @@
 define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/inventory-filters',
-    'eli-industrial-crm:views/inventory-map'], (View, rules, InventoryMap) => {
+    'eli-industrial-crm:views/inventory-map', 'eli-industrial-crm:views/lease-expiration'], (View, rules, InventoryMap, LeaseExpiration) => {
     const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
     const number = new Intl.NumberFormat('en-US');
     const area = 'New Jersey Industrial Inventory';
@@ -119,6 +119,15 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             this.tabs = node('div', null, 'ei-tabs');
             this.tabs.setAttribute('aria-label', 'Inventory views');
             const panel = node('div', null, 'ei-inventory-panel');
+            if (this.tab === 'leased') {
+                this.root.replaceChildren(breadcrumb, this.tabs, panel);
+                this.renderTabs();
+                new LeaseExpiration(panel, count => {
+                    this.leaseCount = count;
+                    this.renderTabs();
+                });
+                return;
+            }
             const toolbar = node('div', null, 'ei-toolbar');
             const search = node('input', null, 'ei-search');
             search.type = 'search';
@@ -207,10 +216,16 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             this.updateInventory();
         }
 
-        updateInventory(fit = true) {
+        renderTabs() {
             this.tabs.replaceChildren();
             for (const [key, label] of Object.entries(rules.tabs)) {
-                const tab = button(label + ' (' + this.currentRows(key).length + ')', () => {
+                const count = key === 'leased' ? (this.leaseCount ?? this.rows.filter(row => row.status === 'Leased').length) : this.currentRows(key).length;
+                const tab = button(label + ' (' + count + ')', () => {
+                    if (key === 'leased' || this.tab === 'leased') {
+                        const filter = {leased: 'leased', sale: 'forSale', lease: 'forLease'}[key];
+                        this.getRouter().navigate('#RealEstateProperty/list/primaryFilter=' + filter, {trigger: true});
+                        return;
+                    }
                     this.tab = key;
                     this.selected = null;
                     this.updateInventory();
@@ -218,6 +233,10 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 tab.setAttribute('aria-pressed', String(key === this.tab));
                 this.tabs.append(tab);
             }
+        }
+
+        updateInventory(fit = true) {
+            this.renderTabs();
             this.chips.replaceChildren();
             if (this.tab === 'sale' || this.tab === 'lease') {
                 this.chips.append(button('Transaction: ' + rules.tabs[this.tab] + ' ×', () => { this.tab = 'both'; this.updateInventory(); }, 'ei-chip'));

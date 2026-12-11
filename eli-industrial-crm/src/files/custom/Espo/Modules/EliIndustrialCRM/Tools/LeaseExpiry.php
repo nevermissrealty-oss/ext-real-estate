@@ -21,33 +21,33 @@ final class LeaseExpiry
         private Fixtures $fixtures,
     ) {}
 
-    public function run(): void
+    public function run(?array $leaseIds = null): array
     {
+        $counts = ['created' => 0, 'existing' => 0, 'noRecipient' => 0, 'configured' => false];
         $approver = $this->entities->getEntityById('User', $this->config->get('eliApproverId') ?? '');
         $team = $approver?->get('defaultTeamId');
         if (!$approver?->get('isActive') || !$team) {
-            return;
+            return $counts;
         }
+        $counts['configured'] = true;
+        if ($leaseIds === []) return $counts;
 
         $window = $this->window();
-        foreach ($this->entities->getRDBRepository('EliLease')->where($window)->find() as $candidate) {
-            $this->entities->getTransactionManager()->run(function () use ($candidate, $window, $approver, $team): void {
+        $query = $leaseIds === null ? $window : $window + ['id' => $leaseIds];
+        foreach ($this->entities->getRDBRepository('EliLease')->where($query)->find() as $candidate) {
+            $outcome = $this->entities->getTransactionManager()->run(function () use ($candidate, $window, $approver, $team): ?string {
                 $lease = $this->entities->getRDBRepository('EliLease')->forUpdate()
                     ->where(['id' => $candidate->getId()] + $window)->findOne();
-                $recipient = $lease ? $this->recipient($lease) : null;
-                if (!$lease || !$recipient) {
-                    return;
-                }
+                if (!$lease) return null;
+                $property = $this->entities->getRDBRepository('RealEstateProperty')->forUpdate()
+                    ->where(['id' => $lease->get('propertyId'), 'status' => 'Leased'])->findOne();
+                if (!$property) return null;
+                $recipient = $this->recipient($lease);
+                if (!$recipient) return 'noRecipient';
 
                 $prior = SelectBuilder::create()->from('EliApprovalDraft')->withDeleted()
                     ->where(['leaseId' => $lease->getId()])->build();
-                if ($this->entities->getRDBRepository('EliApprovalDraft')->clone($prior)->findOne()) {
-                    return;
-                }
-                $property = $this->entities->getEntityById('RealEstateProperty', $lease->get('propertyId') ?? '');
-                if (!$property) {
-                    return;
-                }
+                if ($this->entities->getRDBRepository('EliApprovalDraft')->clone($prior)->findOne()) return 'existing';
 
                 $greeting = trim((string) $lease->get('tenantContactName'));
                 $greeting = $greeting !== '' ? "Hi $greeting," : 'Hello,';
@@ -68,8 +68,11 @@ final class LeaseExpiry
                 if ($this->fixtures->contains('EliLease', $lease->getId())) {
                     $this->fixtures->register($draft);
                 }
+                return 'created';
             });
+            if ($outcome) ++$counts[$outcome];
         }
+        return $counts;
     }
 
     public function missingRecipients(): array
@@ -88,6 +91,7 @@ final class LeaseExpiry
             } catch (NotFound) {
                 continue;
             }
+            if ($property->get('status') !== 'Leased') continue;
             $rows[] = [
                 'id' => $lease->getId(),
                 'property' => $property->get('name'),
@@ -99,7 +103,7 @@ final class LeaseExpiry
         return $rows;
     }
 
-    private function recipient(Entity $lease): ?string
+    public function recipient(Entity $lease): ?string
     {
         $email = trim((string) $lease->get('tenantContactEmail'));
         return filter_var($email, FILTER_VALIDATE_EMAIL) && str_ends_with(strtolower($email), '@example.invalid')
@@ -109,8 +113,13 @@ final class LeaseExpiry
     private function window(): array
     {
         $today = new DateTimeImmutable('today', new DateTimeZone('UTC'));
-        $target = $today->modify('first day of this month')->modify('+8 months');
+        return ['endsOn>=' => $today->format('Y-m-d'), 'endsOn<=' => self::monthsFrom($today, 8)];
+    }
+
+    public static function monthsFrom(DateTimeImmutable $today, int $months): string
+    {
+        $target = $today->modify('first day of this month')->modify("+$months months");
         $day = min((int) $today->format('j'), (int) $target->format('t'));
-        return ['endsOn>=' => $today->format('Y-m-d'), 'endsOn<=' => $target->format('Y-m-') . sprintf('%02d', $day)];
+        return $target->format('Y-m-') . sprintf('%02d', $day);
     }
 }

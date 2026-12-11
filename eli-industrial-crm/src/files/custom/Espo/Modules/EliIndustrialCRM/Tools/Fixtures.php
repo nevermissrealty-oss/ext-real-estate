@@ -15,7 +15,7 @@ use PDO;
 final class Fixtures
 {
     private const ORDER = [
-        'EliAssistantAction', 'EliAssistShortlist', 'EliImportLink', 'EliImportBatch', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
+        'EliLeaseImportBatch', 'EliAssistantAction', 'EliAssistShortlist', 'EliImportLink', 'EliImportBatch', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
         'EliConnectorFixture', 'EliQuickActivity', 'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
         'RealEstateRequest', 'Contact', 'RealEstateProperty', 'Account', 'EmailAddress',
     ];
