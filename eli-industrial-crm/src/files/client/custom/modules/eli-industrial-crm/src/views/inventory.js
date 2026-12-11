@@ -85,6 +85,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 if (!this.root.isConnected) return;
                 this.rows = result.properties;
                 this.canCreate = result.canCreate;
+                this.canGeocode = result.canGeocode;
                 this.renderInventory();
             }).catch(() => {
                 if (this.root.isConnected) this.root.replaceChildren(node('p', 'Properties could not be loaded. Refresh to try again.'));
@@ -149,6 +150,32 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                     }
                     this.getRouter().navigate('#RealEstateProperty/addInventoryProperty/deal=' + deal, {trigger: true});
                 }, 'ei-primary'));
+            }
+            if (this.canGeocode) {
+                const retry = button('Geocode missing', async () => {
+                    retry.disabled = true;
+                    this.notice.textContent = 'Looking up missing coordinates…';
+                    const totals = {located: 0, noMatch: 0, error: 0, incomplete: 0, skipped: 0};
+                    try {
+                        let after = '';
+                        do {
+                            const result = await Espo.Ajax.postRequest('EliPropertyGeocode', {after});
+                            for (const key of Object.keys(totals)) totals[key] += result[key];
+                            after = result.next;
+                        } while (after && retry.isConnected);
+                        if (!retry.isConnected) return;
+                        this.notice.textContent = `${totals.located} located · ${totals.noMatch} no exact match · ${totals.error} errors · ${totals.incomplete} incomplete · ${totals.skipped} changed during lookup`;
+                        const updated = await Espo.Ajax.getRequest('EliWorkspace/inventory');
+                        if (!retry.isConnected) return;
+                        this.rows = updated.properties;
+                        this.updateInventory();
+                    } catch {
+                        if (retry.isConnected) this.notice.textContent = `Geocoding or map refresh stopped. ${totals.located} located · ${totals.noMatch} no exact match · ${totals.error} lookup errors so far. Refresh and retry.`;
+                    } finally {
+                        retry.disabled = false;
+                    }
+                });
+                toolbar.append(retry);
             }
             toolbar.append(button('↓ Export', () => this.exportCsv()), button('Filters', () => this.renderFilters()));
             this.chips = node('div', null, 'ei-chips');
@@ -302,7 +329,9 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 details.href = '#RealEstateProperty/view/' + row.id;
                 pricing.append(details);
                 body.append(title, stats(row), pricing);
-                item.append(body, node('span', rules.location(row) ? 'Pin #' + ++pin : 'No map location yet', 'ei-location'));
+                const location = node('span', rules.location(row) ? 'Pin #' + ++pin : 'No map location yet', 'ei-location');
+                if (row.eliGeocodeStatus) location.title = row.eliGeocodeStatus;
+                item.append(body, location);
                 item.onclick = event => {
                     if (!event.target.closest('a, button')) this.select(row);
                 };

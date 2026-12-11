@@ -28,5 +28,20 @@
         "route": "EliLeaseExpiration",
         "method": "post",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\LeaseExpirationBoard"
+    },
+  {
+        "route": "EliOpportunityPipelines",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\OpportunityPipelines"
+    },
+    {
+        "route": "EliOpportunityPipelines",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\OpportunityPipelines"
+    },
+  {
+        "route": "EliPropertyGeocode",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GeocodeProperties"
     }
 ]
