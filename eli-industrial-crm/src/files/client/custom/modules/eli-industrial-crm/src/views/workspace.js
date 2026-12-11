@@ -498,7 +498,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const due = this.field(card, 'Due date');
             due.type = 'date';
             const requirement = await this.picker(card, 'Requirement', 'RealEstateRequest');
-            const recipient = this.field(card, 'Synthetic recipient');
+            const recipient = this.field(card, summary.assistantProduction ? 'Recipient email' : 'Synthetic recipient');
             recipient.type = 'email';
             recipient.placeholder = 'demo@example.invalid';
             const instruction = this.field(card, 'Ask AI to find the requirement');
@@ -513,7 +513,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 property.parentElement.hidden = outbound;
                 title.parentElement.hidden = outbound && kind.value !== 'email';
                 requirement.parentElement.hidden = recipient.parentElement.hidden = !outbound;
-                instruction.parentElement.hidden = !outbound || kind.value === 'email';
+                instruction.parentElement.hidden = !outbound;
                 due.parentElement.hidden = !['bundle', 'task'].includes(kind.value);
                 body.parentElement.hidden = !['note', 'email'].includes(kind.value);
                 invalidate();
@@ -542,8 +542,10 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     }
                 }
                 const input = {kind: kind.value, propertyId: property.value, title: title.value, due: due.value,
+                    instruction: instruction.value.trim(), generateDraft: !!instruction.value.trim(),
                     requirementId: requirement.value, recipient: recipient.value, body: body.value, requestId: crypto.randomUUID()};
-                const proposal = await this.post('assistant-preview', input);
+                let proposal = await this.post('assistant-preview', input);
+                let draftSubject, draftBody;
                 const preview = this.card(proposal.title);
                 if (proposal.kind === 'task') {
                     preview.append(element('p', `Assign to me · ${property.selectedOptions[0].textContent} · Due ${proposal.due}`));
@@ -552,11 +554,26 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 } else {
                     if (proposal.kind === 'bundle') preview.append(element('p',
                         `${proposal.sourceName} · One shortlist draft · Task: ${proposal.taskTitle}, due ${proposal.due} · One Approval Queue email draft`));
-                    preview.append(element('p', `To: ${proposal.recipient}`), element('p', proposal.body, 'eli-draft-body'));
+                    preview.append(element('p', `To: ${proposal.recipient}`));
+                    if (proposal.draftSource) preview.append(element('p', proposal.draftSource));
+                    draftSubject = this.field(preview, 'Draft subject');
+                    draftSubject.maxLength = 150;
+                    draftSubject.value = proposal.title;
+                    draftBody = this.field(preview, 'Draft email', 'textarea');
+                    draftBody.rows = 7;
+                    draftBody.maxLength = 4000;
+                    draftBody.value = proposal.body;
+                    if (proposal.draftSource === 'Gemini-assisted wording') {
+                        input.draftSubject = proposal.title;
+                        input.draftBody = proposal.body;
+                    }
                 }
                 const controls = element('div', null, 'eli-actions');
                 controls.append(this.button('Discard', invalidate));
-                controls.append(this.button('Confirm and create', async () => {
+                const confirm = this.button('Confirm and create', async () => {
+                    if (draftSubject && (draftSubject.value !== proposal.title || draftBody.value !== proposal.body)) {
+                        throw new Error('Review the edited draft before confirming.');
+                    }
                     const result = await this.post('assistant-apply', {...input, token: proposal.token,
                         confirmation: proposal.confirmation, expires: proposal.expires});
                     const links = [];
@@ -575,7 +592,19 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                         addLink('Open Approval Queue draft', '#EliWorkspace/draft/id=' + result.id);
                     }
                     output.replaceChildren(element('p', 'Confirmed and saved. Nothing sent.'), ...links);
-                }, true));
+                }, true);
+                if (draftSubject) {
+                    controls.append(this.button('Review edited draft', async () => {
+                        const edits = {draftSubject: draftSubject.value.trim(), draftBody: draftBody.value.trim()};
+                        proposal = await this.post('assistant-preview', {...input, ...edits, generateDraft: false});
+                        Object.assign(input, edits);
+                        draftSubject.value = proposal.title;
+                        draftBody.value = proposal.body;
+                        preview.querySelector('h2').textContent = proposal.title;
+                        this.notice('Edited draft ready to confirm.');
+                    }));
+                }
+                controls.append(confirm);
                 preview.append(controls);
                 output.replaceChildren(preview, evidence);
             }, true));

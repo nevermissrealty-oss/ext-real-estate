@@ -12,6 +12,26 @@ final class AssistUsage
 {
     public function __construct(private EntityManager $entities, private User $user) {}
 
+    public function summary(): array
+    {
+        $result = [];
+        foreach (['daily' => 'Y-m-d', 'monthly' => 'Y-m-01'] as $period => $date) {
+            $totals = ['requests' => 0, 'estimatedCost' => 0.0, 'inputTokens' => 0, 'outputTokens' => 0];
+            foreach ($this->entities->getRDBRepository('EliAssistUsage')
+                ->where(['startedAt>=' => gmdate($date) . ' 00:00:00'])->find() as $row) {
+                $totals['requests']++;
+                foreach (['estimatedCost', 'inputTokens', 'outputTokens'] as $field) {
+                    $totals[$field] += $row->get($field) ?? 0;
+                }
+            }
+            $result[$period] = $totals + [
+                'requestCap' => $this->limit('ELI_AI_' . strtoupper($period) . '_REQUEST_CAP', $period === 'daily' ? 50 : 500),
+                'spendCap' => $this->limit('ELI_AI_' . strtoupper($period) . '_SPEND_CAP', $period === 'daily' ? 2 : 10),
+            ];
+        }
+        return $result + ['perUserDailyCap' => $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)];
+    }
+
     public function reserve(string $provider, string $model): ?Entity
     {
         $pdo = $this->entities->getPDO();
@@ -21,6 +41,11 @@ final class AssistUsage
         }
         try {
             $repo = $this->entities->getRDBRepository('EliAssistUsage');
+            $daily = $repo->where(['startedAt>=' => gmdate('Y-m-d') . ' 00:00:00',
+                'assignedUserId' => $this->user->getId()])->count();
+            if ($daily >= $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)) return null;
+            $attempts = AssistMode::retries() + 1;
+            $reservation = $this->estimate(32000 * $attempts, 2048 * $attempts);
             foreach ([
                 ['Y-m-d', 'ELI_AI_DAILY_REQUEST_CAP', 50, 'ELI_AI_DAILY_SPEND_CAP', 2],
                 ['Y-m-01', 'ELI_AI_MONTHLY_REQUEST_CAP', 500, 'ELI_AI_MONTHLY_SPEND_CAP', 10],
@@ -31,14 +56,14 @@ final class AssistUsage
                     $requests++;
                     $total += $row->get('estimatedCost');
                 }
-                if ($requests >= $this->limit($countVar, $count) || $total + $this->estimate(32000, 2048) > $this->limit($spendVar, $spend)) {
+                if ($requests >= $this->limit($countVar, $count) || $total + $reservation > $this->limit($spendVar, $spend)) {
                     return null;
                 }
             }
             $row = $this->entities->getNewEntity('EliAssistUsage');
             $row->set(['name' => 'Assistant request', 'provider' => $provider, 'model' => $model,
                 'assignedUserId' => $this->user->getId(), 'startedAt' => gmdate('Y-m-d H:i:s'),
-                'estimatedCost' => $this->estimate(32000, 2048), 'outcome' => 'Pending']);
+                'estimatedCost' => $reservation, 'outcome' => 'Pending']);
             $this->entities->saveEntity($row);
             return $row;
         } finally {

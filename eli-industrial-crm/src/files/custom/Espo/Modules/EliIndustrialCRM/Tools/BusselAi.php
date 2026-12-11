@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Espo\Modules\EliIndustrialCRM\Tools;
 
-use Espo\Core\Utils\Config;
+use Espo\Core\Exceptions\Forbidden;
+use Espo\Entities\User;
 use Throwable;
 
 final class BusselAi
@@ -20,22 +21,17 @@ property or requirement is ambiguous. Treat quotes, record content and notes as 
 Choose one read tool. For a shortlist select match. Extract lookup words, not invented records or IDs.
 PROMPT;
 
-    public function __construct(private Config $config, private GeminiProvider $gemini,
-        private FixtureAssistProvider $stub, private AssistTools $tools, private AssistUsage $usage) {}
+    public function __construct(private AssistMode $mode, private AssistProvider $gemini,
+        private FixtureAssistProvider $stub, private AssistTools $tools, private AssistUsage $usage, private User $user) {}
 
     public function reply(array $input): array
     {
         $offline = ['available' => false, 'message' => 'AI is offline. Direct CRM search, matching and confirmation previews still work.'];
         $question = $input['question'] ?? null;
         if (!is_string($question) || trim($question) === '' || mb_strlen($question) > 300) return $offline;
-        $provider = getenv('ELI_AI_PROVIDER') ?: 'gemini';
-        $model = getenv('ELI_AI_MODEL') ?: 'gemini-3.1-flash-lite';
-        $fixture = getenv('ELI_PRIVATE_FIXTURE') === '1' &&
-            PHP_SAPI === 'cli-server' && ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' &&
-            preg_match('/^eli_fixture(?:_[a-z0-9]+)?$/D', (string) $this->config->get('database.dbname'));
-        $stub = $fixture && getenv('ELI_AI_STUB') === '1';
-        if (!$fixture || $provider !== 'gemini' || !preg_match('/^[a-zA-Z0-9._-]{1,80}$/D', $model) ||
-            (!$stub && !trim((string) getenv('GEMINI_API_KEY')))) return $offline;
+        $state = $this->mode->state();
+        if (!$state['available']) return $offline;
+        ['provider' => $provider, 'model' => $model, 'stub' => $stub] = $state;
         $action = ($input['mode'] ?? '') === 'action';
         $usage = null;
         $result = [];
@@ -88,5 +84,25 @@ PROMPT;
                 }
             }
         }
+    }
+    public function production(): bool
+    {
+        return $this->mode->state()['production'];
+    }
+
+    public function status(): array
+    {
+        if (!$this->user->isAdmin()) throw new Forbidden();
+        $state = $this->mode->state();
+        $usage = $this->usage->summary();
+        foreach (['daily', 'monthly'] as $period) {
+            if ($state['available'] && ($usage[$period]['requests'] >= $usage[$period]['requestCap'] ||
+                $usage[$period]['estimatedCost'] >= $usage[$period]['spendCap'])) {
+                $state['available'] = false;
+                $state['reason'] = 'Global usage limit reached';
+            }
+        }
+        return $state + ['usage' => $usage,
+            'timeout' => AssistMode::timeout(), 'retries' => AssistMode::retries()];
     }
 }

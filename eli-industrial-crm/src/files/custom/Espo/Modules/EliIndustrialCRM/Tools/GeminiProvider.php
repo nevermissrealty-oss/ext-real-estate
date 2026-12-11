@@ -17,7 +17,7 @@ final class GeminiProvider implements AssistProvider
         $curl = curl_init('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent');
         curl_setopt_array($curl, [
             CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 9,
+            CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => AssistMode::timeout(),
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key],
             CURLOPT_POSTFIELDS => json_encode([
                 'systemInstruction' => ['parts' => [['text' => $prompt]]],
@@ -28,11 +28,10 @@ final class GeminiProvider implements AssistProvider
                     ['thinkingConfig' => ['thinkingLevel' => 'MINIMAL']] : []),
             ], JSON_THROW_ON_ERROR),
         ]);
-        $body = curl_exec($curl);
-        $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-        if ($status === 502 || $status === 503) {
+        for ($attempt = 0; ; $attempt++) {
             $body = curl_exec($curl);
             $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            if ($attempt >= AssistMode::retries() || !in_array($status, [502, 503, 504], true)) break;
         }
         if ($status !== 200 || !is_string($body)) {
             throw new RuntimeException('AI is offline.');

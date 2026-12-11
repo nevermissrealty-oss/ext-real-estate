@@ -24,6 +24,8 @@ final class Assistant
         private EntityManager $entities,
         private User $user,
         private Config $config,
+        private AssistMode $mode,
+        private AssistDrafter $drafter,
     ) {}
 
     public function ask(array $input): array
@@ -121,16 +123,28 @@ final class Assistant
     public function preview(array $input): array
     {
         $proposal = $this->proposal($input);
+        if (in_array($proposal['kind'], ['bundle', 'shortlist', 'email'], true) &&
+            ($input['generateDraft'] ?? false) === true && !isset($input['draftSubject'], $input['draftBody'])) {
+            $instruction = $this->text($input, 'instruction', 300);
+            $generated = $this->drafter->draft($proposal, $instruction);
+            if ($generated) {
+                $input['draftSubject'] = $generated['title'];
+                $input['draftBody'] = $generated['body'];
+                $proposal = $this->proposal($input);
+            }
+            $draftSource = $generated ? 'Gemini-assisted wording' : 'CRM template · AI wording unavailable';
+        }
         $proposal['expires'] = time() + 600;
         $id = $this->id($input, 'requestId');
-        return $proposal + ['token' => $this->token($proposal, $id),
+        return $proposal + ['draftSource' => $draftSource ?? null, 'token' => $this->token($proposal, $id),
             'confirmation' => $this->token(['confirmation' => true, 'expires' => $proposal['expires']], $id)];
     }
 
     public function apply(array $input): array
     {
-        if (getenv('ELI_PRIVATE_FIXTURE') !== '1') {
-            throw new Forbidden('Assistant actions are enabled only in the private fixture.');
+        $mode = $this->mode->state();
+        if (!$mode['fixture'] && !$mode['production']) {
+            throw new Forbidden('Assistant actions require a private HTTPS CRM or loopback fixture.');
         }
         $id = $this->id($input, 'requestId');
         $expires = $input['expires'] ?? null;
@@ -139,11 +153,13 @@ final class Assistant
             throw new Conflict('Preview the action again before approving.');
         }
         if (!hash_equals($this->token(['confirmation' => true, 'expires' => $expires], $id),
-            (string) ($input['confirmation'] ?? '')) && in_array($input['kind'] ?? '', ['bundle', 'note', 'email'], true)) {
+            (string) ($input['confirmation'] ?? '')) && ($mode['production'] ||
+                in_array($input['kind'] ?? '', ['bundle', 'note', 'email'], true))) {
             throw new Conflict('Confirm the current preview before creating anything.');
         }
-        $key = hash('sha256', $this->user->getId() . ':' . $id . ':' . $token);
-        $replay = $this->previous($key);
+        $key = hash('sha256', $this->user->getId() . ':' . $id);
+        $legacyKey = hash('sha256', $this->user->getId() . ':' . $id . ':' . $token);
+        $replay = $this->previous($key) ?? $this->previous($legacyKey);
         if ($replay) {
             return $replay;
         }
@@ -171,7 +187,7 @@ final class Assistant
                     $parent = 'RealEstateProperty';
                 } else {
                     $target = $this->approvals->prepareShortlist(
-                        $source, $proposal['recipient'], $proposal['title'], $proposal['body'], $proposal['propertyIds']
+                        $source, $proposal['recipient'], $proposal['title'], $proposal['body'], $proposal['propertyIds'], confirmedAssistant: true
                     );
                     $parent = 'RealEstateRequest';
                     if ($proposal['kind'] === 'bundle') {
@@ -234,23 +250,22 @@ final class Assistant
         }
         $source = $this->id($input, 'requirementId');
         $recipient = $this->text($input, 'recipient', 254);
-        if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || !str_ends_with(strtolower($recipient), '@example.invalid')) {
-            throw new BadRequest('Use a synthetic recipient ending in @example.invalid.');
-        }
+        $this->mode->recipient($recipient, confirmedDraft: true);
+        $record = $this->records->read('RealEstateRequest', $source);
+        $this->records->requireFields('RealEstateRequest', ['name']);
+        $name = (string) $record->get('name');
+        $details = ['sourceName' => $name];
         if ($kind === 'email') {
-            $record = $this->records->read('RealEstateRequest', $source);
-            $this->records->requireFields('RealEstateRequest', ['name']);
-            return ['kind' => $kind, 'source' => $source, 'sourceName' => $record->get('name'),
-                'recipient' => $recipient, 'propertyIds' => [], 'title' => $this->text($input, 'title', 150),
-                'body' => $this->text($input, 'body', 4000)];
+            return $this->draftText(['kind' => $kind, 'source' => $source,
+                'recipient' => $recipient, 'propertyIds' => [],
+                'title' => ($input['title'] ?? '') === '' ? 'Industrial property follow-up — ' . mb_substr($name, 0, 100)
+                    : $this->text($input, 'title', 150),
+                'body' => ($input['body'] ?? '') === '' ? 'Please let me know if you would like to discuss next steps.'
+                    : $this->text($input, 'body', 4000)] + $details, $input);
         }
-        $details = [];
         if ($kind === 'bundle') {
             if (!$this->acl->checkScope('Task', 'create')) throw new Forbidden();
-            $record = $this->records->read('RealEstateRequest', $source);
-            $this->records->requireFields('RealEstateRequest', ['name']);
-            $details = ['sourceName' => $record->get('name'), 'due' => $this->due($input),
-                'taskTitle' => 'Follow up — ' . $record->get('name')];
+            $details += ['due' => $this->due($input), 'taskTitle' => 'Follow up — ' . mb_substr($name, 0, 130)];
         }
         $results = $this->matching->find($source);
         $shortlist = array_slice($results['matches'], 0, 3);
@@ -258,9 +273,24 @@ final class Assistant
             throw new BadRequest('There are no eligible properties to shortlist.');
         }
         $lines = array_map(static fn ($match) => $match['name'] . ' — ' . implode(' ', $match['passed']), $shortlist);
-        return ['kind' => $kind, 'source' => $source, 'recipient' => $recipient,
-            'propertyIds' => array_column($shortlist, 'id'), 'title' => 'FAKE — Industrial property shortlist',
-            'body' => "Here are the properties that meet your recorded requirements:\n\n" . implode("\n\n", $lines)] + $details;
+        $fixture = $this->mode->state()['fixture'];
+        $facts = array_map(static fn ($match) => ['name' => mb_substr($match['name'], 0, 160),
+            'town' => $match['town'], 'clear height' => $match['clearHeight']], $shortlist);
+        return $this->draftText(['kind' => $kind, 'source' => $source, 'recipient' => $recipient,
+            'draftFacts' => $facts, 'propertyIds' => array_column($shortlist, 'id'),
+            'title' => $fixture ? 'FAKE — Industrial property shortlist' : 'Industrial property shortlist — ' . mb_substr($name, 0, 100),
+            'body' => "Here are the properties that meet your recorded requirements:\n\n" . implode("\n\n", $lines)] + $details, $input);
+    }
+
+    private function draftText(array $proposal, array $input): array
+    {
+        if (!array_key_exists('draftSubject', $input) && !array_key_exists('draftBody', $input)) return $proposal;
+        $title = $this->text($input, 'draftSubject', 150);
+        $body = $this->text($input, 'draftBody', 4000);
+        if (preg_match('/[\x00-\x1f<>]/', $title) || preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f<>]/', $body)) {
+            throw new BadRequest('Use plain text for the draft subject and body.');
+        }
+        return array_replace($proposal, ['title' => $title, 'body' => $body]);
     }
 
     public function savedShortlist(string $id): array

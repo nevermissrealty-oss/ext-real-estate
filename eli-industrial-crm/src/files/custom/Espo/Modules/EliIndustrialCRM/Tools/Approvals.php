@@ -21,6 +21,7 @@ final class Approvals
         private EntityManager $entities,
         private User $user,
         private Config $config,
+        private AssistMode $assistantMode,
         private Fixtures $fixtures,
     ) {}
 
@@ -308,16 +309,15 @@ final class Approvals
         return $this->user->getId() === $this->config->get('eliApproverId');
     }
 
-    public function prepareShortlist(string $requirement, string $recipient, string $subject, string $body, array $propertyIds): Entity
+    public function prepareShortlist(string $requirement, string $recipient, string $subject, string $body,
+        array $propertyIds, bool $confirmedAssistant = false): Entity
     {
         $this->assertApprover();
         $source = $this->shortlistSource($requirement);
-        if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || !str_ends_with(strtolower($recipient), '@example.invalid')) {
-            throw new BadRequest('Use a synthetic recipient ending in @example.invalid.');
-        }
+        $this->assistantMode->recipient($recipient, $confirmedAssistant);
         $team = $this->records->team();
         $draft = $this->records->save('EliApprovalDraft', [
-            'name' => 'FAKE Requirement shortlist', 'requirementId' => $source->getId(),
+            'name' => $subject, 'requirementId' => $source->getId(),
             'shortlistPropertyIds' => $propertyIds,
             'recipient' => $recipient, 'subject' => $subject, 'body' => $body,
             'status' => 'Pending review', 'revision' => 1,

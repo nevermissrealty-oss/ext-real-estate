@@ -14,6 +14,11 @@ final class FixtureAssistProvider implements AssistProvider
             str_contains($question, 'FAKE rate limit')) {
             throw new RuntimeException('Synthetic provider failure.');
         }
+        if (count($tools) === 1 && $tools[0]['name'] === 'draft_email') {
+            return ['name' => 'draft_email', 'args' => ['subject' => 'Industrial property follow-up',
+                'body' => str_contains($question, 'FAKE malformed') ? 'Invented price: $100' : 'Here is an update on your space search.'],
+                'input' => 120, 'output' => 20];
+        }
         if (count($tools) === 1 && $tools[0]['name'] === 'explain_evidence') {
             return ['name' => 'explain_evidence', 'args' => ['focus' => 'missing'], 'input' => 200, 'output' => 20];
         }

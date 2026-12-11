@@ -62,6 +62,7 @@ final class Workspace implements Action
         }
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
+                'assistant-ai-status' => $this->busselAi->status(),
                 'assistant-shortlist' => $this->assistant->savedShortlist($id),
                 'summary' => $this->summary(),
                 'quick-log-search' => $this->quickLog->search(
@@ -112,7 +113,7 @@ final class Workspace implements Action
     private function summary(): array
     {
         return [
-            'dryRun' => true, 'sms' => false, 'approver' => $this->approvals->canApprove(),
+            'assistantProduction' => $this->busselAi->production(), 'dryRun' => true, 'sms' => false, 'approver' => $this->approvals->canApprove(),
             'approverName' => $this->approvals->approverName(),
             'fixtureCount' => $this->acl->checkAdmin() ? $this->fixtures->count() : null,
         ];

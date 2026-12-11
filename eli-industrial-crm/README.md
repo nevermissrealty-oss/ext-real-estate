@@ -63,18 +63,37 @@ For optional private AI suggestions, install Ollama and pull `qwen2.5:7b` separa
 
 The import helper sends only field names, CSV headers, and existing mapping choices to loopback Ollama. No CSV row data is sent. Load its JSON in the wizard, review each suggestion, and preview again. There is no paid API dependency.
 
-**Ask AI** uses a server-side Gemini adapter on the private synthetic fixture. Model tool calls are limited to CRM reads. The server renders named records and the existing matcher’s eligible, failed and missing results. **Let AI Do It** can preview a shortlist, task and Approval Queue email together. Confirmation saves the three records in one transaction. Approval never sends. Direct search, matching and manually selected action previews remain available without a key.
+**Ask AI** retrieves CRM evidence through server-side read tools. The deterministic matcher determines eligibility. **Let AI Do It** can prepare an editable shortlist or follow-up email. The model chooses vetted wording, and the server inserts approved matcher facts. A failed or unavailable model leaves a CRM template. After editing, choose **Review edited draft**, then **Confirm and create**. Approval records a dry-run decision. It never delivers email or SMS.
 
-The default provider and model are `ELI_AI_PROVIDER=gemini` and `ELI_AI_MODEL=gemini-3.1-flash-lite`. The provider interface is ready for another implementation; providers other than Gemini currently fall back to direct CRM tools. Set `GEMINI_API_KEY` only in the private fixture PHP process environment. `ELI_AI_STUB=1` uses a local synthetic adapter. Both require the isolated loopback fixture. The PHP process records provider, model, estimated cost, token totals, latency, outcome and signed-in user. It stores no prompt, provider response or key.
+### Bussel Assist server settings
 
-Optional limits are `ELI_AI_DAILY_REQUEST_CAP` (50), `ELI_AI_MONTHLY_REQUEST_CAP` (500), `ELI_AI_DAILY_SPEND_CAP` (2 USD) and `ELI_AI_MONTHLY_SPEND_CAP` (10 USD). Estimate rates are configurable with `ELI_AI_INPUT_PER_MILLION` and `ELI_AI_OUTPUT_PER_MILLION`. Failed or interrupted attempts can retain a conservative reservation. The application does not enable billing.
+| Environment variable | Default and behavior |
+| --- | --- |
+| `ELI_AI_ENABLED` | Disabled unless exactly `1` |
+| `ELI_AI_PROVIDER` | Set to `gemini` explicitly on a hosted CRM. A loopback fixture defaults to Gemini. |
+| `ELI_AI_MODEL` | `gemini-3.1-flash-lite`. An invalid model name falls back to direct CRM tools. |
+| `GEMINI_API_KEY` | Set only in the PHP worker environment via the operator's secret manager. |
+| `ELI_AI_DATA_TIER` | `free`. Set to `paid` only after confirming the project tier and obtaining approval. |
+| `ELI_AI_STUB` | Off. `1` works only with `ELI_PRIVATE_FIXTURE=1`, loopback requests, the PHP CLI development server, and an `eli_fixture` database. |
+| `ELI_AI_DAILY_REQUEST_CAP`, `ELI_AI_MONTHLY_REQUEST_CAP` | 50 and 500 |
+| `ELI_AI_USER_DAILY_REQUEST_CAP` | 25 per CRM user |
+| `ELI_AI_DAILY_SPEND_CAP`, `ELI_AI_MONTHLY_SPEND_CAP` | Estimated $2 and $10, using UTC date boundaries |
+| `ELI_AI_INPUT_PER_MILLION`, `ELI_AI_OUTPUT_PER_MILLION` | Estimated $0.25 and $1.50 per million tokens. Verify current rates before using a paid tier. |
+| `ELI_AI_TIMEOUT_SECONDS`, `ELI_AI_RETRIES` | 9 seconds and 1 retry. Values are bounded to 2–25 seconds and 0–2 retries. Retries apply only to transient 502, 503, and 504 responses on provider calls. |
 
-### Local OpenCode live Gemini smoke test
+For hosted mode, configure Espo’s site URL with HTTPS, unset `ELI_PRIVATE_FIXTURE` and `ELI_AI_STUB`, and use a non-fixture database. The server checks the configured site URL and the signed-in CRM user. Forwarded headers cannot enable AI. Server settings, offline reason, limits, and aggregate usage appear in **Connectors → Bussel Assist AI status** for admins. Usage stores counters and timing, with no prompts, responses, credentials, or note bodies.
 
-1. Check out `codex/bussel-assist-gemini`, run `php build.php` from this directory, and install the bundled companion ZIP in a disposable MariaDB database named `eli_fixture` or `eli_fixture_<name>`. Use only synthetic fixtures and the existing no-send configuration. Use a Gemini project with billing disabled.
-2. Inject `GEMINI_API_KEY` into the PHP server's environment from your local secret manager. Leave `ELI_AI_STUB` unset. In the installed EspoCRM directory, set `ELI_PRIVATE_FIXTURE=1` and start `php -S 127.0.0.1:8317 /absolute/path/to/eli-industrial-crm/tools/private-router.php` using a PHP profile with cURL and HTTPS access to Google’s Gemini endpoint. Keep the CRM bound to loopback.
-3. Sign in as `eli.fixture`. In **Ask AI**, try “Show available warehouses in Edison with at least two docks,” “Which properties fit FAKE Requirement 1?” and “What happened with FAKE Broker Contact?” Check the CRM links, matcher counts and clarification.
-4. In **Let AI Do It**, ask for a shortlist for FAKE Requirement 1. Use a future date and `demo@example.invalid`. Confirm the preview once, reload the saved shortlist, and verify one task and one Pending review email draft. Stop with the draft in Approval Queue.
+The Gemini free tier is for synthetic data. Google may use free-tier content to improve its products. Use an approved paid tier or another approved provider before processing Eli or customer data. The app cannot determine billing tier from a key. `ELI_AI_DATA_TIER` is the operator's declaration. An enabled hosted CRM configured as free shows an admin warning. Fixtures restrict draft recipients to `@example.invalid`. A hosted private HTTPS CRM can save a valid email address in a confirmed Approval Queue draft.
+
+### Local OpenCode live production-mode smoke test
+
+1. Check out the work branch, run `php build.php` here, and install the generated Real Estate and companion ZIPs in a disposable EspoCRM installation. Install and provision the standard loopback fixture first so synthetic users and records are available. Stop that fixture and clone its synthetic database to a separate MariaDB database named `eli_ai_smoke` (for example, `mariadb-dump eli_fixture | mariadb eli_ai_smoke` after creating the destination database, using local MariaDB credentials). Update `database.dbname` in the smoke installation’s Espo configuration to point to the clone. Configure the private Espo site URL to an HTTPS address, for example `https://crm-smoke.localhost`, and use the normal Espo web entry points through a local HTTPS web server. Keep dry-run and SMTP blocking enabled.
+2. Inject `GEMINI_API_KEY` into the PHP worker using your local secret manager. Set `ELI_AI_ENABLED=1`, `ELI_AI_PROVIDER=gemini`, `ELI_AI_MODEL=gemini-3.1-flash-lite`, `ELI_AI_DATA_TIER=free`. Unset `ELI_PRIVATE_FIXTURE` and `ELI_AI_STUB`. Restart the PHP worker with cURL and HTTPS access to the Gemini API. Keep billing disabled. In **Connectors**, verify the admin status shows Available and the free-tier warning.
+3. As the synthetic approver, search for available Edison warehouses with two docks, ask which properties fit FAKE Requirement 1, and ask what happened with FAKE Broker Contact. Confirm the CRM evidence, exact backend counts, and clarification.
+4. In **Let AI Do It**, request a brief shortlist for FAKE Requirement 1. Use a future due date and `demo@example.invalid`. Verify Gemini-assisted wording, edit the text, review it again, and confirm once. Reload the saved shortlist and inspect the single follow-up Task and Pending review email draft.
+
+For automated synthetic coverage, run `tests/bussel-ai.mjs` with enabled stub, disabled, and global-cap loopback profiles. `tests/bussel-ai-production.mjs` uses ports 8338–8347 specified in the test. Use a separate synthetic database for the hosted profile and bind `AssistProvider` to `FixtureAssistProvider` in the disposable test installation only. That verifies production gates without enabling `ELI_AI_STUB` in production or allowing outbound requests. The hosted test profiles cover the HTTPS gate, rejected stub, missing key, unsupported provider, invalid model, and per-user cap.
+
 
 
 Run `tests/assistant.ps1` with the synthetic users and FAKE seed data to verify the assistant workflows without the model.

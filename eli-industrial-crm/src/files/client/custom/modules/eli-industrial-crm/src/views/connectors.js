@@ -52,7 +52,33 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
             this.cards = this.el.querySelector('[data-role=connectors]');
             this.refreshButton = this.el.querySelector('[data-action=refresh]');
             this.refreshButton.onclick = () => this.refresh();
+            if (this.getUser().get('type') === 'admin') this.showAiStatus();
             this.refresh();
+        }
+
+        async showAiStatus() {
+            const panel = element('section', null, 'ec-card');
+            panel.setAttribute('aria-label', 'Bussel Assist AI status');
+            panel.append(element('h2', 'Bussel Assist AI status', 'h4'));
+            this.cards.before(panel);
+            try {
+                const state = await Espo.Ajax.getRequest('EliWorkspace/assistant-ai-status');
+                panel.append(element('p', (state.available ? 'Available' : 'Offline') + ' · ' +
+                    (state.enabled ? 'Enabled by operator' : 'Disabled') + ' · ' + state.provider + ' · ' + state.model),
+                    element('p', state.reason || (state.stub ? 'Synthetic transport' : 'Server transport configured')),
+                    element('p', `Data tier: ${state.dataTier} · Timeout: ${state.timeout}s · Retries: ${state.retries}`));
+                if (state.production && state.enabled && state.dataTier === 'free') {
+                    panel.append(element('p', 'Free tier is for synthetic data only. Use an approved paid tier or provider before using real customer data.', 'alert alert-warning'));
+                }
+                for (const period of ['daily', 'monthly']) {
+                    const totals = state.usage[period];
+                    panel.append(element('p', `${period === 'daily' ? 'Today' : 'This month'} · ${totals.requests}/${totals.requestCap} requests · ` +
+                        `$${Number(totals.estimatedCost).toFixed(4)} / $${totals.spendCap} estimated · ${totals.inputTokens} input / ${totals.outputTokens} output tokens`));
+                }
+                panel.append(element('p', `Per-user daily request cap: ${state.usage.perUserDailyCap}`));
+            } catch {
+                panel.append(element('p', 'AI status is temporarily unavailable.'));
+            }
         }
 
         async refresh(message) {
