@@ -1,5 +1,5 @@
 define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/inventory-filters',
-    'eli-industrial-crm:views/inventory-map'], (View, rules, InventoryMap) => {
+    'eli-industrial-crm:views/inventory-map', 'eli-industrial-crm:views/lease-expiration'], (View, rules, InventoryMap, LeaseExpiration) => {
     const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
     const number = new Intl.NumberFormat('en-US');
     const area = 'New Jersey Industrial Inventory';
@@ -85,6 +85,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 if (!this.root.isConnected) return;
                 this.rows = result.properties;
                 this.canCreate = result.canCreate;
+                this.canGeocode = result.canGeocode;
                 this.renderInventory();
             }).catch(() => {
                 if (this.root.isConnected) this.root.replaceChildren(node('p', 'Properties could not be loaded. Refresh to try again.'));
@@ -119,6 +120,15 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             this.tabs = node('div', null, 'ei-tabs');
             this.tabs.setAttribute('aria-label', 'Inventory views');
             const panel = node('div', null, 'ei-inventory-panel');
+            if (this.tab === 'leased') {
+                this.root.replaceChildren(breadcrumb, this.tabs, panel);
+                this.renderTabs();
+                new LeaseExpiration(panel, count => {
+                    this.leaseCount = count;
+                    this.renderTabs();
+                });
+                return;
+            }
             const toolbar = node('div', null, 'ei-toolbar');
             const search = node('input', null, 'ei-search');
             search.type = 'search';
@@ -140,6 +150,32 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                     }
                     this.getRouter().navigate('#RealEstateProperty/addInventoryProperty/deal=' + deal, {trigger: true});
                 }, 'ei-primary'));
+            }
+            if (this.canGeocode) {
+                const retry = button('Geocode missing', async () => {
+                    retry.disabled = true;
+                    this.notice.textContent = 'Looking up missing coordinates…';
+                    const totals = {located: 0, noMatch: 0, error: 0, incomplete: 0, skipped: 0};
+                    try {
+                        let after = '';
+                        do {
+                            const result = await Espo.Ajax.postRequest('EliPropertyGeocode', {after});
+                            for (const key of Object.keys(totals)) totals[key] += result[key];
+                            after = result.next;
+                        } while (after && retry.isConnected);
+                        if (!retry.isConnected) return;
+                        this.notice.textContent = `${totals.located} located · ${totals.noMatch} no exact match · ${totals.error} errors · ${totals.incomplete} incomplete · ${totals.skipped} changed during lookup`;
+                        const updated = await Espo.Ajax.getRequest('EliWorkspace/inventory');
+                        if (!retry.isConnected) return;
+                        this.rows = updated.properties;
+                        this.updateInventory();
+                    } catch {
+                        if (retry.isConnected) this.notice.textContent = `Geocoding or map refresh stopped. ${totals.located} located · ${totals.noMatch} no exact match · ${totals.error} lookup errors so far. Refresh and retry.`;
+                    } finally {
+                        retry.disabled = false;
+                    }
+                });
+                toolbar.append(retry);
             }
             toolbar.append(button('↓ Export', () => this.exportCsv()), button('Filters', () => this.renderFilters()));
             this.chips = node('div', null, 'ei-chips');
@@ -207,10 +243,16 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             this.updateInventory();
         }
 
-        updateInventory(fit = true) {
+        renderTabs() {
             this.tabs.replaceChildren();
             for (const [key, label] of Object.entries(rules.tabs)) {
-                const tab = button(label + ' (' + this.currentRows(key).length + ')', () => {
+                const count = key === 'leased' ? (this.leaseCount ?? this.rows.filter(row => row.status === 'Leased').length) : this.currentRows(key).length;
+                const tab = button(label + ' (' + count + ')', () => {
+                    if (key === 'leased' || this.tab === 'leased') {
+                        const filter = {leased: 'leased', sale: 'forSale', lease: 'forLease'}[key];
+                        this.getRouter().navigate('#RealEstateProperty/list/primaryFilter=' + filter, {trigger: true});
+                        return;
+                    }
                     this.tab = key;
                     this.selected = null;
                     this.updateInventory();
@@ -218,6 +260,10 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 tab.setAttribute('aria-pressed', String(key === this.tab));
                 this.tabs.append(tab);
             }
+        }
+
+        updateInventory(fit = true) {
+            this.renderTabs();
             this.chips.replaceChildren();
             if (this.tab === 'sale' || this.tab === 'lease') {
                 this.chips.append(button('Transaction: ' + rules.tabs[this.tab] + ' ×', () => { this.tab = 'both'; this.updateInventory(); }, 'ei-chip'));
@@ -283,7 +329,9 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 details.href = '#RealEstateProperty/view/' + row.id;
                 pricing.append(details);
                 body.append(title, stats(row), pricing);
-                item.append(body, node('span', rules.location(row) ? 'Pin #' + ++pin : 'No map location yet', 'ei-location'));
+                const location = node('span', rules.location(row) ? 'Pin #' + ++pin : 'No map location yet', 'ei-location');
+                if (row.eliGeocodeStatus) location.title = row.eliGeocodeStatus;
+                item.append(body, location);
                 item.onclick = event => {
                     if (!event.target.closest('a, button')) this.select(row);
                 };

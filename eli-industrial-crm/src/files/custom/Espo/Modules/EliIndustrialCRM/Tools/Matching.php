@@ -86,7 +86,7 @@ final class Matching
             $deal = $this->records->save('Opportunity', [
                 'name' => $property->get('name') . ' — ' . $request->get('name'),
                 'requestId' => $requestId, 'propertyId' => $propertyId, 'accountId' => $accountId,
-                'stage' => 'Qualification', 'eliPipeline' => 'Tenant & Buyer', 'eliStage' => 'Qualified',
+                'stage' => 'Qualification', 'eliPipeline' => DealStage::TENANT, 'eliStage' => 'Requirements qualified',
             ]);
             if ($contactId) {
                 $this->entities->getRDBRepository('Opportunity')->getRelation($deal, 'contacts')->relateById($contactId);

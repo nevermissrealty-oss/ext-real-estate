@@ -61,6 +61,9 @@ $existing = [
         'eliLatitude' => ['type' => 'float', 'min' => -90, 'max' => 90, 'notNull' => false],
         'eliLongitude' => ['type' => 'float', 'min' => -180, 'max' => 180, 'notNull' => false],
         'eliLeaseTerms' => $enum('NNN', 'Gross', 'Modified Gross'),
+        'eliGeocodeStatus' => $string + ['readOnly' => true, 'view' => 'eli-industrial-crm:views/fields/geocode-status'],
+        'eliGeocodeSource' => $string + ['readOnly' => true],
+        'eliGeocodedAt' => $dateTime + ['readOnly' => true],
         'eliCallBroker' => ['type' => 'bool', 'default' => false],
         'eliAskingRent' => $number('float'),
         'eliRentBasis' => $enum('USD/SF/year', 'USD/month', 'USD/year'),
@@ -92,8 +95,10 @@ $existing = [
         'eliMissingCriteria' => $text + ['readOnly' => true],
     ],
     'Opportunity' => [
-        'eliPipeline' => ['type' => 'enum', 'options' => ['Tenant & Buyer', 'Landlord & Seller'], 'default' => 'Tenant & Buyer'],
-        'eliStage' => ['type' => 'enum', 'options' => DealStage::OPTIONS, 'default' => 'Qualified'],
+        'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'required' => true, 'inlineEditDisabled' => true],
+        'eliStage' => ['type' => 'enum', 'options' => DealStage::options(), 'required' => true, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
+            'inlineEditDisabled' => true],
+        'eliStagePipeline' => $string + ['notStorable' => true, 'utility' => true],
         'eliListing' => $link('EliListing'),
         'eliCommissionAmount' => $number('float'),
         'eliCommissionRate' => $number('float'),
@@ -132,7 +137,7 @@ $custom = [
         'tenantLegalName' => $string + ['required' => true],
         'tenantContactName' => $string,
         'tenantContactEmail' => $string,
-        'endsOn' => $date + ['required' => true],
+        'endsOn' => $date,
         'tenant' => $link('Account'),
         'opportunity' => $link('Opportunity'),
         'leasedSf' => $number(),
@@ -183,6 +188,7 @@ $internal = [
     ],
     'EliFixture' => ['recordType' => $string, 'recordId' => $string, 'fixtureKey' => $string,
         'importBatchId' => $string],
+    'EliLeaseImportBatch' => ['changes' => $text, 'importedAt' => $dateTime],
     'EliImportBatch' => ['recordCount' => $number(), 'sourceLabel' => $string, 'importedAt' => $dateTime],
     'EliImportLink' => ['sourceKey' => $string, 'targetId' => $string, 'targetType' => $string],
     'EliAssistUsage' => ['provider' => $string, 'model' => $string, 'startedAt' => $dateTime,
@@ -287,8 +293,11 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['fields']['eliOffering'] = 'Deal Type';
         $translation['fields']['eliAvailableOn'] = 'Availability date';
         $translation['fields']['eliLeaseTerms'] = 'Lease terms';
+        $translation['fields']['eliGeocodeStatus'] = 'Map location status';
+        $translation['fields']['eliGeocodeSource'] = 'Coordinate source';
+        $translation['fields']['eliGeocodedAt'] = 'Coordinates recorded';
         $translation['fields']['eliCallBroker'] = 'Call Broker for price';
-        $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Leased'];
+        $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Lease Expiration'];
         $translation['links'] = ['eliListings' => 'Listings', 'eliLeases' => 'Leases'];
     }
     if (in_array($scope, ['Contact', 'RealEstateProperty'], true)) {
@@ -324,16 +333,17 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
                     'eliDivisibleMax', ...array_keys($specs)],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
                     'eliSaleBasis', 'eliTaxCam', 'eliTaxCamBasis', 'eliListingExpires', 'eliAvailableOn', 'eliLeaseTerms', 'eliCallBroker'],
-                'Map location' => ['eliLatitude', 'eliLongitude'],
+                'Map location' => ['eliLatitude', 'eliLongitude', 'eliGeocodeStatus', 'eliGeocodeSource', 'eliGeocodedAt'],
             ],
             'RealEstateRequest' => [
                 'Overview' => ['name', 'eliTransaction', 'propertyType', 'status', 'eliCompany', 'contact', 'eliMatchCount'],
                 'Matching criteria' => ['eliTowns', 'eliMinSf', 'eliMaxSf', ...array_keys($specs),
                     'eliPreferences', 'eliBudget', 'eliBudgetBasis', 'eliBudgetHard', 'eliBudgetNotes', 'eliTiming'],
             ],
+            'Opportunity' => ['Pipeline' => ['eliPipeline', 'eliStage']],
             default => [],
         };
-        $remaining = array_diff($names, ['eliPriceDisplay', 'eliTownDisplay', 'eliAvailability'], ...array_values($groups));
+        $remaining = array_diff($names, ['eliPriceDisplay', 'eliTownDisplay', 'eliAvailability', 'eliStagePipeline'], ...array_values($groups));
         if ($remaining) {
             $groups[$groups ? 'Record information' : 'Overview'] = array_values($remaining);
         }
@@ -343,7 +353,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
             $panels[] = ['label' => $label, 'rows' => array_chunk($cells, 2)];
         }
         $write("layouts/$scope/detail", $panels);
-        if (in_array($scope, ['RealEstateProperty', 'RealEstateRequest', 'Opportunity'], true)) {
+        if (in_array($scope, ['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'EliLease'], true)) {
             $write("layouts/$scope/detailSmall", $panels);
         }
         if ($isPublicRecord) {
@@ -407,9 +417,11 @@ $write('metadata/clientDefs/EliQuickLog', ['controller' => 'eli-industrial-crm:c
 $write('metadata/scopes/Opportunity', ['statusField' => 'eliStage', 'kanbanStatusIgnoreList' => []]);
 $write('metadata/entityDefs/Opportunity', array_replace_recursive(
     $files["$path/metadata/entityDefs/Opportunity.json"],
-    ['fields' => ['amount' => ['view' => 'eli-industrial-crm:views/fields/opportunity-amount']]]
+    ['fields' => ['amount' => ['view' => 'eli-industrial-crm:views/fields/opportunity-amount', 'required' => false]]]
 ));
 $write('metadata/clientDefs/Opportunity', [
+    'controller' => 'eli-industrial-crm:controllers/opportunity-pipelines',
+    'eliPipelines' => DealStage::PIPELINES,
     'relationshipPanels' => ['eliShowings' => ['create' => false, 'select' => false,
         'rowActionsView' => 'views/record/row-actions/relationship-no-unlink']],
 ]);
@@ -447,6 +459,8 @@ $write('metadata/app/jsLibs', ['eli-leaflet' => [
 $write('metadata/app/client', [
     'cssList' => ['__APPEND__', 'client/custom/modules/eli-industrial-crm/res/branding.css',
         'client/custom/modules/eli-industrial-crm/res/inventory.css',
+        'client/custom/modules/eli-industrial-crm/res/lease-expiration.css',
+        'client/custom/modules/eli-industrial-crm/res/opportunity-pipelines.css',
         'client/custom/modules/eli-industrial-crm/res/connectors.css',
         'client/custom/modules/eli-industrial-crm/res/quick-log.css',
         'client/custom/modules/eli-industrial-crm/res/leaflet/leaflet.css'],

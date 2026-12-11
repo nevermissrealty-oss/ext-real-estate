@@ -1,6 +1,7 @@
 <?php
 
 use Espo\ORM\Query\UpdateBuilder;
+use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
 
 class AfterInstall
 {
@@ -34,6 +35,18 @@ class AfterInstall
                 $manager->getQueryExecutor()->execute($query);
             }
         });
+
+        // Preserve unresolved historical values for the Needs review list.
+        foreach ($manager->getRDBRepository('Opportunity')->find() as $deal) {
+            $old = [$deal->get('eliPipeline'), $deal->get('eliStage')];
+            $mapped = DealStage::legacy(...$old);
+            if (!$mapped || $mapped === $old) continue;
+            [$pipeline, $stage] = $mapped;
+            $query = UpdateBuilder::create()->in('Opportunity')
+                ->where(['id' => $deal->getId(), 'eliPipeline' => $old[0], 'eliStage' => $old[1]])
+                ->set(['eliPipeline' => $pipeline, 'eliStage' => $stage, 'stage' => DealStage::stock($stage)])->build();
+            $manager->getQueryExecutor()->execute($query);
+        }
 
         $scheduled = $manager->getRDBRepository('ScheduledJob');
         if (!$scheduled->where(['job' => 'EliLeaseExpiry'])->findOne()) {

@@ -22,8 +22,6 @@ final class MigrationImport
         'eliOffering' => ['Sale', 'Lease', 'Both'], 'status' => ['Available', 'Leased', 'Sold', 'Off Market'],
         'eliDivisibility' => ['Whole', 'Divisible', 'Verify'], 'eliTransaction' => ['Buy', 'Lease'],
         'eliSaleBasis' => ['USD total', 'USD/SF', 'Unverified'], 'eliRentBasis' => ['USD/SF/year', 'USD/month', 'USD/year'],
-        'eliPipeline' => ['Tenant & Buyer', 'Landlord & Seller'],
-        'eliStage' => DealStage::OPTIONS,
         'eliSprinkler' => ['Yes', 'No'], 'eliYard' => ['Yes', 'No'], 'eliRail' => ['Yes', 'No'],
     ];
 
@@ -259,9 +257,6 @@ final class MigrationImport
                 continue;
             }
             $label = strtolower(preg_replace('/(?<!^)[A-Z]/', ' $0', preg_replace('/^eli/', '', $field)));
-            if ($field === 'eliStage') {
-                $value = DealStage::normalize($value);
-            }
             if (isset(self::OPTIONS[$field])) {
                 foreach (self::OPTIONS[$field] as $option) {
                     if (strcasecmp($value, $option) === 0) {
@@ -334,7 +329,13 @@ final class MigrationImport
             if (!isset($refs['accountId']) && !isset($refs['@contact'])) {
                 $errors[] = 'Link a Contact or Company to this opportunity.';
             }
-            $values += ['eliPipeline' => 'Tenant & Buyer', 'eliStage' => 'Qualified', 'stage' => 'Qualification'];
+            $mapping = DealStage::legacy($values['eliPipeline'] ?? null, $values['eliStage'] ?? null);
+            if (!$mapping) {
+                $errors[] = 'Choose an exact representation pipeline and stage. Review ambiguous legacy stages.';
+            } else {
+                [$values['eliPipeline'], $values['eliStage']] = $mapping;
+                $values['stage'] = DealStage::stock($values['eliStage']);
+            }
         }
         if ($kind === 'requirements' && isset($values['eliMinSf'], $values['eliMaxSf']) &&
             $values['eliMinSf'] > $values['eliMaxSf']) {

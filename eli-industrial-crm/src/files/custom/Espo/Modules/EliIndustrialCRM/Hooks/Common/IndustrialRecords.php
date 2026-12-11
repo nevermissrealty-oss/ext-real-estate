@@ -75,19 +75,21 @@ final class IndustrialRecords
             }
         }
         if ($type === 'Opportunity') {
+            $pipeline = $entity->get('eliPipeline');
             $stage = $entity->get('eliStage');
-            if (!$entity->isNew() && !$entity->isAttributeChanged('eliStage') && $entity->isAttributeChanged('stage')) {
-                $stage = $entity->get('stage') ?: $stage;
+            $pipelineChanged = $entity->isAttributeChanged('eliPipeline');
+            $stageChanged = $entity->isAttributeChanged('eliStage');
+            if (!$entity->isNew() && !$pipelineChanged && !$stageChanged) {
+                if ($entity->isAttributeChanged('stage')) {
+                    throw new BadRequest('Use the stage from the selected representation pipeline.');
+                }
+                return;
             }
-            $stage = DealStage::normalize($stage ?: $entity->get('stage') ?: 'Qualified');
-            if (!in_array($stage, DealStage::OPTIONS, true)) {
-                throw new BadRequest('Choose an industrial deal stage.');
+            if (!DealStage::valid($pipeline, $stage) ||
+                (!$entity->isNew() && $pipelineChanged && !$stageChanged && $entity->get('eliStagePipeline') !== $pipeline)) {
+                throw new BadRequest('Choose a pipeline and one of its stages together.');
             }
-            $entity->set([
-                'eliPipeline' => $entity->get('eliPipeline') ?: 'Tenant & Buyer',
-                'eliStage' => $stage,
-                'stage' => DealStage::stock($stage),
-            ]);
+            $entity->set('stage', DealStage::stock($stage));
         }
     }
 }

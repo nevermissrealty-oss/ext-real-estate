@@ -126,3 +126,75 @@ For private loopback fixture verification, set `ELI_CONNECTOR_FIXTURE=1` alongsi
 `ELI_PRIVATE_FIXTURE=1` on the PHP development server using an `eli_fixture` database.
 The stub records per-user synthetic connection state locally. It uses no API key
 and makes no provider calls.
+
+### Properties → Lease Expiration
+
+The Lease Expiration tab opens the live schedule for Properties whose status is
+Leased. A Property with multiple Lease records contributes one row per Lease.
+A Property awaiting its first Lease appears as a missing-expiry row. The tenant
+email bucket can overlap any date bucket. The date buckets use the same
+calendar-month cutoff as the installed daily expiry job. Property SF and Leased
+SF are shown separately.
+
+The configured approver or an administrator can run the existing expiry check
+from this tab. Only a lease linked to a currently Leased Property is eligible.
+The check still creates dry-run Approval Queue drafts for synthetic recipients
+only. The tab shows each visible draft's current status and links to its review.
+
+Administrators can preview a synthetic CSV or XLSX in a disposable private
+fixture. The preview shows the recognized columns and counts rows as new,
+updated, duplicate, or error. Address and tenant uniquely identify a candidate.
+Ambiguous matches and Properties outside Leased require manual review. Confirming
+applies eligible rows atomically and preserves existing Property master values.
+Undo restores updated lease fields and removes batch-created records. It refuses
+to undo a lease edited since the batch or a batch with dependent retained
+records. No CoStar connection is used. A real export and hosted import have not
+been verified.
+### Opportunity pipelines
+
+Open **Opportunities** for the Tenant & Buyer Representation and Landlord & Seller
+Representation boards. Drag a card or use its stage selector to move it within
+its pipeline. To change pipelines, open the Opportunity, choose **Edit**, then
+choose the new pipeline and its stage. Closed and Lost cards remain visible and
+are omitted from the board's open count.
+
+On install or upgrade, recognized legacy pipeline names map to the corresponding
+representation pipeline. An exact stage already present in that pipeline is kept.
+Tenant Qualified maps to Requirements qualified, and Tenant Tour scheduled maps
+to Property tour scheduled. Negotiation and Negotiation/Review map to Negotiations.
+Won and Closed Won map to Closed. Closed Lost maps to Lost only in the tenant
+pipeline. Ambiguous or unsupported pairs remain intact in **Needs review**.
+The separate requirement-to-opportunity conversion still creates a tenant
+representation Opportunity at Requirements qualified because its source is a
+qualified Requirement.
+
+For the synthetic API regression, seed a disposable fixture and set three existing
+fake opportunities to the legacy pairs Landlord & Seller / Negotiation,
+Tenant & Buyer / Qualified, and Tenant & Buyer / Showing. Reinstall the companion
+ZIP so its upgrade mapping runs, then run `node tests/opportunity-pipelines.mjs`
+with the fixture port and synthetic approver credential. The test expects the
+first two pairs to migrate and Showing to remain available for review.
+
+### Property map coordinates
+
+Saving a Property with a US street address, city and state attempts the keyless US
+Census address geocoder. The optional ZIP is included if supplied. Only a Census
+`Match` with precision `Exact` saves coordinates. Census can interpolate its
+coordinates along a street segment, even for an exact address match. Source and
+timestamp appear in the Property’s **Map location** section. No-match and outage
+outcomes leave the Property list-only and explain the missing coordinates.
+
+A complete manually entered coordinate pair is retained on unrelated edits. An
+address change replaces the previous pair with a new exact match or clears it.
+**Properties → Geocode missing** retries editable Properties in batches. It reports
+located, no exact match, lookup errors, incomplete addresses, and records that
+changed while the lookup ran. Already located records are skipped.
+
+The private synthetic fixture prevents live Census calls. Run
+`php tests/geocode-parser.php` for the Census response contract. For the loopback
+integration test, copy `tests/FixtureAddressGeocoder.php` into the disposable
+installation’s module `Tools` directory, bind `AddressGeocoder` to
+`FixtureAddressGeocoder` in that installation only, and clear Espo’s cache. Serve
+the same fixture on ports 8351 and 8352 with `ELI_GEOCODE_TEST_BACKFILL=1` on 8352
+only. Run `node tests/property-geocode.mjs` with `ELI_APPROVER_PASSWORD` set for
+the synthetic user.

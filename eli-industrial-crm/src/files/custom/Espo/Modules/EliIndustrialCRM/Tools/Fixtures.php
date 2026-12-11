@@ -15,7 +15,7 @@ use PDO;
 final class Fixtures
 {
     private const ORDER = [
-        'EliAssistantAction', 'EliAssistShortlist', 'EliImportLink', 'EliImportBatch', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
+        'EliLeaseImportBatch', 'EliAssistantAction', 'EliAssistShortlist', 'EliImportLink', 'EliImportBatch', 'EliDraftRevision', 'EliApprovalDraft', 'EliWorkflowRun', 'EliInquiry', 'EliConversion', 'Note',
         'EliConnectorFixture', 'EliQuickActivity', 'EliNote', 'Task', 'Meeting', 'EliLease', 'Opportunity', 'EliListing',
         'RealEstateRequest', 'Contact', 'RealEstateProperty', 'Account', 'EmailAddress',
     ];
@@ -123,7 +123,8 @@ final class Fixtures
                 $this->create('Opportunity', [
                     'name' => 'FAKE Opportunity ' . ($i + 1), 'propertyId' => $properties[$i + 6]->getId(),
                     'requestId' => $requests[0]->getId(), 'stage' => 'Qualification',
-                    'eliPipeline' => $i === 0 ? 'Landlord & Seller' : 'Tenant & Buyer', 'eliStage' => 'Qualified',
+                    'eliPipeline' => $i === 0 ? DealStage::LANDLORD : DealStage::TENANT,
+                    'eliStage' => $i === 0 ? 'Initial contact' : 'Requirements qualified',
                 ]);
             }
             return ['created' => true, 'registered' => $this->count(), 'listingId' => $listing->getId()];
