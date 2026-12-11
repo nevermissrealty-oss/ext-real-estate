@@ -185,7 +185,12 @@ $internal = [
         'importBatchId' => $string],
     'EliImportBatch' => ['recordCount' => $number(), 'sourceLabel' => $string, 'importedAt' => $dateTime],
     'EliImportLink' => ['sourceKey' => $string, 'targetId' => $string, 'targetType' => $string],
-    'EliAssistantAction' => ['actionKey' => $string, 'targetId' => $string, 'targetType' => $string],
+    'EliAssistUsage' => ['provider' => $string, 'model' => $string, 'startedAt' => $dateTime,
+        'inputTokens' => $number(), 'outputTokens' => $number(), 'latencyMs' => $number(),
+        'estimatedCost' => $number('float'), 'outcome' => $string],
+    'EliAssistShortlist' => ['requirement' => $link('RealEstateRequest'), 'propertyIds' => ['type' => 'array']],
+    'EliAssistantAction' => ['actionKey' => $string, 'targetId' => $string, 'targetType' => $string,
+        'targets' => ['type' => 'array']],
 ];
 $unique = [
     'EliConnectorFixture' => 'connectionKey',

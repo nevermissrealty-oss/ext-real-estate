@@ -12,6 +12,10 @@ define('eli-industrial-crm:controllers/workspace', ['controller'], Controller =>
             this.showWorkspace('queue', options.id);
         }
 
+        actionShortlist(options) {
+            this.showWorkspace('savedShortlist', options.id);
+        }
+
         actionMatch(options) {
             this.showWorkspace('matcher', options.id);
         }

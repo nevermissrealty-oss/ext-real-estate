@@ -18,7 +18,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\Assistant;
 use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
 use Espo\Modules\EliIndustrialCRM\Tools\Inventory;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
-use Espo\Modules\EliIndustrialCRM\Tools\LocalAi;
+use Espo\Modules\EliIndustrialCRM\Tools\BusselAi;
 use Espo\Modules\EliIndustrialCRM\Tools\LeaseExpiry;
 use Espo\Modules\EliIndustrialCRM\Tools\LeasePreview;
 use Espo\Modules\EliIndustrialCRM\Tools\MigrationImport;
@@ -41,7 +41,7 @@ final class Workspace implements Action
         private Showings $showings,
         private MigrationImport $migration,
         private Assistant $assistant,
-        private LocalAi $localAi,
+        private BusselAi $busselAi,
         private ReportPdf $pdf,
         private LeaseExpiry $leaseExpiry,
         private LeasePreview $leasePreview,
@@ -62,6 +62,7 @@ final class Workspace implements Action
         }
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
+                'assistant-shortlist' => $this->assistant->savedShortlist($id),
                 'summary' => $this->summary(),
                 'quick-log-search' => $this->quickLog->search(
                     $request->getQueryParam('kind') ?? '', $request->getQueryParam('q') ?? '',
@@ -97,7 +98,7 @@ final class Workspace implements Action
                 'import-apply' => $this->migration->apply($input),
                 'import-undo' => $this->migration->undo($input),
                 'assistant-ask' => $this->assistant->ask($input),
-                'assistant-ai' => $this->localAi->reply($input),
+                'assistant-ai' => $this->busselAi->reply($input),
                 'assistant-preview' => $this->assistant->preview($input),
                 'assistant-apply' => $this->assistant->apply($input),
                 default => throw new BadRequest('Unknown workspace action.'),

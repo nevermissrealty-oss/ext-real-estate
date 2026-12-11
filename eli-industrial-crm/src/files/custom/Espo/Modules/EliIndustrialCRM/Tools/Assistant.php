@@ -122,7 +122,9 @@ final class Assistant
     {
         $proposal = $this->proposal($input);
         $proposal['expires'] = time() + 600;
-        return $proposal + ['token' => $this->token($proposal, $this->id($input, 'requestId'))];
+        $id = $this->id($input, 'requestId');
+        return $proposal + ['token' => $this->token($proposal, $id),
+            'confirmation' => $this->token(['confirmation' => true, 'expires' => $proposal['expires']], $id)];
     }
 
     public function apply(array $input): array
@@ -135,6 +137,10 @@ final class Assistant
         $token = $input['token'] ?? null;
         if (!is_int($expires) || $expires < time() || $expires > time() + 600 || !is_string($token)) {
             throw new Conflict('Preview the action again before approving.');
+        }
+        if (!hash_equals($this->token(['confirmation' => true, 'expires' => $expires], $id),
+            (string) ($input['confirmation'] ?? '')) && in_array($input['kind'] ?? '', ['bundle', 'note', 'email'], true)) {
+            throw new Conflict('Confirm the current preview before creating anything.');
         }
         $key = hash('sha256', $this->user->getId() . ':' . $id . ':' . $token);
         $replay = $this->previous($key);
@@ -152,7 +158,12 @@ final class Assistant
                     return $prior;
                 }
                 $source = $proposal['source'];
-                if ($proposal['kind'] === 'task') {
+                $targets = [];
+                if ($proposal['kind'] === 'note') {
+                    $target = $this->records->save('EliNote', ['name' => $proposal['title'], 'propertyId' => $source,
+                        'body' => $proposal['body']], options: ['silent' => true]);
+                    $parent = 'RealEstateProperty';
+                } elseif ($proposal['kind'] === 'task') {
                     $target = $this->records->save('Task', [
                         'name' => $proposal['title'], 'parentType' => 'RealEstateProperty', 'parentId' => $source,
                         'dateEndDate' => $proposal['due'], 'status' => 'Not Started',
@@ -163,18 +174,32 @@ final class Assistant
                         $source, $proposal['recipient'], $proposal['title'], $proposal['body'], $proposal['propertyIds']
                     );
                     $parent = 'RealEstateRequest';
+                    if ($proposal['kind'] === 'bundle') {
+                        $shortlist = $this->records->save('EliAssistShortlist', [
+                            'name' => $proposal['title'], 'requirementId' => $source, 'propertyIds' => $proposal['propertyIds'],
+                        ], options: ['silent' => true]);
+                        $task = $this->records->save('Task', [
+                            'name' => $proposal['taskTitle'], 'parentType' => 'RealEstateRequest', 'parentId' => $source,
+                            'dateEndDate' => $proposal['due'], 'status' => 'Not Started',
+                        ], options: ['silent' => true]);
+                        $targets = [$shortlist->getId(), $task->getId()];
+                        if ($this->fixtures->contains($parent, $source)) {
+                            $this->fixtures->register($shortlist);
+                            $this->fixtures->register($task);
+                        }
+                    }
                 }
                 $journal = $this->records->save('EliAssistantAction', [
                     'name' => 'Approved assistant action', 'actionKey' => $key,
-                    'targetId' => $target->getId(), 'targetType' => $target->getEntityType(),
+                    'targetId' => $target->getId(), 'targetType' => $target->getEntityType(), 'targets' => $targets,
                 ]);
                 if ($this->fixtures->contains($parent, $source)) {
-                    if ($proposal['kind'] === 'task') {
+                    if (in_array($proposal['kind'], ['task', 'note'], true)) {
                         $this->fixtures->register($target);
                     }
                     $this->fixtures->register($journal);
                 }
-                return ['id' => $target->getId(), 'type' => $target->getEntityType(), 'replayed' => false];
+                return ['id' => $target->getId(), 'type' => $target->getEntityType(), 'replayed' => false, 'targets' => $targets];
             });
         } catch (Throwable $error) {
             if ($prior = $this->previous($key)) {
@@ -187,26 +212,45 @@ final class Assistant
     private function proposal(array $input): array
     {
         $kind = $input['kind'] ?? null;
+        if ($kind === 'note') {
+            if (!$this->acl->checkScope('EliNote', 'create')) throw new Forbidden();
+            $this->records->requireFields('RealEstateProperty', ['name']);
+            $source = $this->id($input, 'propertyId');
+            $property = $this->records->read('RealEstateProperty', $source);
+            return ['kind' => $kind, 'source' => $source, 'sourceName' => $property->get('name'),
+                'title' => $this->text($input, 'title', 150), 'body' => $this->text($input, 'body', 4000)];
+        }
         if ($kind === 'task') {
             if (!$this->acl->checkScope('Task', 'create')) {
                 throw new Forbidden();
             }
             $source = $this->id($input, 'propertyId');
             $this->records->read('RealEstateProperty', $source);
-            $due = $this->text($input, 'due', 10);
-            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $due, $parts) ||
-                !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
-                throw new BadRequest('Enter a valid follow-up date.');
-            }
+            $due = $this->due($input);
             return ['kind' => $kind, 'source' => $source, 'title' => $this->text($input, 'title', 150), 'due' => $due];
         }
-        if ($kind !== 'shortlist' || !$this->approvals->canApprove()) {
+        if (!in_array($kind, ['shortlist', 'bundle', 'email'], true) || !$this->approvals->canApprove()) {
             throw new Forbidden('Only the configured approver can prepare outbound shortlist drafts.');
         }
         $source = $this->id($input, 'requirementId');
         $recipient = $this->text($input, 'recipient', 254);
         if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || !str_ends_with(strtolower($recipient), '@example.invalid')) {
             throw new BadRequest('Use a synthetic recipient ending in @example.invalid.');
+        }
+        if ($kind === 'email') {
+            $record = $this->records->read('RealEstateRequest', $source);
+            $this->records->requireFields('RealEstateRequest', ['name']);
+            return ['kind' => $kind, 'source' => $source, 'sourceName' => $record->get('name'),
+                'recipient' => $recipient, 'propertyIds' => [], 'title' => $this->text($input, 'title', 150),
+                'body' => $this->text($input, 'body', 4000)];
+        }
+        $details = [];
+        if ($kind === 'bundle') {
+            if (!$this->acl->checkScope('Task', 'create')) throw new Forbidden();
+            $record = $this->records->read('RealEstateRequest', $source);
+            $this->records->requireFields('RealEstateRequest', ['name']);
+            $details = ['sourceName' => $record->get('name'), 'due' => $this->due($input),
+                'taskTitle' => 'Follow up — ' . $record->get('name')];
         }
         $results = $this->matching->find($source);
         $shortlist = array_slice($results['matches'], 0, 3);
@@ -216,7 +260,36 @@ final class Assistant
         $lines = array_map(static fn ($match) => $match['name'] . ' — ' . implode(' ', $match['passed']), $shortlist);
         return ['kind' => $kind, 'source' => $source, 'recipient' => $recipient,
             'propertyIds' => array_column($shortlist, 'id'), 'title' => 'FAKE — Industrial property shortlist',
-            'body' => "Here are the properties that meet your recorded requirements:\n\n" . implode("\n\n", $lines)];
+            'body' => "Here are the properties that meet your recorded requirements:\n\n" . implode("\n\n", $lines)] + $details;
+    }
+
+    public function savedShortlist(string $id): array
+    {
+        $id = $this->id(['id' => $id], 'id');
+        $row = $this->entities->getRDBRepository('EliAssistShortlist')->where([
+            'id' => $id, 'assignedUserId' => $this->user->getId(),
+        ])->findOne();
+        if (!$row) throw new Forbidden('This shortlist is unavailable.');
+        $requirement = $this->records->read('RealEstateRequest', $row->get('requirementId'));
+        $this->records->requireFields('RealEstateRequest', ['name']);
+        $this->records->requireFields('RealEstateProperty', ['name']);
+        $properties = [];
+        foreach ($row->get('propertyIds') ?? [] as $propertyId) {
+            $property = $this->records->read('RealEstateProperty', $propertyId);
+            $properties[] = ['id' => $propertyId, 'name' => $property->get('name'), 'scope' => 'RealEstateProperty'];
+        }
+        return ['kind' => 'records', 'source' => ['id' => $requirement->getId(),
+            'name' => $requirement->get('name'), 'scope' => 'RealEstateRequest'], 'records' => $properties];
+    }
+
+    private function due(array $input): string
+    {
+        $due = $this->text($input, 'due', 10);
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $due, $parts) ||
+            !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            throw new BadRequest('Enter a valid follow-up date.');
+        }
+        return $due;
     }
 
     private function previous(string $key): ?array
@@ -224,7 +297,7 @@ final class Assistant
         $row = $this->entities->getRDBRepository('EliAssistantAction')->where([
             'actionKey' => $key, 'assignedUserId' => $this->user->getId(),
         ])->findOne();
-        return $row ? ['id' => $row->get('targetId'), 'type' => $row->get('targetType'), 'replayed' => true] : null;
+        return $row ? ['id' => $row->get('targetId'), 'type' => $row->get('targetType'), 'replayed' => true, 'targets' => $row->get('targets') ?? []] : null;
     }
 
     private function token(array $proposal, string $id): string

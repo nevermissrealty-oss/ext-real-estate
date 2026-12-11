@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Tools;
+
+use Espo\Entities\User;
+use Espo\ORM\Entity;
+use Espo\ORM\EntityManager;
+
+final class AssistUsage
+{
+    public function __construct(private EntityManager $entities, private User $user) {}
+
+    public function reserve(string $provider, string $model): ?Entity
+    {
+        $pdo = $this->entities->getPDO();
+        $lock = "CONCAT('eli-ai:', DATABASE())";
+        if ((int) $pdo->query("SELECT GET_LOCK($lock, 3)")->fetchColumn() !== 1) {
+            return null;
+        }
+        try {
+            $repo = $this->entities->getRDBRepository('EliAssistUsage');
+            foreach ([
+                ['Y-m-d', 'ELI_AI_DAILY_REQUEST_CAP', 50, 'ELI_AI_DAILY_SPEND_CAP', 2],
+                ['Y-m-01', 'ELI_AI_MONTHLY_REQUEST_CAP', 500, 'ELI_AI_MONTHLY_SPEND_CAP', 10],
+            ] as [$date, $countVar, $count, $spendVar, $spend]) {
+                $rows = $repo->where(['startedAt>=' => gmdate($date) . ' 00:00:00'])->find();
+                $total = $requests = 0;
+                foreach ($rows as $row) {
+                    $requests++;
+                    $total += $row->get('estimatedCost');
+                }
+                if ($requests >= $this->limit($countVar, $count) || $total + $this->estimate(32000, 2048) > $this->limit($spendVar, $spend)) {
+                    return null;
+                }
+            }
+            $row = $this->entities->getNewEntity('EliAssistUsage');
+            $row->set(['name' => 'Assistant request', 'provider' => $provider, 'model' => $model,
+                'assignedUserId' => $this->user->getId(), 'startedAt' => gmdate('Y-m-d H:i:s'),
+                'estimatedCost' => $this->estimate(32000, 2048), 'outcome' => 'Pending']);
+            $this->entities->saveEntity($row);
+            return $row;
+        } finally {
+            $pdo->query("SELECT RELEASE_LOCK($lock)");
+        }
+    }
+
+    public function finish(Entity $row, array $result, int $latency, bool $success): void
+    {
+        $input = max(0, (int) ($result['input'] ?? 0));
+        $output = max(0, (int) ($result['output'] ?? 0));
+        $row->set(['inputTokens' => $input, 'outputTokens' => $output, 'latencyMs' => $latency,
+            'estimatedCost' => $input || $output ? $this->estimate($input, $output) : $row->get('estimatedCost'),
+            'outcome' => $success ? 'Success' : 'Failure']);
+        $this->entities->saveEntity($row);
+    }
+
+    private function estimate(int $input, int $output): float
+    {
+        return ($input * $this->limit('ELI_AI_INPUT_PER_MILLION', 0.25)
+            + $output * $this->limit('ELI_AI_OUTPUT_PER_MILLION', 1.50)) / 1_000_000;
+    }
+
+    private function limit(string $name, float $default): float
+    {
+        $value = getenv($name);
+        return is_numeric($value) && is_finite((float) $value) && (float) $value >= 0 ? (float) $value : $default;
+    }
+}

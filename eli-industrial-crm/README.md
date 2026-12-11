@@ -63,9 +63,19 @@ For optional private AI suggestions, install Ollama and pull `qwen2.5:7b` separa
 
 The import helper sends only field names, CSV headers, and existing mapping choices to loopback Ollama. No CSV row data is sent. Load its JSON in the wizard, review each suggestion, and preview again. There is no paid API dependency.
 
-**Ask AI** shows matcher results (including why a selected property passed or failed) and the signed-in user's open follow-ups. **Let AI Do It** previews a task or a shortlist draft and requires a separate confirmation. The shortlist goes to the existing Approval Queue; it never sends. Deal creation and import remain separate workflows.
+**Ask AI** uses a server-side Gemini adapter on the private synthetic fixture. Model tool calls are limited to CRM reads. The server renders named records and the existing matcher’s eligible, failed and missing results. **Let AI Do It** can preview a shortlist, task and Approval Queue email together. Confirmation saves the three records in one transaction. Approval never sends. Direct search, matching and manually selected action previews remain available without a key.
 
-For natural-language responses on any device, run Ollama with `qwen2.5:7b` on the **CRM server**, listening only on `127.0.0.1:11434`. Set `ELI_LOCAL_AI=1` for the Espo PHP worker and enable PHP cURL in a server profile whose network policy permits loopback Ollama and otherwise retains the required egress restrictions. The outbound-blocked Phase 1 fixture profile intentionally disables cURL. Serve Espo over private HTTPS for laptops and phones. Browsers call the authenticated, same-origin Espo endpoint, so devices don't need Ollama installed and no `OLLAMA_ORIGINS` override is needed. Model requests stay on that server. The model cannot create or approve changes, and direct CRM results still work if it is offline.
+The default provider and model are `ELI_AI_PROVIDER=gemini` and `ELI_AI_MODEL=gemini-3.1-flash-lite`. The provider interface is ready for another implementation; providers other than Gemini currently fall back to direct CRM tools. Set `GEMINI_API_KEY` only in the private fixture PHP process environment. `ELI_AI_STUB=1` uses a local synthetic adapter. Both require the isolated loopback fixture. The PHP process records provider, model, estimated cost, token totals, latency, outcome and signed-in user. It stores no prompt, provider response or key.
+
+Optional limits are `ELI_AI_DAILY_REQUEST_CAP` (50), `ELI_AI_MONTHLY_REQUEST_CAP` (500), `ELI_AI_DAILY_SPEND_CAP` (2 USD) and `ELI_AI_MONTHLY_SPEND_CAP` (10 USD). Estimate rates are configurable with `ELI_AI_INPUT_PER_MILLION` and `ELI_AI_OUTPUT_PER_MILLION`. Failed or interrupted attempts can retain a conservative reservation. The application does not enable billing.
+
+### Local OpenCode live Gemini smoke test
+
+1. Check out `codex/bussel-assist-gemini`, run `php build.php` from this directory, and install the bundled companion ZIP in a disposable MariaDB database named `eli_fixture` or `eli_fixture_<name>`. Use only synthetic fixtures and the existing no-send configuration. Use a Gemini project with billing disabled.
+2. Inject `GEMINI_API_KEY` into the PHP server's environment from your local secret manager. Leave `ELI_AI_STUB` unset. In the installed EspoCRM directory, set `ELI_PRIVATE_FIXTURE=1` and start `php -S 127.0.0.1:8317 /absolute/path/to/eli-industrial-crm/tools/private-router.php` using a PHP profile with cURL and HTTPS access to Google’s Gemini endpoint. Keep the CRM bound to loopback.
+3. Sign in as `eli.fixture`. In **Ask AI**, try “Show available warehouses in Edison with at least two docks,” “Which properties fit FAKE Requirement 1?” and “What happened with FAKE Broker Contact?” Check the CRM links, matcher counts and clarification.
+4. In **Let AI Do It**, ask for a shortlist for FAKE Requirement 1. Use a future date and `demo@example.invalid`. Confirm the preview once, reload the saved shortlist, and verify one task and one Pending review email draft. Stop with the draft in Approval Queue.
+
 
 Run `tests/assistant.ps1` with the synthetic users and FAKE seed data to verify the assistant workflows without the model.
 
