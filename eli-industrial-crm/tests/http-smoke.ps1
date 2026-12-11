@@ -104,7 +104,7 @@ $retry = Request 'EliWorkspace/convert' @{requirementId=$requirement.id; propert
 Assert-Check ($retry.id -eq $deal.id -and $retry.replayed) 'Conversion was not idempotent'
 $record = Request "Opportunity/$($deal.id)"
 Assert-Check (!$record.eliCommissionAmount -and !$record.eliCommissionRate -and !$record.eliCommissionBasis -and !$record.eliCommissionTerm -and !$record.eliCommissionSide) 'Commission defaulted unexpectedly'
-$record = Request "Opportunity/$($deal.id)" @{eliStage='Won'} -method PUT
+$record = Request "Opportunity/$($deal.id)" @{eliStage='Closed'} -method PUT
 $property = Request "RealEstateProperty/$($choice.id)"
 Assert-Check ($property.status -eq 'Available') 'A deal closed the entire building'
 Request 'EliWorkspace/report?kind=commission' -as 'broker.fixture' -expected 403

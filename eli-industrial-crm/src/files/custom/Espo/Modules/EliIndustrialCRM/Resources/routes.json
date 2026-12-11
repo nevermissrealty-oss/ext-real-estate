@@ -18,5 +18,15 @@
         "route": "EliConnectors",
         "method": "post",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Connectors"
+    },
+    {
+        "route": "EliOpportunityPipelines",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\OpportunityPipelines"
+    },
+    {
+        "route": "EliOpportunityPipelines",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\OpportunityPipelines"
     }
 ]
