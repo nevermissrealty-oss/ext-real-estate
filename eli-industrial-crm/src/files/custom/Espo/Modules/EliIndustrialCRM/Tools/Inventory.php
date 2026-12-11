@@ -15,10 +15,10 @@ final class Inventory
         'name', 'addressStreet', 'addressCity', 'addressState', 'addressPostalCode', 'eliCounty',
         'status', 'eliOffering', 'eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliDriveIns',
         'eliAskingRent', 'eliRentBasis', 'eliLeaseTerms', 'eliSaleTotal', 'eliSaleBasis',
-        'eliAvailableOn', 'eliLatitude', 'eliLongitude', 'eliCallBroker', 'description',
+        'eliAvailableOn', 'eliLatitude', 'eliLongitude', 'eliGeocodeStatus', 'eliCallBroker', 'description',
     ];
 
-    public function __construct(private Records $records, private Acl $acl) {}
+    public function __construct(private Records $records, private Acl $acl, private PropertyLocation $location) {}
 
     public function list(): array
     {
@@ -43,6 +43,6 @@ final class Inventory
             $rows[] = $row;
         }
 
-        return ['properties' => $rows, 'canCreate' => $this->acl->checkScope(self::SCOPE, 'create')];
+        return ['properties' => $rows, 'canCreate' => $this->acl->checkScope(self::SCOPE, 'create'), 'canGeocode' => $this->location->canBackfill()];
     }
 }
