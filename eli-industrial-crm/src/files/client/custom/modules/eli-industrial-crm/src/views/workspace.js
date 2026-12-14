@@ -224,6 +224,8 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
 
         async askAi(parent) {
             const dedicated = this.options.assistant;
+            let aiAvailable = dedicated ?
+                await this.get('summary').then(summary => summary.assistantAiAvailable === true).catch(() => false) : true;
             const card = this.card('Ask AI');
             const context = dedicated ? element('div') : card;
             if (!dedicated) card.append(element('p', 'Read-only answers from your CRM. Choose a topic or use AI to route a question.'));
@@ -284,21 +286,23 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 if (hits.length > 1) select.value = '';
                 return records;
             };
-            const search = async (text, topic = null) => {
+            const search = async (text, topic = null, literal = false) => {
                 const query = text.toLocaleLowerCase();
-                const selected = topic || (/\b(follow[- ]?ups?|tasks?|overdue)\b/.test(query) ? 'tasks' :
+                const selected = literal ? null : topic || (/\b(follow[- ]?ups?|tasks?|overdue)\b/.test(query) ? 'tasks' :
                     /\b(why|failed|explain|rejected)\b/.test(query) ? 'explain' :
                     /\b(match\w*|fit|eligible|shortlist)\b/.test(query) ? 'matches' :
                     pendingTopic || (/\b(those|them|these|that one)\b/.test(query) ? lastTopic : null));
                 if (!selected) {
                     const result = await this.post('assistant-ask', {kind: 'search', query: text});
-                    output.replaceChildren(element('h2', `${result.total} CRM results`));
+                    output.replaceChildren(element('h2', `${result.total} ${literal ? 'literal keyword results' : 'CRM results'}`));
                     for (const record of result.records) {
                         const link = element('a', `${record.name} · ${record.label}`);
                         link.href = `#${record.scope}/view/${record.id}`;
                         output.append(link);
                     }
-                    if (!result.total) output.append(element('p', 'No records found. Try a name, address, or town.'));
+                    if (!result.total) output.append(element('p', literal ?
+                        'No keyword match found. Try a shorter keyword, such as a town, address, company, or contact name. This does not mean no matching properties exist.' :
+                        'No records found. Try a name, address, or town.'));
                     return;
                 }
                 const next = selected;
@@ -343,11 +347,29 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 parent.append(card, output);
                 return;
             }
+            const offlineNotice = element('p',
+                'AI offline — keyword search only. Try a town, address, company, or contact name.', 'alert alert-info');
+            offlineNotice.setAttribute('role', 'status');
+            offlineNotice.hidden = aiAvailable;
+            const keywordPlaceholder = 'Search by town, address, company…';
+            const keywordHint = 'Literal keyword search';
+            const showOffline = () => {
+                aiAvailable = false;
+                offlineNotice.hidden = false;
+                const question = parent.querySelector('.eli-assist-prompt');
+                if (question) {
+                    question.placeholder = keywordPlaceholder;
+                    question.setAttribute('aria-label', keywordHint);
+                }
+                const hint = parent.querySelector('.eli-assist-search-hint');
+                if (hint) hint.textContent = keywordHint;
+            };
             this.assistConversation(parent, {
                 heading: 'What’s next?',
                 intro: 'Find a property fit, understand the tradeoffs, or prepare the next step.',
-                placeholder: 'Ask about a property, requirement, or follow-up…',
-                verb: 'Search', hint: 'Search your CRM',
+                placeholder: aiAvailable ? 'Ask about a property, requirement, or follow-up…' : keywordPlaceholder,
+                verb: 'Search', hint: aiAvailable ? 'Search your CRM' : keywordHint,
+                notice: offlineNotice,
                 footer: 'Ask AI is read-only. Nothing sends automatically.',
                 prompts: [
                     ['matches', 'Find properties for a requirement', 'See what fits the recorded industrial specs.'],
@@ -356,15 +378,23 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 ],
                 respond: async (text, topic, reply) => {
                     output.replaceChildren();
-                    const response = topic ? null : await this.post('assistant-ai', {
-                        question: text, requirementId: requirement.value, propertyId: property.value,
-                        explain: /\b(why|failed|explain)\b/i.test(text),
-                    });
+                    let response = null;
+                    if (!topic && aiAvailable) {
+                        try {
+                            response = await this.post('assistant-ai', {
+                                question: text, requirementId: requirement.value, propertyId: property.value,
+                                explain: /\b(why|failed|explain)\b/i.test(text),
+                            });
+                        } catch {
+                            showOffline();
+                        }
+                    }
                     reply.replaceChildren();
                     if (response?.available) {
                         this.renderAiEvidence(reply, response.answer);
                     } else {
-                        await search(text, topic);
+                        if (!topic) showOffline();
+                        await search(text, topic, !topic && !aiAvailable);
                         if (response) reply.append(element('p', response.message));
                         reply.append(...output.childNodes);
                     }
@@ -421,6 +451,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             card.querySelector('h2').replaceChildren(element('span', 'Hello, Eli.', 'eli-assist-gradient'), ' ' + settings.heading);
             card.prepend(element('p', 'BUSSEL ASSIST / INDUSTRIAL CRE', 'eli-assist-eyebrow'));
             card.append(element('p', settings.intro));
+            if (settings.notice) card.append(settings.notice);
 
             const starters = element('div', null, 'eli-assist-starters');
             starters.append(element('h3', 'Try asking'));
