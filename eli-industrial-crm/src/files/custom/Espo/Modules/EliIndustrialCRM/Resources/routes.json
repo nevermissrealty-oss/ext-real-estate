@@ -1,5 +1,39 @@
 [
     {
+        "route": "EliAccountRequest",
+        "method": "get",
+        "noAuth": true,
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\AccountRequest"
+    },
+    {
+        "route": "EliAccountRequest/challenge",
+        "method": "post",
+        "noAuth": true,
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\AccountRequest"
+    },
+    {
+        "route": "EliAccountRequest",
+        "method": "post",
+        "noAuth": true,
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\AccountRequest"
+    },
+    {
+        "route": "EliAccountRequest/verify",
+        "method": "post",
+        "noAuth": true,
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\AccountRequest"
+    },
+    {
+        "route": "EliAccountReview",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\AccountRequest"
+    },
+    {
+        "route": "EliAccountReview",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\AccountRequest"
+    },
+    {
         "route": "EliGoogleSignIn",
         "method": "get",
         "noAuth": true,

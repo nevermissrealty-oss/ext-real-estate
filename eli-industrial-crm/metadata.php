@@ -165,6 +165,16 @@ $custom = [
     ],
 ];
 $internal = [
+    'EliAccessRequest' => [
+        'emailAddress' => $string, 'requestedUsername' => $string, 'companyRole' => $string,
+        'requestNote' => $text, 'pendingPasswordHash' => $string, 'verificationDigest' => $string,
+        'status' => $string, 'requestedAt' => ['type' => 'int'], 'verifiedAt' => ['type' => 'int'],
+        'reviewedAt' => ['type' => 'int'], 'expiresAt' => ['type' => 'int'],
+        'approvedUserId' => $string, 'reviewedById' => $string, 'chosenRoleId' => $string, 'chosenTeamId' => $string,
+    ],
+    'EliAccessAttempt' => [
+        'ipHash' => $string, 'operation' => $string, 'registeredAt' => ['type' => 'int'], 'expiresAt' => ['type' => 'int'],
+    ],
     'EliInquiry' => [
         'submissionKey' => $string, 'payloadHash' => $string, 'listing' => $link('EliListing'),
         'property' => $link('RealEstateProperty'), 'contact' => $link('Contact'),
@@ -459,13 +469,20 @@ $write('metadata/app/clientNavbar', ['menuItems' => ['eliConnectors' => [
     'order' => 2, 'groupIndex' => 1, 'link' => '#EliConnectors',
     'labelTranslation' => 'EliConnectors.labels.Connectors', 'iconClass' => 'fas fa-plug',
     'accessDataList' => [['inPortalDisabled' => true]],
+], 'eliAccountRequests' => [
+    'order' => 3, 'groupIndex' => 1, 'link' => '#EliAccountRequests',
+    'labelTranslation' => 'EliAccountRequests.labels.Account requests', 'iconClass' => 'fas fa-user-check',
+    'accessDataList' => [['isAdminOnly' => true, 'inPortalDisabled' => true]],
 ]]]);
+$write('metadata/scopes/EliAccountRequests', ['module' => 'EliIndustrialCRM']);
+$write('metadata/clientDefs/EliAccountRequests', ['controller' => 'eli-industrial-crm:controllers/account-requests']);
+$write('i18n/en_US/EliAccountRequests', ['labels' => ['Account requests' => 'Account requests']]);
 $write('metadata/scopes/EliWorkspace', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/scopes/EliAssistant', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/scopes/EliAssistActionPage', ['module' => 'EliIndustrialCRM']);
 $write('metadata/clientDefs/App', [
     'navbarView' => 'eli-industrial-crm:views/navbar',
-    'loginView' => 'eli-industrial-crm:views/google-login',
+    'loginView' => 'eli-industrial-crm:views/account-login',
 ]);
 $write('metadata/authenticationMethods/Oidc', [
     'implementationClassName' => 'Espo\\Modules\\EliIndustrialCRM\\GoogleSignIn\\GoogleLogin',
@@ -482,6 +499,7 @@ $write('metadata/app/jsLibs', ['eli-leaflet' => [
 $write('metadata/app/client', [
     'cssList' => ['__APPEND__', 'client/custom/modules/eli-industrial-crm/res/branding.css',
         'client/custom/modules/eli-industrial-crm/res/inventory.css',
+        'client/custom/modules/eli-industrial-crm/res/account-access.css',
         'client/custom/modules/eli-industrial-crm/res/lease-expiration.css',
         'client/custom/modules/eli-industrial-crm/res/opportunity-pipelines.css',
         'client/custom/modules/eli-industrial-crm/res/connectors.css',
