@@ -14,6 +14,9 @@ final class FixtureAssistProvider implements AssistProvider
             str_contains($question, 'FAKE rate limit')) {
             throw new RuntimeException('Synthetic provider failure.');
         }
+        if (count($tools) === 1 && $tools[0]['name'] === 'extract_quick_log') {
+            return ['name' => 'extract_quick_log', 'args' => $this->quickLog($question), 'input' => 110, 'output' => 30];
+        }
         if (count($tools) === 1 && $tools[0]['name'] === 'draft_email') {
             return ['name' => 'draft_email', 'args' => ['subject' => 'Industrial property follow-up',
                 'body' => str_contains($question, 'FAKE malformed') ? 'Invented price: $100' : 'Here is an update on your space search.'],
@@ -42,5 +45,40 @@ final class FixtureAssistProvider implements AssistProvider
             default => [],
         };
         return ['name' => $name, 'args' => str_contains($q, 'fake malformed') ? 'invalid' : $args, 'input' => 110, 'output' => 20];
+    }
+
+    private function quickLog(string $sentence): array
+    {
+        $patterns = [
+            'contact' => '/(?:called|to|with) (Acme|FAKE Broker Contact(?: [0-9]+)?)/i',
+            'property' => '/(?:about|showed|at) (30 Lake Drive|FAKE Warehouse(?: [0-9]+)?)/i',
+            'street' => '/new listing (\d+ [A-Za-z ]+?(?:Drive|Road|Street|Avenue|Way))\b/i',
+            'town' => '/\b(Edison|Newark)\b/i',
+            'size' => '/\b([\d,]+k?\s*(?:sf|sq ft))\b/i',
+            'docks' => '/\b(\d+ docks?)\b/i',
+            'ceiling' => '/\b(\d+ (?:ft|feet) clear)\b/i',
+            'driveIns' => '/\b(\d+ drive-ins?)\b/i',
+            'followUp' => '/follow up ((?:next )?[a-z]+|\d{4}-\d{2}-\d{2})/i',
+            'date' => '/\b(yesterday|today)\b/i',
+            'interest' => '/\b(not interested|interested|under consideration)\b/i',
+            'dealType' => '/\b(for sale|for lease)\b/i',
+        ];
+        $type = match (true) {
+            preg_match('/\b(called|spoke)\b/i', $sentence) === 1 => 'Call',
+            preg_match('/\bshowed\b/i', $sentence) === 1 => 'Showing',
+            preg_match('/\bsent property details\b/i', $sentence) === 1 => 'Email',
+            default => 'Note',
+        };
+        $change = match (true) {
+            stripos($sentence, 'no longer available') !== false => 'status',
+            stripos($sentence, 'new listing') !== false => 'listing',
+            preg_match('/new requirement|wants/i', $sentence) === 1 => 'requirement',
+            default => '',
+        };
+        $result = ['type' => $type, 'change' => $change];
+        foreach ($patterns as $field => $pattern) {
+            if (preg_match($pattern, $sentence, $match)) $result[$field] = $match[1];
+        }
+        return $result;
     }
 }

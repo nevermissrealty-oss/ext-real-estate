@@ -27,6 +27,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\ReportPdf;
 use Espo\Modules\EliIndustrialCRM\Tools\Reports;
 use Espo\Modules\EliIndustrialCRM\Tools\Showings;
 use Espo\Modules\EliIndustrialCRM\Tools\QuickLog;
+use Espo\Modules\EliIndustrialCRM\Tools\NaturalQuickLog;
 
 final class Workspace implements Action
 {
@@ -47,6 +48,7 @@ final class Workspace implements Action
         private LeasePreview $leasePreview,
         private Inventory $inventory,
         private QuickLog $quickLog,
+        private NaturalQuickLog $naturalQuickLog,
     ) {}
 
     public function process(Request $request): Response
@@ -65,6 +67,7 @@ final class Workspace implements Action
                 'assistant-ai-status' => $this->busselAi->status(),
                 'assistant-shortlist' => $this->assistant->savedShortlist($id),
                 'summary' => $this->summary(),
+                'quick-log-language-status' => $this->naturalQuickLog->available(),
                 'quick-log-search' => $this->quickLog->search(
                     $request->getQueryParam('kind') ?? '', $request->getQueryParam('q') ?? '',
                 ),
@@ -85,6 +88,11 @@ final class Workspace implements Action
         } else {
             $input = (array) $request->getParsedBody();
             $data = match ($operation) {
+                'quick-log-language-preview' => $this->naturalQuickLog->preview($input),
+                'quick-log-language-context' => $this->naturalQuickLog->context($input),
+                'quick-log-language-save' => $this->naturalQuickLog->save($input),
+                'quick-log-language-edit' => $this->naturalQuickLog->edit($input),
+                'quick-log-language-undo' => $this->naturalQuickLog->undo($input),
                 'quick-log-save' => $this->quickLog->save($input),
                 'quick-log-contact' => $this->quickLog->createContact($input),
                 'quick-log-property' => $this->quickLog->createProperty($input),

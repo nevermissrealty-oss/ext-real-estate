@@ -185,7 +185,7 @@ final class Fixtures
                 }
             }
             $this->collectSystemNotes($ids, $records);
-            $this->checkReferences($ids);
+            $this->assertNoRetainedReferences($ids);
             $deleted = 0;
             foreach (self::ORDER as $type) {
                 foreach ($records[$type] ?? [] as $record) {
@@ -209,7 +209,7 @@ final class Fixtures
         });
     }
 
-    private function checkReferences(array $ids): void
+    public function assertNoRetainedReferences(array $ids): void
     {
         if (!$ids) {
             return;
@@ -221,7 +221,7 @@ final class Fixtures
         }
         $pdo = $this->entities->getPDO();
         if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
-            throw new Conflict('Fixture cleanup requires the supported private MariaDB fixture.');
+            throw new Conflict('Undo and fixture cleanup require MariaDB or MySQL.');
         }
         $columns = $pdo->query(
             "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = DATABASE()"
@@ -252,6 +252,8 @@ final class Fixtures
                         'meeting_user' => 'meeting_id',
                         'note_team', 'note_user' => 'note_id',
                         'opportunity_contact' => 'opportunity_id',
+                        'account_contact' => 'contact_id',
+                        'contact_real_estate_request' => 'real_estate_request_id',
                         default => null,
                     };
                     if ($ownerColumn && isset($ids[$row[$ownerColumn]])) {
