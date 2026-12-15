@@ -1,0 +1,111 @@
+.eli-login-shell {
+    min-height: calc(100dvh - 48px);
+    display: grid;
+    place-items: center;
+    padding: 28px 16px;
+    background: #edf2f6;
+}
+
+#login.eli-login-card {
+    margin: 0;
+    padding: 0;
+    width: min(100%, 450px);
+    max-width: 450px;
+    color: var(--eli-ink);
+    border: 1px solid #d5dfe8;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 12px 36px #172f4714;
+}
+
+.eli-login-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 24px;
+    background: var(--eli-ink);
+    color: #fff;
+    border-radius: 11px 11px 0 0;
+}
+.eli-login-brand img {
+    width: 44px;
+    height: 42px;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+}
+.eli-login-brand h1 { margin: 0 0 5px; font-size: 26px; font-weight: 600; }
+.eli-login-brand p { margin: 0; font-size: 14px; color: #e0ebf5; }
+
+#login.eli-login-card > .panel-body { padding: 24px; }
+.eli-login-card h2, .eli-access-review h2 { margin: 0 0 12px; font-size: 19px; }
+#login.eli-login-card label { display: block; color: var(--eli-ink); font-weight: 600; }
+.eli-login-card .form-control, .eli-access-review .form-control {
+    min-height: 44px;
+    color: var(--eli-ink);
+    border-color: #b8c8d6;
+    font-size: 16px;
+}
+.eli-login-card :is(.form-control, button, a):focus-visible,
+.eli-access-review :is(.form-control, button, a):focus-visible {
+    outline: 2px solid #267791;
+    outline-offset: 2px;
+}
+
+.eli-password-input { position: relative; }
+.eli-password-input input { padding-inline-end: 44px; }
+#login.eli-login-card .eli-password-input button {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 44px;
+    color: #375471;
+}
+#login.eli-login-card .eli-login-primary {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    background: #1c466b;
+    color: #fff;
+    font-weight: 600;
+}
+
+.eli-login-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid #dbe5ed;
+    color: #40566a;
+}
+.eli-login-actions button { min-height: 40px; padding-inline: 0; }
+.eli-auth-message {
+    padding: 9px 11px;
+    border-radius: 6px;
+    color: #493812;
+    background: #fff2d2;
+    overflow-wrap: anywhere;
+}
+.eli-login-card [hidden], .eli-access-review [hidden] { display: none !important; }
+
+.eli-login-card [data-access-panel] form label,
+.eli-access-review label {
+    display: block;
+    margin: 10px 0;
+}
+.eli-login-card [data-access-panel] .btn,
+.eli-access-review .btn { min-height: 44px; margin: 6px 8px 0 0; }
+.eli-access-review { max-width: 760px; margin: auto; }
+.eli-access-request {
+    padding: 16px;
+    margin: 12px 0;
+    border: 1px solid #d5dfe8;
+    border-radius: 8px;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+.eli-access-request p { white-space: pre-wrap; }
+@media (max-width: 450px) {
+    #login.eli-login-card > .panel-body, .eli-login-brand { padding: 18px; }
+}
