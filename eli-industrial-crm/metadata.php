@@ -463,7 +463,14 @@ $write('metadata/app/clientNavbar', ['menuItems' => ['eliConnectors' => [
 $write('metadata/scopes/EliWorkspace', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/scopes/EliAssistant', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/scopes/EliAssistActionPage', ['module' => 'EliIndustrialCRM']);
-$write('metadata/clientDefs/App', ['navbarView' => 'eli-industrial-crm:views/navbar']);
+$write('metadata/clientDefs/App', [
+    'navbarView' => 'eli-industrial-crm:views/navbar',
+    'loginView' => 'eli-industrial-crm:views/google-login',
+]);
+$write('metadata/authenticationMethods/Oidc', [
+    'implementationClassName' => 'Espo\\Modules\\EliIndustrialCRM\\GoogleSignIn\\GoogleLogin',
+    'login' => ['fallback' => true],
+]);
 $write('metadata/clientDefs/EliAssistActionPage', [
     'controller' => 'eli-industrial-crm:controllers/workspace',
     'iconClass' => 'fas fa-magic',

@@ -1,5 +1,16 @@
 [
     {
+        "route": "EliGoogleSignIn",
+        "method": "get",
+        "noAuth": true,
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GoogleSignInStatus"
+    },
+    {
+        "route": "EliGoogleSignIn/:visibility",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GoogleSignInStatus"
+    },
+    {
         "route": "EliWorkspace/:operation",
         "method": "get",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\Workspace"

@@ -198,3 +198,34 @@ installation’s module `Tools` directory, bind `AddressGeocoder` to
 the same fixture on ports 8351 and 8352 with `ELI_GEOCODE_TEST_BACKFILL=1` on 8352
 only. Run `node tests/property-geocode.mjs` with `ELI_APPROVER_PASSWORD` set for
 the synthetic user.
+
+## Google sign-in
+
+Eli uses EspoCRM 10.1.5's native OIDC login, signed ID-token validation, PKCE, sessions, and logout. The companion adds a verified Google email allowlist and maps each email to an existing active Espo username. Joseph must map to an existing CRM administrator and Eli to an existing regular user. Espo's super-admin, portal, system, and API accounts are excluded. There is no user creation, profile sync, team sync, or role sync. Google sign-in requests only `openid email profile`, independently of the Connectors page.
+
+### Joseph's Google Cloud Console checklist
+
+1. Sign in to [Google Cloud Console](https://console.cloud.google.com/) yourself. Select or create the project you control for the CRM. Identity sign-in does not need Gmail, Drive, or Calendar APIs. Leave billing and unrelated APIs alone.
+2. Open **Google Auth Platform → Branding → Get started**. Enter the app name **Eli CRM**, your support email, and your developer contact email. Use contact details from your own Google account.
+3. Open **Audience**. Choose **Internal** only if both accounts belong to that Google Workspace organization. Otherwise choose **External**, keep it in **Testing** initially, and add only Joseph and Eli under **Test users**. The CRM allowlist remains required regardless of audience.
+4. Open **Data Access → Add or remove scopes**. Use only the basic OpenID Connect identity scopes `openid`, `.../auth/userinfo.email`, and `.../auth/userinfo.profile`. Save.
+5. Open **Clients → Create client → Web application**. Name it **Eli CRM**. Under **Authorized redirect URIs**, enter exactly `https://eli-crm.duckdns.org/oauth-callback.php`. If you register a separate localhost client for Google Console testing, its corresponding URI is `http://127.0.0.1:8405/oauth-callback.php`. The checked-in CRM localhost mode deliberately uses its synthetic provider instead of sending requests to Google. No JavaScript origins are required for this server-side exchange.
+6. Select **Create**. Put the client ID and secret into the CRM web process's private environment. Keep the secret out of Espo Settings, config files in source control, chat, and screenshots. The native authorization request sends the public client ID to the browser, as required by Google, and keeps the client secret on the server.
+7. Set Espo `siteUrl` to `https://eli-crm.duckdns.org`, enable HTTPS on the web server, and serve Espo's native `/oauth-callback.php`. Ensure proxy access logs omit the callback query string and do not log Authorization headers. Keep PHP cURL and outbound HTTPS to Google's OIDC endpoints available. Turn the feature on after confirming both existing users and a working administrator password.
+
+| Server environment variable | Value |
+| --- | --- |
+| `ELI_GOOGLE_SIGNIN_ENABLED` | `1` to enable. Unset or `0` leaves password sign-in available. |
+| `ELI_GOOGLE_CLIENT_ID` | Google web client ID. |
+| `ELI_GOOGLE_CLIENT_SECRET` | Google web client secret. |
+| `ELI_GOOGLE_JOSEPH_EMAIL` | Joseph's Google email, e.g. `joseph@example.invalid`. |
+| `ELI_GOOGLE_JOSEPH_USERNAME` | His existing ordinary Espo administrator username. |
+| `ELI_GOOGLE_ELI_EMAIL` | Eli's Google email, e.g. `eli@example.invalid`. |
+| `ELI_GOOGLE_ELI_USERNAME` | His existing Espo regular username. |
+| `ELI_GOOGLE_LOCAL_TEST` | Unset in production. `1` works only in the explicit PHP CLI loopback synthetic fixture and points OIDC to the local mock. |
+
+The web process must read these variables, including when PHP-FPM clears its environment by default. Plain HTTP disables Google sign-in outside the explicit fixture. The HTTPS gate uses Espo's configured site URL and does not trust forwarded headers. Keep the public HTTP listener restricted to an HTTPS redirect. While Google is enabled, administrator password login remains available as break-glass. If recovery is needed when Google is unavailable, the operator can disable the feature in the server environment and reload PHP workers. Verify status under **Connectors → Google sign-in** as a CRM admin. CRM logout ends the Espo session and leaves the user's Google session alone.
+
+### Local OIDC verification
+
+Install and provision an isolated synthetic fixture at `http://127.0.0.1:8405` using the steps above, with a dedicated `eli_fixture_*` database. Run `node tests/google-oidc-mock.mjs`. Launch the fixture router on port 8405 with PHP cURL enabled and the Google vars set to the synthetic values above: client ID `fixture-client.example.invalid`, client secret `synthetic-placeholder`, Eli username `eli.fixture`, Joseph username `admin`, enable `1`, and local test `1`. Restrict outbound access to the local database and the mock at port 8409. Run the same fixture on 8406 with local test unset and on 8407 with all Google vars unset. With the usual synthetic fixture test passwords in your shell, run `node tests/google-signin.mjs`. The mock generates a throwaway signing key at runtime and uses the native code exchange and verification; it never contacts Google.
