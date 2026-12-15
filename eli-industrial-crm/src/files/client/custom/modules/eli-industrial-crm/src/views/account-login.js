@@ -160,7 +160,7 @@ define('eli-industrial-crm:views/account-login', ['eli-industrial-crm:views/goog
 
         openVerification(token) {
             this.showAccess('Verify email');
-            const notice = element('p', 'Confirm that you requested access to Eli CRM.');
+            const notice = element('p', 'Confirm that you requested access to the CRM.');
             notice.setAttribute('role', 'status');
             const verify = button('Verify email', async () => {
                 verify.disabled = true;

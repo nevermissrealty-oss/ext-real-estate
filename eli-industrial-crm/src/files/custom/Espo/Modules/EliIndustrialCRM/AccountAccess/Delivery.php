@@ -49,7 +49,7 @@ final class Delivery
         }
         /** @var Email $email */
         $email = $this->entities->getNewEntity(Email::ENTITY_TYPE);
-        $email->set(['to' => $recipient, 'name' => 'Verify your Eli CRM access request',
+        $email->set(['to' => $recipient, 'name' => 'Verify your CRM access request',
             'body' => "Verify your email within 30 minutes:\n$link\n\nAn administrator still needs to approve access.",
             'isHtml' => false]);
         // Existing Phase 1 transport policy remains in force. This message is never saved as an Email record.

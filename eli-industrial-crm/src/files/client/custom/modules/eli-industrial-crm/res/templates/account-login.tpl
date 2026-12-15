@@ -3,7 +3,7 @@
         <header class="eli-login-brand">
             <img src="{{logoSrc}}" alt="Bussel Realty" class="logo">
             <div>
-                <h1>Eli CRM</h1>
+                <h1>CRM</h1>
                 <p>Private workspace for commercial real estate.</p>
             </div>
         </header>

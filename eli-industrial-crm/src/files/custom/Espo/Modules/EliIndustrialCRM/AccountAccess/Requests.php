@@ -104,7 +104,7 @@ final class Requests
                 $row = $this->entities->getRDBRepository(self::TYPE)->where(['id' => $id])->findOne();
                 if ($row?->get('status') === 'Verification pending') $this->close($row, 'Delivery failed');
             });
-            $this->log->warning('Eli CRM account verification delivery unavailable.');
+            $this->log->warning('CRM account verification delivery unavailable.');
         }
     }
 
