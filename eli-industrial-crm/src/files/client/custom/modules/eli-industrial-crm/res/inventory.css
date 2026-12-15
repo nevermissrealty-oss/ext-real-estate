@@ -67,13 +67,35 @@
 .ei-tile-warning { top: 9px; left: 10px; margin-right: 53px; }
 .ei-legend { left: 10px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .ei-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ei-marker); margin-right: 4px; }
-.ei-inventory .lease { --ei-marker: #217d82; }
-.ei-inventory .sale { --ei-marker: #a44d16; }
-.ei-inventory .leased { --ei-marker: #59558c; }
-.ei-inventory .cluster { --ei-marker: #315971; }
-.ei-pin { background: #fff; border: 2px solid var(--ei-marker); color: var(--ei-marker); border-radius: 20px; display: grid; place-items: center;
-    font-weight: 700; box-shadow: 0 2px 6px #12345655; }
-.ei-pin.selected { background: var(--ei-marker); color: white; }
+.eli-inventory .lease { --ei-marker: #1a674b; --ei-marker-selected: #104b35; }
+.eli-inventory .sale { --ei-marker: #194277; --ei-marker-selected: #102f58; }
+.eli-inventory .leased { --ei-marker: #584c74; --ei-marker-selected: #403554; }
+.eli-inventory .mixed { --ei-marker: #425366; --ei-marker-selected: #2b3949; }
+/* Leaflet positions the zero-size anchor. The label centers its own measured width on it. */
+.ei-pin-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 8px;
+    border: 1px solid var(--ei-marker-selected);
+    border-radius: 999px;
+    background: var(--ei-marker);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 16px;
+    white-space: nowrap;
+    box-shadow: 0 1px 4px #101b2770;
+}
+.ei-pin.selected .ei-pin-label {
+    background: var(--ei-marker-selected);
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ei-marker-selected), 0 2px 6px #101b2770;
+}
+.ei-pin:focus-visible .ei-pin-label { outline: 2px solid #fff; outline-offset: 1px; }
 .ei-popup p { margin: 6px 0 9px; }
 .ei-popup .ei-accent { display: flex; color: #fff; }
 .ei-mobile-toggle { display: none; }

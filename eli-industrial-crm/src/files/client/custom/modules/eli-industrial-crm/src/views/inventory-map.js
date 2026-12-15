@@ -1,5 +1,7 @@
 define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-industrial-crm:views/inventory-filters'],
     (L, rules) => {
+        const statusColor = row => row.status === 'Leased' ? 'leased' : row.eliOffering === 'Sale' ? 'sale' : 'lease';
+
         return class {
             constructor(element, unavailable, select, popup) {
                 this.select = select;
@@ -41,15 +43,19 @@ define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-indust
                 }
                 for (const group of clusters.values()) {
                     const row = group[0];
-                    const kind = group.length > 1 ? 'cluster' : row.status === 'Leased' ? 'leased' :
-                        row.eliOffering === 'Sale' ? 'sale' : 'lease';
-                    const text = group.length > 1 ? '+' + group.length :
+                    const status = statusColor(row);
+                    const clustered = group.length > 1;
+                    const kind = group.every(item => statusColor(item) === status) ? status : 'mixed';
+                    const selected = row.id === this.selected;
+                    const text = clustered ? '+' + group.length :
                         rules.empty(row.eliAvailableSf) ? '•' : Math.round(row.eliAvailableSf / 1000) + 'k';
-                    const element = document.createElement('span');
-                    element.textContent = text;
+                    const label = document.createElement('span');
+                    label.className = 'ei-pin-label';
+                    label.textContent = text;
                     const marker = L.marker(this.coords(row), {
-                        icon: L.divIcon({className: 'ei-pin ' + kind + (row.id === this.selected ? ' selected' : ''),
-                            html: element, iconSize: [44, 24]}),
+                        icon: L.divIcon({className: ['ei-pin', kind, clustered && 'cluster', selected && 'selected']
+                            .filter(Boolean).join(' '), html: label, iconSize: [0, 0], iconAnchor: [0, 0]}),
+                        zIndexOffset: selected ? 1000 : 0,
                         title: group.length > 1 ? group.length + ' properties' : row.name || 'Property',
                     }).addTo(this.markers);
                     marker.on('click', () => {
@@ -82,7 +88,7 @@ define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-indust
                 if (!rules.location(row)) return;
                 const location = this.coords(row);
                 this.map.panInside(location, {padding: [45, 45]});
-                L.popup({offset: [0, -5]}).setLatLng(location).setContent(this.popup(row)).openOn(this.map);
+                L.popup({offset: [0, -12]}).setLatLng(location).setContent(this.popup(row)).openOn(this.map);
             }
 
             resize() {
