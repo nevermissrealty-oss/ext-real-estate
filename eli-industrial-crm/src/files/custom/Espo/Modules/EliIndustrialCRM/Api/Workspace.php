@@ -114,6 +114,7 @@ final class Workspace implements Action
     {
         return [
             'assistantProduction' => $this->busselAi->production(), 'dryRun' => true, 'sms' => false, 'approver' => $this->approvals->canApprove(),
+            'assistantAiAvailable' => $this->busselAi->available(),
             'approverName' => $this->approvals->approverName(),
             'fixtureCount' => $this->acl->checkAdmin() ? $this->fixtures->count() : null,
         ];

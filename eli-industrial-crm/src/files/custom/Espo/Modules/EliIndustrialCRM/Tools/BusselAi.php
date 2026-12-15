@@ -90,6 +90,11 @@ PROMPT;
         return $this->mode->state()['production'];
     }
 
+    public function available(): bool
+    {
+        return $this->mode->state()['available'];
+    }
+
     public function status(): array
     {
         if (!$this->user->isAdmin()) throw new Forbidden();

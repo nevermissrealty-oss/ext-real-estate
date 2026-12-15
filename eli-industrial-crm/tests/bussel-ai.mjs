@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import './bussel-ai-offline-ui.mjs';
 
 const stubPort = Number(process.env.ELI_AI_STUB_PORT ?? 8336);
 const offlinePort = Number(process.env.ELI_AI_OFFLINE_PORT ?? 8335);
@@ -47,6 +48,10 @@ for (const question of ['FAKE invalid tool', 'FAKE malformed', 'FAKE provider er
 }
 assert.equal((await ask('Which properties fit?', {requirementId: 'invalid***'})).available, false);
 assert.equal((await ask('Find properties', {}, {port: offlinePort})).available, false);
+assert.equal((await api('summary', {port: offlinePort})).assistantAiAvailable, false);
+assert.equal((await api('summary')).assistantAiAvailable, true);
+assert.equal((await api('summary', {port: offlinePort, user: 'broker.fixture'})).assistantAiAvailable, false);
+await api('assistant-ai-status', {port: offlinePort, status: 403});
 assert.match((await ask('Find properties', {}, {port: capPort})).message, /usage limit/);
 
 const fields = {kind: 'bundle', requirementId, recipient: 'synthetic@example.invalid',
