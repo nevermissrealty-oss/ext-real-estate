@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/quick-log', ['view'], View => {
+define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/quick-log-language'], (View, Language) => {
     const api = 'EliWorkspace/quick-log-';
     const labels = {contact: 'Customer company / customer name', property: 'Property shown', company: 'Company'};
     const names = {contact: 'customer', property: 'property', company: 'company'};
@@ -44,6 +44,7 @@ define('eli-industrial-crm:views/quick-log', ['view'], View => {
         afterRender() {
             this.form = this.el.querySelector('.ql-form');
             this.feedback = this.el.querySelector('.ql-status');
+            new Language(this.el.querySelector('.ql-language'), localDate);
             this.reset();
             this.form.onsubmit = event => {
                 event.preventDefault();

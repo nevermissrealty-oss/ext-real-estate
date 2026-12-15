@@ -3,6 +3,7 @@
         <h1>Quick Log</h1>
         <a href="#Home/dashboard">Dashboard</a>
     </header>
+    <section class="ql-language" aria-label="Natural-language Quick Log"></section>
     <div class="ql-status" role="status" aria-live="polite"></div>
     <form class="ql-form">
         <label>Date <input class="form-control" type="date" name="date" required></label>

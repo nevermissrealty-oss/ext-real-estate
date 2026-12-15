@@ -27,7 +27,7 @@ final class QuickLog
         private Config $config,
     ) {}
 
-    public function search(string $kind, string $query): array
+    public function search(string $kind, string $query, bool $wholeTokens = false): array
     {
         $scope = match ($kind) {
             'contact' => 'Contact', 'property' => 'RealEstateProperty', 'company' => 'Account',
@@ -52,7 +52,9 @@ final class QuickLog
             $item = $this->choice($record, $companies[$record->get('accountId') ?? ''] ?? null);
             $haystack = mb_strtolower($item['name'] . ' ' . ($item['company'] ?? '') . ' ' . ($item['address'] ?? ''));
             foreach ($terms as $term) {
-                if (!str_contains($haystack, $term)) {
+                $matchesTerm = $wholeTokens ? preg_match('/(?<![\pL\pN])' . preg_quote($term, '/') . '(?![\pL\pN])/u', $haystack) :
+                    str_contains($haystack, $term);
+                if (!$matchesTerm) {
                     continue 2;
                 }
             }
