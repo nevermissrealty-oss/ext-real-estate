@@ -52,8 +52,27 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
             this.cards = this.el.querySelector('[data-role=connectors]');
             this.refreshButton = this.el.querySelector('[data-action=refresh]');
             this.refreshButton.onclick = () => this.refresh();
-            if (this.getUser().get('type') === 'admin') this.showAiStatus();
+            if (this.getUser().get('type') === 'admin') {
+                this.showGoogleSignInStatus();
+                this.showAiStatus();
+            }
             this.refresh();
+        }
+
+        async showGoogleSignInStatus() {
+            const panel = element('section', null, 'ec-card');
+            panel.setAttribute('aria-label', 'Google sign-in status');
+            panel.append(element('h2', 'Google sign-in', 'h4'));
+            this.cards.before(panel);
+            try {
+                const state = await Espo.Ajax.getRequest('EliGoogleSignIn/admin');
+                panel.append(element('p', (state.configured ? 'Configured' : 'Not configured') +
+                    ' · ' + (state.available ? 'Available' : 'Unavailable') +
+                    ' · ' + state.allowlistCount + ' allowlisted accounts'));
+                if (state.reason) panel.append(element('p', state.reason));
+            } catch {
+                panel.append(element('p', 'Google sign-in status is unavailable.'));
+            }
         }
 
         async showAiStatus() {

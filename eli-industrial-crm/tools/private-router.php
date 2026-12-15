@@ -19,6 +19,13 @@ if ($path === '/' || $path === '/index.php') {
     return;
 }
 
+if ($path === '/oauth-callback.php' && getenv('ELI_GOOGLE_LOCAL_TEST') === '1') {
+    $_SERVER['SCRIPT_NAME'] = '/oauth-callback.php';
+    chdir($site . '/public');
+    require 'oauth-callback.php';
+    return;
+}
+
 if (str_starts_with($path, '/api/v1/')) {
     $_SERVER['SCRIPT_NAME'] = '/api/v1/index.php';
     $_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'];
