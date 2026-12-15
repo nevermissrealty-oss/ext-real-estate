@@ -1,38 +1,163 @@
-define(['views/site/navbar'], (Navbar) => class extends Navbar {
-    selectTab(name) {
-        super.selectTab(name);
+define(['views/site/navbar'], Navbar => {
+    const icons = {
+        Home: 'home',
+        EliQuickLog: 'clipboard-list',
+        EliWorkspace: 'layer-group',
+        EliAssistant: 'robot',
+        RealEstateProperty: 'warehouse',
+        RealEstateRequest: 'search-location',
+        Opportunity: 'handshake',
+        EliShowings: 'map-marked-alt',
+        Task: 'tasks',
+        EliReports: 'chart-bar',
+        Account: 'building',
+        Contact: 'address-card',
+        Lead: 'user-plus',
+        Email: 'envelope',
+        Meeting: 'users',
+        Call: 'phone',
+        Calendar: 'calendar-alt',
+        Campaign: 'bullhorn',
+        TargetList: 'bullseye',
+        Document: 'file-alt',
+        User: 'user',
+        Team: 'people-carry',
+        WorkingTimeCalendar: 'business-time',
+        EmailTemplate: 'mail-bulk',
+        Template: 'file-code',
+        Import: 'file-import',
+    };
+    const hidden = /^(Case|KnowledgeBaseArticle)$/i;
 
-        const parent = this.element.querySelector('li.tab[data-name="EliAssistant"]');
-        if (!parent) {
-            return;
+    return class extends Navbar {
+        getTabList() {
+            const filter = tabs => {
+                const visible = [];
+                for (const tab of tabs) {
+                    if (!tab) continue;
+                    if (typeof tab === 'string' && hidden.test(tab)) continue;
+                    if (tab?.type === 'url' && /#(?:Case|KnowledgeBaseArticle)(?:[/?]|$)/i.test(tab.url || '')) continue;
+                    if (Array.isArray(tab?.itemList)) {
+                        const itemList = filter(tab.itemList);
+                        if (!itemList.some(item => !this.tabsHelper.isTabDivider(item))) continue;
+                        visible.push({...tab, itemList});
+                        continue;
+                    }
+                    visible.push(tab);
+                }
+
+                return visible.filter((tab, index) => {
+                    if (tab?.type !== 'divider' || !/^\$?Support$/i.test(tab.text || '')) return true;
+                    const next = visible[index + 1];
+                    return next && !this.tabsHelper.isTabDivider(next) && !this.tabsHelper.isTabMoreDelimiter(next);
+                });
+            };
+
+            return filter(super.getTabList());
         }
 
-        let children = parent.querySelector('.eli-assist-subnav');
-        if (!children) {
-            children = document.createElement('ul');
-            children.className = 'eli-assist-subnav list-unstyled';
-            children.setAttribute('aria-label', 'Bussel Assist');
-            for (const [scope, label] of [['EliAssistant', 'Ask AI'], ['EliAssistActionPage', 'Let AI Do It']]) {
-                const item = document.createElement('li');
-                const link = document.createElement('a');
-                link.className = 'nav-link';
-                link.href = '#' + scope;
-                link.textContent = label;
-                item.append(link);
-                children.append(item);
+        prepareTabItemDefs(params, tab, index, vars) {
+            const def = super.prepareTabItemDefs(params, tab, index, vars);
+            if (!def.isDivider && this.isSide()) {
+                const icon = typeof tab === 'string' ? icons[tab] : null;
+                def.iconClass = icon ? 'fas fa-' + icon : def.iconClass || 'fas fa-link';
             }
-            parent.append(children);
+            return def;
         }
 
-        const active = name === 'EliAssistant' || name === 'EliAssistActionPage';
-        parent.classList.toggle('active', active);
-        children.hidden = !active;
-        for (const link of children.querySelectorAll('a')) {
-            if (link.hash === '#' + name) {
-                link.setAttribute('aria-current', 'page');
-            } else {
-                link.removeAttribute('aria-current');
+        afterRender() {
+            super.afterRender();
+
+            if (!this.isSide()) return;
+            this.element.classList.add('eli-sidebar');
+            for (const link of this.element.querySelectorAll('.tabs a')) {
+                const label = link.querySelector(':scope > .full-label')?.textContent.trim();
+                if (label) {
+                    link.title = label;
+                    link.setAttribute('aria-label', label);
+                }
+            }
+            const overflow = this.element.querySelector('#nav-more-tabs-dropdown');
+            overflow?.setAttribute('aria-label', 'More navigation');
+            if (overflow) overflow.title = 'More navigation';
+
+            const toggle = this.element.querySelector('.minimizer');
+            toggle.addEventListener('keydown', event => {
+                if (event.key !== ' ' && event.key !== 'Enter') return;
+                event.preventDefault();
+                toggle.click();
+            });
+            this.updateMinimizer();
+        }
+
+        switchMinimizer() {
+            super.switchMinimizer();
+            this.updateMinimizer();
+        }
+
+        updateMinimizer() {
+            if (!this.isSide()) return;
+            const toggle = this.element.querySelector('.minimizer');
+            const minimized = this.isMinimized();
+            const label = minimized ? 'Expand sidebar' : 'Collapse sidebar';
+            toggle.title = label;
+            toggle.setAttribute('aria-label', label);
+            toggle.setAttribute('aria-expanded', String(!minimized));
+        }
+
+        adjustSide() {
+            super.adjustSide();
+            // The sidebar and its flyouts scroll independently of the record page.
+            $(window).off('scroll.navbar').on('scroll.navbar', () => {
+                this.$navbarRight.toggleClass('shadowed', window.scrollY > 0);
+            });
+        }
+
+        adjustBodyMinHeightSide() {
+            document.body.style.minHeight = '';
+        }
+
+        selectTab(name) {
+            super.selectTab(name);
+
+            const parent = this.element.querySelector('li.tab[data-name="EliAssistant"]');
+            if (!parent) return;
+
+            let children = parent.querySelector('.eli-assist-subnav');
+            if (!children) {
+                children = document.createElement('ul');
+                children.className = 'eli-assist-subnav list-unstyled';
+                children.setAttribute('aria-label', 'Bussel Assist');
+                for (const [scope, label, glyph] of [
+                    ['EliAssistant', 'Ask AI', 'comment-dots'],
+                    ['EliAssistActionPage', 'Let AI Do It', 'bolt'],
+                ]) {
+                    const item = document.createElement('li');
+                    const link = document.createElement('a');
+                    link.className = 'nav-link';
+                    link.href = '#' + scope;
+                    link.title = label;
+                    const icon = document.createElement('span');
+                    icon.className = 'eli-nav-child-icon fas fa-' + glyph;
+                    icon.setAttribute('aria-hidden', 'true');
+                    const text = document.createElement('span');
+                    text.className = 'eli-nav-child-label';
+                    text.textContent = label;
+                    link.append(icon, text);
+                    item.append(link);
+                    children.append(item);
+                }
+                parent.append(children);
+            }
+
+            const active = name === 'EliAssistant' || name === 'EliAssistActionPage';
+            if (this.isSide()) parent.classList.remove('active');
+            else parent.classList.toggle('active', active);
+            children.hidden = !active;
+            for (const link of children.querySelectorAll('a')) {
+                if (link.hash === '#' + name) link.setAttribute('aria-current', 'page');
+                else link.removeAttribute('aria-current');
             }
         }
-    }
+    };
 });
