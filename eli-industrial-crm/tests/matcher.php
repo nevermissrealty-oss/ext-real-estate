@@ -47,7 +47,10 @@ $divisible = array_replace($property, [
 ]);
 expect($evaluate($requirement, $divisible)['eligible'], 'Verified divisible size intersects');
 expect(!$evaluate($requirement, array_replace($divisible, ['eliAvailableSf' => 19000]))['eligible'], 'Cap divisible size at actual availability');
-expect(!$evaluate($requirement, array_replace($divisible, ['eliDivisibleMax' => null]))['eligible'], 'Never assume divisibility');
+expect(!$evaluate($requirement, array_replace($divisible, ['eliDivisibleMax' => null]))['eligible'], 'Explicit Divisible requires verified range');
+$assumedWhole = $evaluate($requirement, array_replace($property, ['eliDivisibility' => null]));
+expect($assumedWhole['eligible'] && str_contains(implode(' ', $assumedWhole['passed']), 'Whole, assumed'), 'Blank divisibility is Whole assumed');
+expect(!$evaluate($requirement, array_replace($property, ['eliDivisibility' => '', 'eliAvailableSf' => 100000]))['eligible'], 'Blank divisibility cannot split a larger building');
 $sale = array_replace($property, ['eliOffering' => 'Sale', 'eliSaleQuote' => '150', 'eliSaleBasis' => 'Unverified']);
 $buyer = array_replace($requirement, ['eliTransaction' => 'Buy']);
 $ambiguous = $evaluate($buyer, $sale);

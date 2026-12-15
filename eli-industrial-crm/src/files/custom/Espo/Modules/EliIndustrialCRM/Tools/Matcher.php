@@ -182,8 +182,9 @@ final class Matcher
         }
         $target = ($min ?? 'any minimum') . ' to ' . ($max ?? 'any maximum') . ' SF';
         $mode = $property['eliDivisibility'] ?? null;
-        if ($mode === 'Whole') {
-            $this->criterion($result, 'Offered size', "$available SF", $available >= ($min ?? 0) && $available <= ($max ?? INF), $target);
+        if ($mode === 'Whole' || $mode === null || $mode === '') {
+            $label = $mode === 'Whole' ? 'Offered size (Whole)' : 'Offered size (Whole, assumed)';
+            $this->criterion($result, $label, "$available SF", $available >= ($min ?? 0) && $available <= ($max ?? INF), $target);
             return;
         }
         $low = $property['eliDivisibleMin'] ?? null;
