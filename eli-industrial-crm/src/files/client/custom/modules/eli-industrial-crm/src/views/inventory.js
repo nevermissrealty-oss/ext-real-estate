@@ -56,7 +56,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             this.filter = {};
             this.sort = 'size';
             this.query = '';
-            this.tab = {forSale: 'sale', forLease: 'lease', leased: 'leased'}[this.options.primaryFilter] || 'lease';
+            this.tab = {forSale: 'sale', forLease: 'lease', leased: 'leased', all: 'all', unclassified: 'unclassified'}[this.options.primaryFilter] || 'lease';
             this.mobileMap = false;
             let saved;
             try {
@@ -64,7 +64,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             } catch {
                 saved = null;
             }
-            if (saved && ['sale', 'lease', 'leased', 'both'].includes(saved.tab)) {
+            if (saved && (Object.hasOwn(rules.tabs, saved.tab) || saved.tab === 'both')) {
                 if (!this.options.primaryFilter) this.tab = saved.tab;
                 this.filter = saved.filter || {};
                 this.query = saved.query || '';
@@ -216,7 +216,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             const unavailable = node('p', 'Map tiles unavailable. Property pins are still shown.', 'ei-tile-warning');
             unavailable.hidden = true;
             const legend = node('div', null, 'ei-legend');
-            for (const [kind, title] of [['lease', 'For Lease (Available)'], ['sale', 'For Sale'], ['leased', 'Leased']]) {
+            for (const [kind, title] of [['lease', 'For Lease (Available)'], ['sale', 'For Sale'], ['leased', 'Leased'], ['mixed', 'Other']]) {
                 legend.append(node('span', title, kind));
             }
             mapPanel.append(mapTarget, unavailable, legend);
@@ -249,7 +249,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 const count = key === 'leased' ? (this.leaseCount ?? this.rows.filter(row => row.status === 'Leased').length) : this.currentRows(key).length;
                 const tab = button(label + ' (' + count + ')', () => {
                     if (key === 'leased' || this.tab === 'leased') {
-                        const filter = {leased: 'leased', sale: 'forSale', lease: 'forLease'}[key];
+                        const filter = {leased: 'leased', sale: 'forSale', lease: 'forLease', all: 'all', unclassified: 'unclassified'}[key];
                         this.getRouter().navigate('#RealEstateProperty/list/primaryFilter=' + filter, {trigger: true});
                         return;
                     }
@@ -480,7 +480,8 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 columns.replaceChildren();
                 const economics = node('section');
                 economics.append(node('h3', 'Transaction & Economics'));
-                picks(group(economics, 'Transaction Type'), [['lease', 'For Lease'], ['sale', 'For Sale'], ['both', 'Both']],
+                picks(group(economics, 'Transaction Type'), [['lease', 'For Lease'], ['sale', 'For Sale'], ['both', 'Both'],
+                    ['all', 'All'], ['unclassified', 'Unclassified']],
                     activeTab === 'leased' ? draft.leasedDeal || 'both' : activeTab, value => {
                         if (activeTab === 'leased') draft.leasedDeal = value;
                         else activeTab = value;

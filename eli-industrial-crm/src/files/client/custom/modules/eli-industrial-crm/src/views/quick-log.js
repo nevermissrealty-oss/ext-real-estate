@@ -1,4 +1,5 @@
-define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/quick-log-language'], (View, Language) => {
+define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/quick-log-language', 'eli-industrial-crm:views/quick-log-requirement'],
+    (View, Language, requirementSearch) => {
     const api = 'EliWorkspace/quick-log-';
     const labels = {contact: 'Customer company / customer name', property: 'Property shown', company: 'Company'};
     const names = {contact: 'customer', property: 'property', company: 'company'};
@@ -45,7 +46,14 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             this.form = this.el.querySelector('.ql-form');
             this.feedback = this.el.querySelector('.ql-status');
             new Language(this.el.querySelector('.ql-language'), localDate);
+            if (this.getAcl().checkScope('RealEstateRequest', 'read')) {
+                this.clearRequirementSearch = requirementSearch(this.form.elements.requirementId);
+            }
             this.reset();
+            const loaded = this.key;
+            Espo.Ajax.getRequest(api + 'recent').then(({activity}) => {
+                if (activity && this.key === loaded && !this.saving && !this.feedback.textContent) this.showSaved(activity, true);
+            }).catch(() => {});
             this.form.onsubmit = event => {
                 event.preventDefault();
                 this.save();
@@ -54,11 +62,80 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
 
         reset() {
             this.form.reset();
+            this.clearRequirementSearch?.();
             this.form.elements.date.value = localDate();
-            this.form.querySelector('details').open = false;
+            for (const details of this.form.querySelectorAll('details')) details.open = false;
             this.key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
             this.contact = this.picker('contact', this.form.querySelector('[data-picker=contact]'));
             this.property = this.picker('property', this.form.querySelector('[data-picker=property]'));
+            this.form.elements.opportunityId.onchange = () => this.refreshLinks(true);
+            this.refreshLinks();
+        }
+
+        async refreshLinks(keepOpportunity = false) {
+            const turn = this.linkTurn = (this.linkTurn || 0) + 1;
+            const {opportunityId, requirementId} = this.form.elements;
+            const hint = this.form.querySelector('.ql-link-status');
+            const fill = (select, rows, prior = '') => {
+                const choose = rows.length > 0 && !rows.some(row => row.id === prior);
+                select.replaceChildren(new Option(choose ? 'Choose a record' : 'None', ''),
+                    ...rows.map(row => new Option(row.name, row.id)));
+                if (choose) select.add(new Option('None', '__none'));
+                select.value = choose ? '' : prior;
+                select.disabled = !rows.length;
+            };
+            const contactId = this.contact?.value?.id ?? '';
+            const propertyId = this.property?.value?.id ?? '';
+            const prior = keepOpportunity ? opportunityId.value : '';
+            this.checkingLinks = Boolean(contactId || propertyId);
+            fill(opportunityId, []);
+            fill(requirementId, []);
+            this.clearRequirementSearch?.();
+            hint.textContent = this.checkingLinks ? 'Checking related records…' : '';
+            if (!this.checkingLinks) return;
+
+            try {
+                const context = await Espo.Ajax.postRequest(api + 'language-context', {
+                    contactId, propertyId, opportunityId: prior,
+                });
+                if (turn !== this.linkTurn) return;
+                fill(opportunityId, context.opportunities, prior || context.suggestedOpportunityId);
+                if (prior === '__none' && context.opportunities.length) opportunityId.value = prior;
+                fill(requirementId, context.requirements, context.requirements.length === 1 ? context.requirements[0].id : '');
+                hint.textContent = '';
+                this.form.querySelector('.ql-links').open ||= [opportunityId, requirementId]
+                    .some(select => !select.disabled && !select.value);
+            } catch {
+                if (turn === this.linkTurn) hint.textContent = 'Related records are unavailable. You can save without them.';
+            } finally {
+                if (turn === this.linkTurn) this.checkingLinks = false;
+            }
+        }
+
+        showSaved(result, recent = false) {
+            const link = element('a', result.contactId ? 'Open customer file' : 'Open activity');
+            link.href = result.contactId ? '#Contact/view/' + encodeURIComponent(result.contactId) :
+                '#EliQuickActivity/view/' + encodeURIComponent(result.id);
+            const undo = button('Undo', async () => {
+                undo.disabled = true;
+                try {
+                    await Espo.Ajax.postRequest(api + 'language-undo', {id: result.id, revision: result.revision});
+                    this.feedback.textContent = 'Activity undone.';
+                } catch {
+                    undo.disabled = false;
+                    error.textContent = 'This activity could not be undone. Review the related records and try again.';
+                }
+            });
+            const error = element('span');
+            const customer = result.links?.contact?.name ?? 'No contact';
+            const property = result.links?.property?.name ?? 'No property';
+            this.feedback.replaceChildren(document.createTextNode(
+                (recent ? 'Recent activity: ' : 'Saved activity for ') + customer + ' and ' + property + '. '), link, undo, error);
+            if (result.followUpTask) {
+                const followUp = element('a', 'Open follow-up task');
+                followUp.href = '#Task/view/' + encodeURIComponent(result.followUpTask.id);
+                this.feedback.append(' ', followUp);
+            }
         }
 
         picker(kind, container) {
@@ -85,10 +162,12 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
                             selected.replaceChildren();
                             label.hidden = false;
                             search.focus();
+                            if (kind !== 'company') this.refreshLinks();
                         }));
                     if (editor) editor.hidden = true;
                     if (create) create.hidden = true;
                     if (create) selected.lastChild.addEventListener('click', () => { create.hidden = false; });
+                    if (kind !== 'company') this.refreshLinks();
                 },
                 search,
             };
@@ -212,18 +291,30 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
                     return;
                 }
             }
-            const {date, notes, communicationType, interestStatus} = this.form.elements;
+            const {date, notes, communicationType, interestStatus, opportunityId, requirementId, followUp} = this.form.elements;
+            if (this.checkingLinks) {
+                this.feedback.textContent = 'Wait for the related records to load, then save.';
+                return;
+            }
+            for (const select of [opportunityId, requirementId]) {
+                if (!select.disabled && !select.value && select.options.length > 2) {
+                    this.form.querySelector('.ql-links').open = true;
+                    this.feedback.textContent = 'Choose a related record or select None.';
+                    select.focus();
+                    return;
+                }
+            }
             const save = this.form.querySelector('[type=submit]');
             this.saving = save.disabled = true;
             this.feedback.textContent = 'Saving activity…';
             try {
                 const result = await Espo.Ajax.postRequest(api + 'save', {date: date.value, notes: notes.value,
                     communicationType: communicationType.value, interestStatus: interestStatus.value,
-                    contactId: this.contact.value.id, propertyId: this.property.value.id, submissionKey: this.key});
+                    contactId: this.contact.value.id, propertyId: this.property.value.id, submissionKey: this.key,
+                    opportunityId: opportunityId.value === '__none' ? '' : opportunityId.value,
+                    requirementId: requirementId.value === '__none' ? '' : requirementId.value, followUp: followUp.value});
                 this.reset();
-                const link = element('a', 'Open customer file');
-                link.href = '#Contact/view/' + encodeURIComponent(result.contactId);
-                this.feedback.replaceChildren(document.createTextNode('Saved activity for ' + result.customer + ' and ' + result.property + '.'), link);
+                this.showSaved(result);
                 this.form.elements.date.focus();
             } catch {
                 this.feedback.textContent = 'Activity could not be saved. Check your selections and try again.';

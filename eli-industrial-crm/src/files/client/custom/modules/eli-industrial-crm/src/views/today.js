@@ -1,8 +1,4 @@
 define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashlet => {
-    function dateKey(date) {
-        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    }
-
     function element(tag, text, className) {
         const node = document.createElement(tag);
         if (text) node.textContent = text;
@@ -19,15 +15,16 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
         }
 
         async load(queue) {
-            const now = new Date();
-            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            const now = this.getDateTime().getNowMoment();
+            const timeZone = this.getDateTime().getTimeZone();
+            const start = now.clone().startOf('day');
+            const tomorrow = start.clone().add(1, 'day');
             try {
                 const result = await Espo.Ajax.getRequest('EliWorkspace/today', {
-                    day: dateKey(start), start: start.toISOString(), end: tomorrow.toISOString(),
+                    day: start.format('YYYY-MM-DD'), start: start.toISOString(), end: tomorrow.toISOString(),
                 });
                 queue.replaceChildren();
-                const date = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric'}).format(now);
+                const date = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', timeZone}).format(now.toDate());
                 const header = element('header', null, 'eli-today-heading');
                 const intro = element('div');
                 intro.append(element('p', 'Today / Broker workspace', 'eli-eyebrow'),
@@ -45,17 +42,23 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                     ['New matches today', result.matches, '#EliWorkspace/match/id=', 'No matches on properties or requirements added today.'],
                     ['Showings today', result.showings, '#Meeting/view/', 'No showings scheduled today.'],
                 ];
+                if (this.getUser().isAdmin()) {
+                    groups.push(['Team overdue tasks', result.teamTasks, '#Task/view/', 'No overdue tasks for your teams.']);
+                }
                 const metrics = element('div', null, 'eli-today-metrics');
                 const sections = element('div', null, 'eli-today-sections');
                 queue.append(metrics, sections);
                 for (const [index, [label, records, route, emptyText]] of groups.entries()) {
-                    const metric = element('a');
-                    metric.href = ['#Task', '#EliWorkspace/queue', '#EliWorkspace/match', '#Calendar'][index];
-                    const count = route === '#EliWorkspace/match/id=' ? records.reduce((sum, record) => sum + record.total, 0) : records.length;
-                    const shortLabel = ['Tasks due', 'Drafts to review', 'New matches', 'Showings today'][index];
-                    metric.setAttribute('aria-label', `${label}: ${count}`);
-                    metric.append(element('span', shortLabel), element('strong', String(count)));
-                    metrics.append(metric);
+                    if (index < 4) {
+                        const metric = element('a');
+                        metric.href = ['#Task', '#EliWorkspace/queue', '#EliWorkspace/match', '#Calendar'][index];
+                        const count = route === '#EliWorkspace/match/id=' ?
+                            records.reduce((sum, record) => sum + record.total, 0) : records.length;
+                        const shortLabel = ['Tasks due', 'Drafts to review', 'New matches', 'Showings today'][index];
+                        metric.setAttribute('aria-label', `${label}: ${count}`);
+                        metric.append(element('span', shortLabel), element('strong', String(count)));
+                        metrics.append(metric);
+                    }
 
                     const section = element('section', null, 'eli-surface eli-today-section');
                     section.append(element('h3', label));
@@ -72,12 +75,13 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                         if (record.total) row.append(` · ${record.total} matches`);
                         if (record.start) {
                             const time = new Date(record.start.replace(' ', 'T') + 'Z');
-                            row.append(` · ${time.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})}`);
+                            row.append(` · ${time.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone})}`);
                         }
-                        if (route === '#Task/view/' && this.getAcl().checkScope('Task', 'edit')) {
-                            const snooze = record.due.length === 10 ? {dateEndDate: dateKey(tomorrow)} : {
-                                dateEnd: new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 17)
-                                    .toISOString().slice(0, 19).replace('T', ' '),
+                        if (record.assignee) row.append(' · ' + record.assignee);
+                        if (record.due) row.append(record.overdue ? ' · Overdue' : ' · Due today');
+                        if (route === '#Task/view/' && record.editable) {
+                            const snooze = record.due.length === 10 ? {dateEndDate: tomorrow.format('YYYY-MM-DD')} : {
+                                dateEnd: tomorrow.clone().hour(17).utc().format('YYYY-MM-DD HH:mm:ss'),
                             };
                             for (const [text, payload] of [['Done', {status: 'Completed'}], ['Snooze to tomorrow', snooze]]) {
                                 const button = document.createElement('button');

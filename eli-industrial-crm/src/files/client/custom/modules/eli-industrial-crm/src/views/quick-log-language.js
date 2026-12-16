@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/quick-log-language', [], () => {
+define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views/quick-log-requirement'], requirementSearch => {
     const endpoint = 'EliWorkspace/quick-log-language-';
     const offline = 'AI is offline. Use the manual Quick Log below to save an activity.';
     const labels = {contact: 'Contact', company: 'Company', property: 'Property', opportunity: 'Opportunity'};
@@ -160,6 +160,8 @@ define('eli-industrial-crm:views/quick-log-language', [], () => {
                 };
             }
             const opportunity = field(pair, 'Opportunity', '', [['', 'None']]);
+            const requirement = field(pair, 'Requirement', '', [['', 'None']]);
+            const clearRequirementSearch = requirementSearch(requirement);
             const notes = field(form, 'Notes', saved?.notes ?? original, null, 'textarea');
             notes.rows = 3;
             const effects = el('div', null, 'ql-language-effects');
@@ -232,22 +234,35 @@ define('eli-industrial-crm:views/quick-log-language', [], () => {
             const selected = kind => selectors[kind].value === '__none' ? '' : selectors[kind].value;
             let generation = 0;
             let contextPending = false;
-            const refreshLinks = async (initial = false) => {
+            const refreshLinks = async (initial = false, keepOpportunity = false) => {
+                clearRequirementSearch();
                 const turn = ++generation;
                 contextPending = true;
                 save.disabled = true;
                 try {
-                    const context = await post('context', {contactId: selected('contact'), propertyId: selected('property')});
+                    const prior = initial && saved ? saved.opportunityId : keepOpportunity ? opportunity.value : '';
+                    const context = await post('context', {contactId: selected('contact'), propertyId: selected('property'),
+                        opportunityId: prior});
                     if (turn !== generation) return;
                     if (context.company && (!initial || !selected('company'))) {
                         resetOptions(selectors.company, [context.company], context.company.id);
                     }
-                    const id = initial && saved ? saved.opportunityId :
-                        context.opportunities.length === 1 ? context.opportunities[0].id : '';
-                    resetOptions(opportunity, context.opportunities, id);
+                    const rows = context.requirements;
+                    if (initial && saved?.links?.requirement && !rows.some(row => row.id === saved.requirementId)) {
+                        rows.push(saved.links.requirement);
+                    }
+                    const suggestedRequirement = rows.length === 1 ? rows[0].id : '';
+                    for (const [select, rows, id] of [[opportunity, context.opportunities, prior || context.suggestedOpportunityId],
+                        [requirement, context.requirements, initial && saved ? saved.requirementId : suggestedRequirement]]) {
+                        const choose = rows.length > 0 && !rows.some(row => row.id === id);
+                        resetOptions(select, rows, id, choose ? 'Choose a record' : 'None');
+                        if (choose) select.add(new Option('None', '__none'));
+                        if (id === '__none' && choose) select.value = id;
+                    }
                     if (statusLabel) statusLabel.textContent = 'Current status: ' + (context.status || 'Missing');
                 } catch {
-                    resetOptions(opportunity, [], '');
+                    resetOptions(opportunity, [], '', 'None');
+                    resetOptions(requirement, [], '', 'None');
                     if (statusLabel) statusLabel.textContent = 'Current status unavailable.';
                 } finally {
                     if (turn === generation) {
@@ -257,6 +272,7 @@ define('eli-industrial-crm:views/quick-log-language', [], () => {
                 }
             };
             selectors.contact.onchange = selectors.property.onchange = () => refreshLinks();
+            opportunity.onchange = () => refreshLinks(false, true);
             this.output.replaceChildren(form);
             const save = button(saved ? 'Save changes' : 'Save activity', () => form.requestSubmit(), true);
             form.append(save, button('Cancel', () => saved ? this.success(saved) : this.output.replaceChildren()));
@@ -272,9 +288,17 @@ define('eli-industrial-crm:views/quick-log-language', [], () => {
                         return;
                     }
                 }
+                for (const select of [opportunity, requirement]) {
+                    if (!select.value && select.options.length > 2) {
+                        error.textContent = 'Choose a related record or explicitly select None.';
+                        select.focus();
+                        return;
+                    }
+                }
+                const linkValue = select => select.value === '__none' ? '' : select.value;
                 const data = {date: date.value, type: type.value, interest: interest.value, followUp: followUp.value,
                     notes: notes.value, contactId: selected('contact'), companyId: selected('company'),
-                    propertyId: selected('property'), opportunityId: opportunity.value};
+                    propertyId: selected('property'), opportunityId: linkValue(opportunity), requirementId: linkValue(requirement)};
                 if (!saved) {
                     for (const [name, get] of Object.entries(changes)) data[name] = get();
                     if (data.status && !data.status.value) {
@@ -313,6 +337,11 @@ define('eli-industrial-crm:views/quick-log-language', [], () => {
                     this.success({undone: true});
                 }));
                 next.append(open, button('Edit', () => this.render(null, saved)), undo);
+                if (saved.followUpTask) {
+                    const task = el('a', 'Open follow-up task', 'btn btn-default');
+                    task.href = '#Task/view/' + encodeURIComponent(saved.followUpTask.id);
+                    next.append(task);
+                }
             }
             this.output.replaceChildren(next);
             this.input.focus();

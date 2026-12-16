@@ -118,7 +118,10 @@ define(['views/site/navbar'], Navbar => {
         }
 
         selectTab(name) {
-            super.selectTab(name);
+            const page = window.location.hash.split('/')[1];
+            const workspaceTab = {showing: 'EliShowings', showings: 'EliShowings', reports: 'EliReports', match: 'RealEstateRequest'};
+            const propertyChild = ['EliListing', 'EliLease'].includes(name);
+            super.selectTab(propertyChild ? 'RealEstateProperty' : name === 'EliWorkspace' ? workspaceTab[page] || name : name);
 
             const parent = this.element.querySelector('li.tab[data-name="EliAssistant"]');
             if (!parent) return;

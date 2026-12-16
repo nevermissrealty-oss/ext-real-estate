@@ -5,7 +5,7 @@ define('eli-industrial-crm:controllers/inventory', ['controllers/record'], Recor
         }
 
         actionAddInventoryProperty(options) {
-            const deal = options?.deal === 'sale' ? 'Sale' : 'Lease';
+            const deal = {sale: 'Sale', lease: 'Lease', leased: 'Lease'}[options?.deal] ?? '';
             this.create({
                 attributes: {eliOffering: deal, status: options?.deal === 'leased' ? 'Leased' : 'Available'},
                 returnUrl: '#RealEstateProperty',

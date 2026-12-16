@@ -167,10 +167,6 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
                         status.textContent = state.connected ? 'This account is already connected.' : 'Authorization is pending.';
                         return;
                     }
-                    if (operation === 'disconnect' && !state.connected && !state.pending) {
-                        status.textContent = 'There is no connection to disconnect.';
-                        return;
-                    }
                     this.run(control, status, async () => {
                         const result = await post({connector: id, operation});
                         if (result.authorizationUrl) {
@@ -182,6 +178,11 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
                 });
                 control.setAttribute('aria-label', title + ' ' + state.label);
                 if (operation === 'connect') control.classList.add('ec-connect');
+                if (operation === 'disconnect' && !state.connected && !state.pending) {
+                    control.disabled = true;
+                    control.title = 'There is no connection to disconnect.';
+                    control.setAttribute('aria-label', title + ' ' + state.label + ' — no connection to disconnect');
+                }
                 connection.append(control);
             }
             for (const [kind, title] of Object.entries(state.reads)) {

@@ -6,8 +6,10 @@ define('eli-industrial-crm:views/inventory-filters', [], () => {
     const location = row => !empty(row.eliLatitude) && !empty(row.eliLongitude) &&
         Number.isFinite(Number(row.eliLatitude)) && Number.isFinite(Number(row.eliLongitude)) &&
         Math.abs(row.eliLatitude) <= 90 && Math.abs(row.eliLongitude) <= 180;
-    const tabs = {sale: 'For Sale', lease: 'For Lease', leased: 'Lease Expiration'};
+    const tabs = {sale: 'For Sale', lease: 'For Lease', leased: 'Lease Expiration', all: 'All', unclassified: 'Unclassified'};
     const matchesTab = (row, tab) => {
+        if (tab === 'all') return true;
+        if (tab === 'unclassified') return empty(row.eliOffering);
         if (tab === 'leased') return row.status === 'Leased';
         if (row.status !== 'Available') return false;
         if (tab === 'both') return ['Sale', 'Lease', 'Both'].includes(row.eliOffering);

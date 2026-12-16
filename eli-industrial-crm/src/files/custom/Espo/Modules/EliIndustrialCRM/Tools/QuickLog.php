@@ -14,8 +14,6 @@ use Espo\ORM\EntityManager;
 
 final class QuickLog
 {
-    private const TYPES = ['Showing', 'Email', 'Call', 'Text'];
-    private const INTEREST = ['Interested', 'Not Interested', 'Under Consideration'];
     private const ROLES = ['Landlord', 'Tenant', 'Prospect', 'Broker'];
 
     public function __construct(
@@ -31,6 +29,7 @@ final class QuickLog
     {
         $scope = match ($kind) {
             'contact' => 'Contact', 'property' => 'RealEstateProperty', 'company' => 'Account',
+            'requirement' => 'RealEstateRequest',
             default => throw new BadRequest('Choose a valid search.'),
         };
         $fields = $scope === 'RealEstateProperty' ? ['name', 'address'] : ['name'];
@@ -104,54 +103,6 @@ final class QuickLog
             ], options: ['silent' => true]);
             $this->registerDemo($property);
             return $this->choice($property);
-        });
-    }
-
-    public function save(array $input): array
-    {
-        $this->requireAccess('EliQuickActivity', 'create', ['loggedOn', 'contact', 'property',
-            'notes', 'communicationType', 'interestStatus']);
-        $contact = $this->records->read('Contact', $this->id($input, 'contactId'));
-        $property = $this->records->read('RealEstateProperty', $this->id($input, 'propertyId'));
-        $this->records->requireFields('Contact', ['name']);
-        $this->records->requireFields('RealEstateProperty', ['name']);
-        $date = $this->text($input, 'date', 10, true);
-        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts) ||
-            !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
-            throw new BadRequest('Enter a valid activity date.');
-        }
-        $type = $this->option($input + ['communicationType' => 'Showing'], 'communicationType', self::TYPES);
-        $interest = $this->text($input, 'interestStatus', 30);
-        if ($interest !== '' && !in_array($interest, self::INTEREST, true)) {
-            throw new BadRequest('Choose a valid interest status.');
-        }
-        $notes = $this->text($input, 'notes', 10000);
-        $key = $this->user->getId() . ':' . $this->id($input, 'submissionKey');
-        return $this->entities->getTransactionManager()->run(function () use (
-            $contact, $property, $date, $type, $interest, $notes, $key
-        ): array {
-            $contactId = $contact->getId();
-            $propertyId = $property->getId();
-            $this->entities->getRDBRepository('Contact')->forUpdate()->where(['id' => $contactId])->findOne();
-            $values = [
-                'loggedOn' => $date, 'contactId' => $contactId, 'propertyId' => $propertyId,
-                'communicationType' => $type, 'interestStatus' => $interest ?: null, 'notes' => $notes,
-            ];
-            $activity = $this->entities->getRDBRepository('EliQuickActivity')->where(['submissionKey' => $key])->findOne();
-            if ($activity) {
-                foreach ($values as $field => $value) {
-                    if ($activity->get($field) !== $value) {
-                        throw new BadRequest('This save already completed. Open the customer file before logging another activity.');
-                    }
-                }
-            } else {
-                $activity = $this->records->save('EliQuickActivity', $values + [
-                    'name' => "$type — $date", 'submissionKey' => $key,
-                ], options: ['silent' => true]);
-                $this->registerDemo($activity);
-            }
-            return ['id' => $activity->getId(), 'contactId' => $contactId,
-                'customer' => $this->name($contact), 'property' => $property->get('name')];
         });
     }
 
