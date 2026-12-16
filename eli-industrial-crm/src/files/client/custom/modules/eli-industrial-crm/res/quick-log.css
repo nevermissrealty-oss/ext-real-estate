@@ -9,6 +9,10 @@
 .ql-form .form-control { max-width: 100%; }
 .ql-form details { border-top: 1px solid var(--default-border-color, #d7dfe5); padding-top: 10px; }
 .ql-form summary { cursor: pointer; }
+.ql-form summary::after { content: ' ▾'; }
+.ql-form details[open] > summary::after { content: ' ▴'; }
+.ql-form label.ql-checkbox { display: flex; align-items: center; gap: 8px; }
+.ql-form .ql-checkbox input { margin: 0; flex: 0 0 auto; }
 .ql-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); padding-top: 10px; }
 .ql-results, .ql-selected, .ql-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .ql-results { max-height: 185px; overflow: auto; }

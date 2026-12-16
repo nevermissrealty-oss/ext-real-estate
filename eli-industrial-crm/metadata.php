@@ -310,12 +310,22 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['presetFilters'] = ['current' => 'Current leases'];
     }
     if ($scope === 'RealEstateRequest') {
+        $translation['labels']['Create RealEstateRequest'] = 'Create Requirement';
         $translation['options']['eliPreferences'] = array_intersect_key($labels, $specs);
+    }
+    if ($scope === 'Account') {
+        $translation['labels']['Create Account'] = 'Create Company';
+    }
+    if (in_array($scope, ['Contact', 'RealEstateProperty', 'Opportunity', 'Meeting'], true)) {
+        $translation['fields']['account'] = 'Company';
+        $translation['links']['account'] = 'Company';
     }
     if ($scope === 'Opportunity') {
         $translation['links'] = ['eliShowings' => 'Showing history'];
     }
     if ($scope === 'RealEstateProperty') {
+        $translation['fields']['eliBuildingSf'] = 'Building SF';
+        $translation['fields']['eliSalePerSf'] = 'Sale per SF';
         $translation['fields']['eliOffering'] = 'Deal Type';
         $translation['fields']['eliAvailableOn'] = 'Availability date';
         $translation['fields']['eliLeaseTerms'] = 'Lease terms';
@@ -370,6 +380,10 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
             default => [],
         };
         $remaining = array_diff($names, ['eliPriceDisplay', 'eliTownDisplay', 'eliAvailability', 'eliStagePipeline'], ...array_values($groups));
+        if ($scope === 'Opportunity') {
+            // Assignment fields are already shown in the standard sidebar.
+            $remaining = array_diff($remaining, ['assignedUser', 'teams']);
+        }
         if ($remaining) {
             $groups[$groups ? 'Record information' : 'Overview'] = array_values($remaining);
         }

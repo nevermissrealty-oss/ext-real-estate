@@ -138,7 +138,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
 
         card(deal) {
             const card = node('article', null, 'ep-card');
-            card.append(link(deal), node('p', money(deal)));
+            card.append(link(deal), node('p', 'Amount: ' + money(deal)));
             if (!deal.canMove) return card;
             card.draggable = true;
             card.ondragstart = event => {
