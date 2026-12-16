@@ -9,7 +9,7 @@ define('eli-industrial-crm:views/fields/match-count', ['views/fields/int'], Int 
             const group = this.model.collection || this.model;
             const company = this.model.entityType === 'Account';
             if (!pending.has(group)) {
-                const request = Espo.Ajax.getRequest(company ? 'EliWorkspace/company-counts' : 'EliWorkspace/match-counts');
+                const request = Espo.Ajax.getRequest(company ? 'EliWorkspace/company-counts' : 'EliWorkspace/match-counts', {}, {timeout: 12000});
                 pending.set(group, request);
                 const clear = () => pending.delete(group);
                 request.then(clear, clear);

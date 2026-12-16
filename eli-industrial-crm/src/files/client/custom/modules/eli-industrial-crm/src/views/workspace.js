@@ -80,7 +80,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
         }
 
         post(path, body) {
-            return this.workspaceRequest(Espo.Ajax.postRequest('EliWorkspace/' + path, body));
+            return this.workspaceRequest(Espo.Ajax.postRequest('EliWorkspace/' + path, body, {timeout: 12000}));
         }
 
         async workspaceRequest(request) {

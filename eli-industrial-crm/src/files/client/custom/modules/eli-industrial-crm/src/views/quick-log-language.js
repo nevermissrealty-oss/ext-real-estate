@@ -33,7 +33,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
     }
 
     const options = (items, blank = 'Missing') => [['', blank], ...items.map(item => [item, item])];
-    const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data);
+    const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data, {timeout: 12000});
     function quantity(text) {
         const match = /^([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text);
         return match ? String(Number(match[1].replaceAll(',', '')) * (match[2] ? 1000 : 1)) : '';
@@ -60,7 +60,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             this.inputBox.append(this.previewButton);
             this.inputBox.hidden = true;
             container.append(this.inputBox, this.output);
-            Espo.Ajax.getRequest(endpoint + 'status').then(result => {
+            Espo.Ajax.getRequest(endpoint + 'status', {}, {timeout: 12000}).then(result => {
                 if (!result.available) return this.showOffline();
                 this.status.textContent = '';
                 this.inputBox.hidden = false;
@@ -69,7 +69,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
 
         showOffline() {
             this.status.textContent = offline;
-            this.inputBox.hidden = true;
+            this.inputBox.hidden = false;
         }
 
         async parse() {
