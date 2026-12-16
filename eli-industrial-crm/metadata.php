@@ -463,10 +463,6 @@ $write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controll
 $write('metadata/scopes/EliQuickLog', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/clientDefs/EliQuickLog', ['controller' => 'eli-industrial-crm:controllers/opening', 'iconClass' => 'fas fa-pen']);
 
-$write('metadata/app/clientNavbar', ['items' => ['globalSearch' => [
-    'view' => 'eli-industrial-crm:views/global-search',
-]]]);
-
 $write('metadata/scopes/Opportunity', ['statusField' => 'eliStage', 'kanbanStatusIgnoreList' => []]);
 $write('metadata/entityDefs/Opportunity', array_replace_recursive(
     $files["$path/metadata/entityDefs/Opportunity.json"],
@@ -495,7 +491,9 @@ $write('metadata/app/defaultDashboardLayouts', [
 $write('metadata/scopes/EliConnectors', ['module' => 'EliIndustrialCRM']);
 $write('metadata/clientDefs/EliConnectors', ['controller' => 'eli-industrial-crm:controllers/connectors']);
 $write('i18n/en_US/EliConnectors', ['labels' => ['Connectors' => 'Connectors']]);
-$write('metadata/app/clientNavbar', ['menuItems' => ['eliConnectors' => [
+$write('metadata/app/clientNavbar', ['items' => ['globalSearch' => [
+    'view' => 'eli-industrial-crm:views/global-search',
+]], 'menuItems' => ['eliConnectors' => [
     'order' => 2, 'groupIndex' => 1, 'link' => '#EliConnectors',
     'labelTranslation' => 'EliConnectors.labels.Connectors', 'iconClass' => 'fas fa-plug',
     'accessDataList' => [['inPortalDisabled' => true]],
