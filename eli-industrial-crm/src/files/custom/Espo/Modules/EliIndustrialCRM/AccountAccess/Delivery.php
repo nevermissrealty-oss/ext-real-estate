@@ -7,6 +7,7 @@ namespace Espo\Modules\EliIndustrialCRM\AccountAccess;
 use Espo\Core\Mail\EmailSender;
 use Espo\Core\Utils\Config;
 use Espo\Entities\Email;
+use Espo\Modules\EliIndustrialCRM\Tools\DryRunTransportFactory;
 use Espo\ORM\EntityManager;
 use RuntimeException;
 
@@ -53,7 +54,8 @@ final class Delivery
             'body' => "Verify your email within 30 minutes:\n$link\n\nAn administrator still needs to approve access.",
             'isHtml' => false]);
         // Existing Phase 1 transport policy remains in force. This message is never saved as an Email record.
-        $this->sender->send($email);
+        DryRunTransportFactory::$systemMailAllowed = true;
+        try { $this->sender->send($email); } finally { DryRunTransportFactory::$systemMailAllowed = false; }
     }
 
     private function capturePath(): ?string

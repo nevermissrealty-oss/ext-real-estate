@@ -11,6 +11,14 @@ class AfterInstall
         $writer = $container->get('injectableFactory')->create(\Espo\Core\Utils\Config\ConfigWriter::class);
         $tabs = $config->get('tabList', []);
         $writer->set('realEstateEmailSending', false);
+        // Live Dec 15 settings, kept in repo so redeploys do not drift:
+        // Brevo system mail handles account-request verification and
+        // forgot-password reset (scoped dry-run lift in code); timezone NY.
+        $writer->set('passwordRecoveryDisabled', false);
+        $writer->set('passwordRecoveryForAdminDisabled', false);
+        $writer->set('passwordRecoveryForInternalUsersDisabled', false);
+        $writer->set('passwordRecoveryNoExposure', true);
+        $writer->set('timeZone', 'America/New_York');
         $front = ['EliWorkspace', 'EliAssistant', 'RealEstateProperty', 'RealEstateRequest'];
         $other = array_filter($tabs, static fn ($tab) => !in_array($tab, $front, true));
         $writer->set('tabList', array_merge($front, $other));

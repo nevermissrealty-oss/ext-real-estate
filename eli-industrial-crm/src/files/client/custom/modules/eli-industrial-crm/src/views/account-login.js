@@ -50,6 +50,7 @@ define('eli-industrial-crm:views/account-login', ['eli-industrial-crm:views/goog
                 this.signInElement?.classList.replace('btn-primary', 'btn-default');
             }
             this.form.querySelector('[data-access-open]').onclick = () => this.openRequest();
+            this.form.querySelector('[data-forgot-open]').onclick = () => this.openForgot();
             const toggle = this.form.querySelector('[data-action=toggleShowPassword]');
             new MutationObserver(() => {
                 const visible = this.passwordElement.type === 'text';
@@ -153,6 +154,52 @@ define('eli-industrial-crm:views/account-login', ['eli-industrial-crm:views/goog
                     notice.textContent = e instanceof Error ? e.message : explanation(e);
                 } finally {
                     form.elements.password.value = '';
+                    submit.disabled = false;
+                }
+            };
+        }
+
+
+        openForgot() {
+            this.showAccess('Forgot password');
+            const intro = element('p', 'Enter your username and email. If they match an account, we will email you a link to set a new password.');
+            const form = element('form');
+            form.setAttribute('aria-label', 'Forgot password');
+            const fields = [
+                ['userName','Username','text','username',255,true],
+                ['emailAddress','Email','email','email',254,true],
+            ];
+            for (const [name, label, type, autocomplete, length, required] of fields) {
+                const wrap = element('label', label);
+                const input = element('input', null, 'form-control');
+                input.type = type;
+                input.name = name;
+                input.autocomplete = autocomplete;
+                input.maxLength = length;
+                input.required = required;
+                if (name === 'userName') input.value = this.usernameElement.value || '';
+                wrap.append(input);
+                form.append(wrap);
+            }
+            const notice = element('p', '', 'eli-auth-message');
+            notice.setAttribute('role','status');
+            notice.hidden = true;
+            const submit = button('Email me a reset link', null, 'submit', true);
+            form.append(notice, submit);
+            this.panel.append(intro, form, this.returnLink());
+            form.onsubmit = async event => {
+                event.preventDefault();
+                if (submit.disabled) return;
+                submit.disabled = true;
+                notice.hidden = false;
+                notice.textContent = 'Sending…';
+                try {
+                    const input = Object.fromEntries(new FormData(form));
+                    await Espo.Ajax.postRequest('User/passwordChangeRequest', input);
+                    this.showAccess('Check your email');
+                    this.panel.append(element('p', 'If the username and email match an account, a password reset link is on its way. The link expires in 3 hours.'), this.returnLink());
+                } catch (e) {
+                    notice.textContent = 'Could not send the reset email. Try again, or contact Joseph.';
                     submit.disabled = false;
                 }
             };
