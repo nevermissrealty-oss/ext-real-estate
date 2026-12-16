@@ -175,6 +175,12 @@ ZIP so its upgrade mapping runs, then run `node tests/opportunity-pipelines.mjs`
 with the fixture port and synthetic approver credential. The test expects the
 first two pairs to migrate and Showing to remain available for review.
 
+### Matcher locations
+
+Enter specific towns or New Jersey counties on the Requirement. Lists separated by commas, slashes, dashes, or conjunctions count as alternatives. A regional label such as “Central New Jersey” can introduce concrete locations. A region alone, a blank location, and ambiguous combinations require review before anything can match. Use an explicit suffix for shared names such as “Middlesex County” or “Middlesex Borough.” A list made entirely of county names, such as “Middlesex / Somerset,” refers to counties.
+
+For county matching, the Property’s recorded county is the primary source. If it is blank and the Property’s state is New Jersey, the matcher can use its built-in table of common cities with an unambiguous county. When the table has no safe match, fill in the Property’s verified county. Town and county checks appear in the matcher evidence. Size, docks, clear height and other required specs remain hard gates, and blank divisibility still means the whole offered space.
+
 ### Property map coordinates
 
 Saving a Property with a US street address, city and state attempts the keyless US

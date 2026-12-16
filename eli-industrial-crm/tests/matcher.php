@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Espo\Modules\EliIndustrialCRM\Tools\Matcher;
 
+require __DIR__ . '/../src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/MatchLocation.php';
 require __DIR__ . '/../src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/Matcher.php';
 
 function expect(bool $condition, string $message): void
@@ -62,5 +63,53 @@ try {
     throw new RuntimeException('Contradictory ranges should have been rejected');
 } catch (InvalidArgumentException) {
     // Expected.
+}
+$edison = array_replace($property, ['addressCity' => 'Edison Township', 'addressState' => 'NJ', 'eliCounty' => null]);
+$cityList = array_replace($requirement, ['eliTowns' => 'Central New Jersey — Edison, Newark']);
+$countyList = array_replace($requirement, ['eliTowns' => 'Middlesex / Somerset']);
+$hasReason = static fn (array $match, string $group, string $phrase): bool =>
+    str_contains(implode(' ', $match[$group]), $phrase);
+$townPass = $evaluate($cityList, $edison);
+expect($townPass['eligible'] && $hasReason($townPass, 'passed', 'Town: Edison Township'), 'Town must match after regional prefix and separators');
+$countyPass = $evaluate($countyList, $edison);
+expect($countyPass['eligible'] && $hasReason($countyPass, 'passed', 'County: Middlesex'), 'County must match via a known NJ city');
+$countyRecorded = array_replace($property, ['addressCity' => 'Unknown Place', 'eliCounty' => 'County of Somerset']);
+expect($evaluate($countyList, $countyRecorded)['eligible'], 'County stored on the property is authoritative');
+
+foreach (['Northern NJ: Newark and Edison area', 'Edison / Newark', 'Edison-Newark', 'Central NJ-Edison', 'Northern NJ and Edison', "Edison\nNewark",
+    'Edison; Newark NJ', 'Edison | Newark', 'North-Central Jersey — Edison & Newark'] as $text) {
+    expect($evaluate(array_replace($cityList, ['eliTowns' => $text]), $edison)['eligible'], "Recognize location expression $text");
+}
+foreach (['Counties of Middlesex and Somerset', 'Middlesex & Somerset Counties', 'Middlesex County / Somerset County',
+    'Middlesex County or Newark', 'Middlesex Co., Somerset Co.', 'County of Middlesex', 'County of Middlesex or Newark'] as $text) {
+    expect($evaluate(array_replace($countyList, ['eliTowns' => $text]), $edison)['eligible'], "Recognize county expression $text");
+}
+
+$peapack = array_replace($edison, ['addressCity' => 'Peapack-Gladstone']);
+expect($evaluate(array_replace($cityList, ['eliTowns' => 'Peapack-Gladstone']), $peapack)['eligible'], 'A hyphen within a town name stays intact');
+
+$bayonne = array_replace($edison, ['addressCity' => 'Bayonne', 'eliCounty' => 'Hudson']);
+expect($hasReason($evaluate($cityList, $bayonne), 'failed', 'Town: Bayonne'), 'Wrong town fails with reason');
+expect($hasReason($evaluate($countyList, $bayonne), 'failed', 'County: Hudson'), 'Wrong county fails with reason');
+expect($hasReason($evaluate($cityList, array_replace($edison, ['addressCity' => ''])), 'missing', 'Town: Missing'), 'Blank city stays Missing');
+expect($hasReason($evaluate($countyList, array_replace($edison, ['addressCity' => 'New Town'])), 'missing', 'County: Missing'),
+    'Unknown city cannot imply county');
+expect($hasReason($evaluate($countyList, array_replace($edison, ['addressState' => ''])), 'missing', 'County: Missing'),
+    'County fallback requires a verified state');
+expect(!$evaluate($countyList, array_replace($edison, ['addressState' => 'NY']))['eligible'], 'Other states cannot use NJ county fallback');
+
+foreach (['', 'Northern NJ area', 'Central Jersey', 'Edison / TBD', 'Edison except Newark', 'Middlesex', 'Somerset',
+    'Washington Township', 'Monroe Township', 'Edison / Unknown County', 'near Edison'] as $text) {
+    $review = $evaluate(array_replace($cityList, ['eliTowns' => $text]), $edison);
+    expect(!$review['eligible'] && $review['missing'], "Blank, regional or ambiguous location needs review: $text");
+}
+
+$leased = array_replace($edison, ['status' => 'Leased']);
+$cheap = array_replace($edison, ['eliDocks' => 1, 'eliAskingRent' => 1]);
+$low = array_replace($edison, ['eliClearHeight' => null]);
+$big = array_replace($edison, ['eliDivisibility' => '', 'eliAvailableSf' => 90000]);
+foreach ([$leased, $cheap, $low, $big] as $candidate) {
+    $excluded = $evaluate($countyList, $candidate);
+    expect(!$excluded['eligible'] && $excluded['comparablePrice'] === null, 'Matching county cannot override physical gates or rank cheap rejects');
 }
 echo "Industrial matcher cases passed.\n";

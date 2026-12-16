@@ -35,7 +35,7 @@ final class Matching
 
         $today = gmdate('Y-m-d');
         foreach ($this->records->visible('RealEstateProperty') as $property) {
-            $match = $this->matcher->evaluate($criteria, (array) $property->getValueMap(), $today);
+            $match = $this->matcher->evaluate($criteria, $this->propertyValues($property), $today);
             $result[$match['eligible'] ? 'matches' : 'rejected'][] = $match;
         }
         usort($result['matches'], $this->matcher->compare(...));
@@ -68,7 +68,7 @@ final class Matching
             }
             $criteria = (array) $request->getValueMap();
             $this->missingCriteria($criteria);
-            $match = $this->matcher->evaluate($criteria, (array) $property->getValueMap(), gmdate('Y-m-d'));
+            $match = $this->matcher->evaluate($criteria, $this->propertyValues($property), gmdate('Y-m-d'));
             if (!$match['eligible']) {
                 throw new BadRequest('This property no longer satisfies the requirement.');
             }
@@ -137,6 +137,15 @@ final class Matching
         } catch (InvalidArgumentException $exception) {
             throw new BadRequest($exception->getMessage());
         }
+    }
+
+    private function propertyValues(Entity $property): array
+    {
+        $values = (array) $property->getValueMap();
+        if (!$this->acl->checkField('RealEstateProperty', 'eliCounty')) {
+            unset($values['eliCounty']);
+        }
+        return $values;
     }
 
     private function checkFields(): void
