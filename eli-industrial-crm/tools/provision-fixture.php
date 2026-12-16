@@ -54,6 +54,12 @@ $em->saveEntity($team);
 $factory = $container->get('injectableFactory');
 $writer = $factory->create(ConfigWriter::class);
 $writer->set('eliFixtureTeamId', $team->getId());
+$writer->set('timeZone', 'America/New_York');
+$setTimeZone = static function (string $id) use ($em): void {
+    $preferences = $em->getEntityById('Preferences', $id);
+    $preferences->set('timeZone', 'America/New_York');
+    $em->saveEntity($preferences);
+};
 $hasher = $factory->create(PasswordHash::class);
 foreach ($users as $username => $password) {
     $isEli = $username === 'eli.fixture';
@@ -77,6 +83,7 @@ foreach ($users as $username => $password) {
         'password' => $hasher->hash($password),
     ]);
     $em->saveEntity($user);
+    $setTimeZone($user->getId());
     $repo = $em->getRDBRepository('User');
     $repo->getRelation($user, 'teams')->relateById($team->getId());
     $repo->getRelation($user, 'roles')->relateById($role->getId());
@@ -88,6 +95,7 @@ $admin = $em->getRDBRepository('User')->where(['userName' => 'admin'])->findOne(
 if ($admin) {
     $admin->set('defaultTeamId', $team->getId());
     $em->saveEntity($admin);
+    $setTimeZone($admin->getId());
     $em->getRDBRepository('User')->getRelation($admin, 'teams')->relateById($team->getId());
 }
 $writer->save();

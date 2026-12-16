@@ -1,6 +1,10 @@
 define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-industrial-crm:views/inventory-filters'],
     (L, rules) => {
-        const statusColor = row => row.status === 'Leased' ? 'leased' : row.eliOffering === 'Sale' ? 'sale' : 'lease';
+        const statusColor = row => {
+            if (row.status === 'Leased') return 'leased';
+            if (row.status !== 'Available') return 'mixed';
+            return {Sale: 'sale', Lease: 'lease'}[row.eliOffering] || 'mixed';
+        };
 
         return class {
             constructor(element, unavailable, select, popup) {

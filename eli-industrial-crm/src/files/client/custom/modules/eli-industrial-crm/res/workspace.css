@@ -237,3 +237,5 @@
     [data-workspace-panel="reports"] > .eli-page-heading, .eli-report-rail { display: none !important; }
     .eli-report-preview { display: block; }
 }
+
+.eli-assist-result-row + .eli-assist-result-row { border-top: 1px solid #dce3eb; padding-top: .55rem; }

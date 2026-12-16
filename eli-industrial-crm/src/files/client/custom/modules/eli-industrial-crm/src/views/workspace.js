@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/workspace', ['view'], View => {
+define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) => {
     const base = 'client/custom/modules/eli-industrial-crm/res/';
 
     function element(tag, text, className) {
@@ -76,7 +76,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
         }
 
         get(path, query = {}) {
-            return this.workspaceRequest(Espo.Ajax.getRequest('EliWorkspace/' + path, query));
+            return this.workspaceRequest(Espo.Ajax.getRequest('EliWorkspace/' + path, query, {timeout: 12000}));
         }
 
         post(path, body) {
@@ -104,7 +104,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             return heading;
         }
 
-        button(text, action, primary = false) {
+        button(text, action, primary = false, feedback = null) {
             const button = element('button', text, 'btn ' + (primary ? 'btn-primary' : 'btn-default'));
             button.type = 'button';
             button.onclick = async () => {
@@ -113,7 +113,8 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 try {
                     await action();
                 } catch (error) {
-                    this.notice(this.errorMessage(error), true);
+                    if (feedback) feedback.replaceChildren(element('p', this.errorMessage(error), 'alert alert-warning'));
+                    else this.notice(this.errorMessage(error), true);
                 } finally {
                     button.disabled = false;
                 }
@@ -129,28 +130,34 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             return control;
         }
 
-        async picker(parent, label, scope, searchable = false) {
-            const search = searchable ? this.field(parent, 'Search by property name or address') : null;
+        async picker(parent, label, scope, searchable = false, initialId = '') {
+            const searchLabel = scope === 'Contact' ? 'Search contacts by name or company' : 'Search by property name or address';
+            const search = searchable ? this.field(parent, searchLabel) : null;
             const control = this.field(parent, label, 'select');
-            const placeholder = element('option', 'Select a record');
-            placeholder.value = '';
+            const placeholder = new Option('Select a record', '');
             control.append(placeholder);
             const records = await this.get('choices', {scope});
-            for (const record of records) {
-                const option = element('option', searchable && record.address ? `${record.name} — ${record.address}` : record.name);
-                option.value = record.id;
-                control.append(option);
-            }
+            const render = (query = '', selected = '') => {
+                const matches = records.filter(record =>
+                    [record.name, record.address, record.company].some(value => value?.toLowerCase().includes(query)));
+                const options = searchable ? matches.slice(0, 20) : matches;
+                const prior = records.find(record => record.id === selected);
+                if (prior && !options.some(record => record.id === selected)) options.unshift(prior);
+                control.replaceChildren(placeholder, ...options.map(record => new Option(
+                    searchable ? [record.name, record.address || record.company].filter(Boolean).join(' — ') : record.name, record.id)));
+                control.value = prior ? selected : '';
+                if (!search) return;
+                hint.textContent = !matches.length ? 'No matching records.' :
+                    matches.length > options.length ? 'Showing the first 20 matches. Narrow your search to see more.' : '';
+            };
+            const hint = element('span', null, 'help-block');
             if (search) {
                 search.type = 'search';
-                const options = Array.from(control.options).slice(1);
-                search.oninput = () => {
-                    const selected = control.value;
-                    const query = search.value.trim().toLowerCase();
-                    control.replaceChildren(placeholder, ...options.filter(option => option.text.toLowerCase().includes(query)));
-                    control.value = Array.from(control.options).some(option => option.value === selected) ? selected : '';
-                };
+                search.parentElement.append(hint);
+                hint.setAttribute('role', 'status');
+                search.oninput = () => render(search.value.trim().toLowerCase(), control.value);
             }
+            render('', initialId);
             return control;
         }
 
@@ -169,6 +176,12 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 const link = element('a', label, 'btn btn-default');
                 link.href = '#' + scope;
                 actions.append(link);
+                if (scope === 'EliListing') {
+                    // Use the same record service and default filters as the Listings page.
+                    Espo.Ajax.getRequest('EliListing', {maxSize: 1}).then(({total}) => {
+                        if (total >= 0) link.textContent = `Listings (${total})`;
+                    }).catch(() => {});
+                }
             }
             card.append(actions);
             parent.append(card);
@@ -200,7 +213,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const card = this.card('Record a FAKE listing inquiry');
             const listing = await this.picker(card, 'Listing', 'EliListing');
             const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest');
-            const recipient = await this.picker(card, 'FAKE contact', 'Contact');
+            const recipient = await this.picker(card, 'Contact', 'Contact', true);
             const message = this.field(card, 'Inquiry details', 'textarea');
             message.rows = 4;
             const submissionId = crypto.randomUUID();
@@ -238,7 +251,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const requirement = await this.picker(context, 'Requirement', 'RealEstateRequest');
             const property = await this.picker(context, 'Property', 'RealEstateProperty');
             const output = element('div', null, 'eli-panel');
-            if (dedicated) output.setAttribute('aria-live', 'polite');
+            output.setAttribute('aria-live', 'polite');
             kind.onchange = () => {
                 requirement.parentElement.hidden = kind.value === 'tasks';
                 property.parentElement.hidden = kind.value !== 'explain';
@@ -248,6 +261,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const answerQuestion = async () => {
                 if (kind.value !== 'tasks' && !requirement.value) throw new Error('Select a requirement first.');
                 if (kind.value === 'explain' && !property.value) throw new Error('Select a property to explain.');
+                output.replaceChildren(element('p', 'Looking up CRM records…'));
                 const answer = await this.post('assistant-ask', {
                     kind: kind.value, requirementId: requirement.value, propertyId: property.value,
                 });
@@ -258,8 +272,10 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     for (const task of answer.tasks) {
                         const link = element('a', `${task.name} · ${task.due || 'No due date'}`);
                         link.href = '#Task/view/' + task.id;
-                        output.append(link);
+                        output.append(element('p', null, 'eli-assist-result-row'));
+                        output.lastChild.append(link);
                     }
+                    if (!answer.tasks.length) output.append(element('p', 'No open follow-up tasks are assigned to you.'));
                     const create = element('a', 'Create task', 'btn btn-primary');
                     create.href = '#Task/create';
                     output.append(create);
@@ -271,7 +287,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 }
                 this.renderMatches(output, answer);
             };
-            const getAnswer = this.button('Get answer', answerQuestion, true);
+            const getAnswer = this.button('Get answer', answerQuestion, true, output);
             let pendingTopic = null;
             let lastTopic = null;
             const chooseRecord = (select, text) => {
@@ -298,7 +314,9 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     for (const record of result.records) {
                         const link = element('a', `${record.name} · ${record.label}`);
                         link.href = `#${record.scope}/view/${record.id}`;
-                        output.append(link);
+                        const row = element('p', null, 'eli-assist-result-row');
+                        row.append(link);
+                        output.append(row);
                     }
                     if (!result.total) output.append(element('p', literal ?
                         'No keyword match found. Try a shorter keyword, such as a town, address, company, or contact name. This does not mean no matching properties exist.' :
@@ -410,6 +428,8 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     'Prepare a follow-up task or property note for review.',
                 placeholder: 'Ask for a shortlist or a follow-up…',
                 verb: 'Prepare', hint: 'Prepare a CRM action',
+                notice: summary.assistantAiAvailable ? null :
+                    element('p', 'AI is offline. Choose an action manually to prepare it.', 'alert alert-info'),
                 footer: 'Review and confirm before creating records. Nothing sends automatically.',
                 prompts: [
                     ...(summary.approver ? [['bundle', 'Prepare a shortlist and draft the email',
@@ -420,7 +440,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 respond: async (text, topic, reply) => {
                     const evidence = element('div');
                     let source = null;
-                    if (summary.approver && !topic) {
+                    if (summary.approver && !topic && summary.assistantAiAvailable) {
                         const response = await this.post('assistant-ai', {mode: 'action', question: text});
                         if (response.available) {
                             source = response.answer.source;
@@ -435,6 +455,9 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                             evidence.append(element('p', response.message));
                         }
                     }
+                    if (!topic && !summary.assistantAiAvailable) {
+                        evidence.append(element('p', 'AI is offline. Fill in the action details manually before previewing.'));
+                    }
                     if (!source && summary.approver && !topic) {
                         evidence.append(element('p', 'Select the exact requirement before previewing.'));
                     }
@@ -448,7 +471,9 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
         assistConversation(parent, settings) {
             const card = this.card('');
             card.className = 'eli-assist-intro';
-            card.querySelector('h2').replaceChildren(element('span', 'Hello, Eli.', 'eli-assist-gradient'), ' ' + settings.heading);
+            const name = this.getUser().get('firstName') || this.getUser().get('name') || this.getUser().get('userName');
+            card.querySelector('h2').replaceChildren(element('span', name ? `Hello, ${name}.` : 'Hello.', 'eli-assist-gradient'),
+                ' ' + settings.heading);
             card.prepend(element('p', 'BUSSEL ASSIST / INDUSTRIAL CRE', 'eli-assist-eyebrow'));
             card.append(element('p', settings.intro));
             if (settings.notice) card.append(settings.notice);
@@ -554,7 +579,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const records = answer.records || (answer.tasks || []).map(task =>
                 ({...task, scope: 'Task', facts: {Due: task.due || 'Missing'}}));
             for (const row of records) {
-                const line = element('p');
+                const line = element('p', null, 'eli-assist-result-row');
                 line.append(link(row));
                 for (const [label, value] of Object.entries(row.facts || {})) {
                     line.append(document.createTextNode(` · ${label}: ${value}`));
@@ -898,12 +923,21 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
         async showing(parent) {
             const card = this.card('Record showing');
             card.append(element('p', 'Save the showing in the CRM only. No calendar invitation is sent.'));
-            const property = await this.picker(card, 'Property', 'RealEstateProperty', true);
-            if (this.options.recordId) property.value = this.options.recordId;
+            const property = await this.picker(card, 'Property', 'RealEstateProperty', true, this.options.recordId);
             const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest');
             const opportunity = await this.picker(card, 'Opportunity (optional)', 'Opportunity');
-            const attendee = await this.picker(card, 'FAKE attendee (optional)', 'Contact');
-            const start = this.field(card, 'Starts (local time, MM/DD/YYYY)');
+            const attendee = await this.picker(card, 'Attendee (optional)', 'Contact', true);
+            const dateTime = this.getDateTime();
+            const zone = dateTime.getTimeZone();
+            const start = this.field(card, 'Starts (' + zone + ')');
+            const localFormat = 'YYYY-MM-DDTHH:mm';
+            const inZone = value => {
+                const time = moment.tz(value, localFormat, true, zone);
+                if (!time.isValid() || time.format(localFormat) !== value) {
+                    throw new Error('Choose a valid local time in ' + zone + '.');
+                }
+                return time;
+            };
             const duration = this.field(card, 'Duration in minutes');
             duration.type = 'number';
             duration.min = '1';
@@ -914,21 +948,19 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             for (const input of [start, followUp]) input.type = 'datetime-local';
             const suggestedStart = this.options.showingStart;
             if (typeof suggestedStart === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(suggestedStart)) {
-                const time = new Date(suggestedStart.replace(' ', 'T') + 'Z');
-                const local = new Date(time.getTime() - time.getTimezoneOffset() * 60000);
-                if (!Number.isNaN(local.getTime())) start.value = local.toISOString().slice(0, 16);
+                start.value = dateTime.toMoment(suggestedStart).format(localFormat);
             }
             card.append(this.button('Save showing', async () => {
                 if (!property.value || !start.value || !duration.value || !duration.checkValidity()) {
                     throw new Error('Select a property, enter the start time, and set a duration from 1 to 480 minutes.');
                 }
-                const starts = new Date(start.value);
+                const starts = inZone(start.value).toDate();
                 const ends = new Date(starts.getTime() + duration.valueAsNumber * 60000);
                 const result = await this.post('showing', {
                     propertyId: property.value, requirementId: requirement.value, opportunityId: opportunity.value,
                     contactId: attendee.value,
                     start: starts.toISOString(), end: ends.toISOString(), feedback: feedback.value,
-                    followUp: followUp.value ? new Date(followUp.value).toISOString() : '',
+                    followUp: followUp.value ? inZone(followUp.value).toISOString() : '',
                 });
                 location.hash = '#Meeting/view/' + result.showingId;
             }, true));
@@ -943,7 +975,14 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const actions = element('div', null, 'eli-actions');
             actions.append(record);
             parent.append(actions);
-            const showings = await this.get('showings');
+            let showings;
+            try {
+                showings = await this.get('showings');
+            } catch {
+                parent.append(element('p', 'Showings could not be loaded.', 'alert alert-warning'),
+                    this.button('Retry', () => this.openPanel('showings')));
+                return;
+            }
             if (!showings.length) {
                 parent.append(element('p', 'No showings recorded yet. Record a visit once the time is confirmed.', 'eli-empty'));
             }
@@ -952,7 +991,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 const link = element('a', showing.name);
                 link.href = '#Meeting/view/' + showing.id;
                 const date = showing.start ? new Date(showing.start.replace(' ', 'T') + 'Z') : null;
-                card.append(link, element('p', `${date?.toLocaleString('en-US') ?? 'Date not entered'} · ${showing.status}`));
+                card.append(link, element('p', `${date?.toLocaleString('en-US', {timeZone: this.getDateTime().getTimeZone()}) ?? 'Date not entered'} · ${showing.status}`));
                 parent.append(card);
             }
         }
@@ -1172,6 +1211,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
             const record = element('div');
             card.append(record);
             const output = element('div', null, 'eli-report-preview');
+            output.setAttribute('aria-live', 'polite');
             const refresh = async () => {
                 record.replaceChildren();
                 output.replaceChildren();
@@ -1184,7 +1224,9 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                 const id = record.querySelector('select')?.value ?? '';
                 const reportKind = kind.value;
                 if (kinds[reportKind][1] && !id) throw new Error('Select a record.');
+                output.replaceChildren(element('p', 'Preparing report…'));
                 const result = await this.get('report', {kind: reportKind, id});
+                if (kind.value !== reportKind) return;
                 const sheet = this.card(result.title);
                 sheet.classList.add('eli-report-sheet');
                 if (result.note) sheet.append(element('p', result.note));
@@ -1220,6 +1262,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     const bytes = Uint8Array.from(atob(pdf), character => character.charCodeAt(0));
                     this.downloadFile(result.title, 'pdf', new Blob([bytes], {type: 'application/pdf'}));
                 }, true));
+                if (!result.rows.length) sheet.append(element('p', 'No records match this report.'));
                 sheet.append(wrap, actions);
                 const rail = this.card('Review before sharing');
                 rail.classList.add('eli-report-rail');
@@ -1229,7 +1272,7 @@ define('eli-industrial-crm:views/workspace', ['view'], View => {
                     rail.append(element('p', 'Client-safe preview. Commission, ownership, and broker details are excluded.'));
                 }
                 output.replaceChildren(sheet, rail);
-            }, true));
+            }, true, output));
             parent.append(this.pageHeading('Reports / Spec sheets', 'Reports',
                 'Preview and review your report before printing or exporting.'), card, output);
         }

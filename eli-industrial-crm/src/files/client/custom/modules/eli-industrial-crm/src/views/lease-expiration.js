@@ -40,7 +40,6 @@ define('eli-industrial-crm:views/lease-expiration', [], () => {
             try {
                 this.data = await Espo.Ajax.getRequest(api);
                 if (this.root.isConnected) {
-                    this.updateCount(new Set(this.data.rows.map(row => row.propertyId)).size);
                     this.draw(message);
                 }
             } catch {
@@ -66,8 +65,17 @@ define('eli-industrial-crm:views/lease-expiration', [], () => {
             if (this.data.canImport) controls.append(button('Import lease expirations', () => this.showImport()));
             this.bucketBar = node('div', null, 'ele-controls');
             this.bucketBar.setAttribute('aria-label', 'Expiry buckets');
+            const search = node('input', null, 'form-control');
+            search.type = 'search';
+            search.placeholder = 'Search properties, addresses, or tenants';
+            search.setAttribute('aria-label', 'Search lease expirations');
+            search.value = this.query || '';
+            search.oninput = () => {
+                this.query = search.value.trim().toLowerCase();
+                this.renderRows();
+            };
             this.records = node('div', null, 'ele-rows');
-            this.root.replaceChildren(top, controls, this.status, this.importPanel, this.bucketBar, this.records);
+            this.root.replaceChildren(top, controls, this.status, this.importPanel, search, this.bucketBar, this.records);
             this.renderRows();
         }
 
@@ -89,8 +97,13 @@ define('eli-industrial-crm:views/lease-expiration', [], () => {
 
         renderRows() {
             this.bucketBar.replaceChildren();
-            const options = [['', 'All leased records', this.data.rows.length],
-                ...Object.entries(buckets).map(([key, name]) => [key, name, this.data.counts[key]])];
+            const terms = (this.query || '').split(/\s+/).filter(Boolean);
+            const matches = this.data.rows.filter(row => {
+                const text = [row.property, row.address, row.tenant, row.contact, row.email].join(' ').toLowerCase();
+                return terms.every(term => text.includes(term));
+            });
+            const options = [['', 'All leased records', matches.length],
+                ...Object.entries(buckets).map(([key, name]) => [key, name, matches.filter(row => row.buckets.includes(key)).length])];
             for (const [key, title, count] of options) {
                 const control = button(title + ' (' + count + ')', () => {
                     this.bucket = key;
@@ -100,7 +113,8 @@ define('eli-industrial-crm:views/lease-expiration', [], () => {
                 this.bucketBar.append(control);
             }
             this.records.replaceChildren();
-            const rows = this.data.rows.filter(row => !this.bucket || row.buckets.includes(this.bucket));
+            const rows = matches.filter(row => !this.bucket || row.buckets.includes(this.bucket));
+            this.updateCount(new Set(rows.map(row => row.propertyId)).size);
             if (!rows.length) this.records.append(node('p', 'No leased records in this bucket.'));
             for (const row of rows) {
                 const record = node('article', null, 'ele-row');

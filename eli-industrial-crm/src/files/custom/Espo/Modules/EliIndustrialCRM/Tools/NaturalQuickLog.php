@@ -10,6 +10,7 @@ use Espo\Core\Exceptions\Conflict;
 use Espo\Core\Exceptions\Forbidden;
 use Espo\Core\Utils\Config;
 use Espo\Entities\User;
+use Espo\Entities\Note;
 use Espo\ORM\Entity;
 use Espo\ORM\EntityManager;
 
@@ -68,8 +69,16 @@ final class NaturalQuickLog
             $candidate = $id ? $this->entities->getEntityById('Account', $id) : null;
             if ($candidate && $this->acl->checkEntityRead($candidate)) $company = $this->choice($candidate);
         }
-        return ['company' => $company, 'status' => $property && $this->acl->checkField(self::PROPERTY, 'status') ?
-            $property->get('status') : null, 'opportunities' => $this->opportunities($contact, $property)];
+        $deal = ($input['opportunityId'] ?? '') === '__none' ? null : $this->linked($input, 'opportunity', 'Opportunity');
+        $opportunities = $this->opportunities($contact, $property);
+        $suggestedOpportunityId = count($opportunities) === 1 && $opportunities[0]['certain'] ?
+            $opportunities[0]['id'] : '';
+        if (!$deal && $suggestedOpportunityId && ($input['opportunityId'] ?? '') !== '__none') {
+            $deal = $this->records->read('Opportunity', $opportunities[0]['id']);
+        }
+        return ['requirements' => $this->requirements($contact, $deal), 'suggestedOpportunityId' => $suggestedOpportunityId,
+            'company' => $company, 'status' => $property && $this->acl->checkField(self::PROPERTY, 'status') ?
+            $property->get('status') : null, 'opportunities' => $opportunities];
     }
 
     public function save(array $input): array
@@ -92,15 +101,63 @@ final class NaturalQuickLog
                 throw new BadRequest('Choose a matching record or explicitly select None.');
             }
         }
-        return $this->transaction(function () use ($input, $original, $key): array {
-            $submission = $this->user->getId() . ':nl:' . $key;
+        return $this->saveActivity($input, $this->user->getId() . ':nl:' . $key, $original);
+    }
+
+    public function saveManual(array $input): array
+    {
+        $key = $this->text($input, 'submissionKey', 36);
+        if (!preg_match('/^[a-zA-Z0-9_-]+$/D', $key) ||
+            !$this->linked($input, 'contact', 'Contact') || !$this->linked($input, 'property', self::PROPERTY)) {
+            throw new BadRequest('Choose a contact and property.');
+        }
+        $fields = array_intersect_key($input, array_flip(['date', 'interestStatus', 'notes', 'contactId',
+            'propertyId', 'opportunityId', 'requirementId', 'followUp']));
+        $fields['type'] = $input['communicationType'] ?? 'Showing';
+        $fields['interest'] = $input['interestStatus'] ?? '';
+        $fields['task'] = ($fields['followUp'] ?? '') !== '';
+        $result = $this->saveActivity($fields, $this->user->getId() . ':' . $key, null);
+        return $result + ['customer' => $result['links']['contact']['name'] ?? 'Contact',
+            'property' => $result['links']['property']['name'] ?? 'Property'];
+    }
+
+    public function recent(): ?array
+    {
+        $id = $this->user->getId();
+        $repo = $this->entities->getRDBRepository(self::ACTIVITY);
+        foreach ($repo->where(['assignedUserId' => $id, 'eliLoggedAt>' => time() - 86400])
+            ->order('eliLoggedAt', 'DESC')->limit(0, 20)->find() as $row) {
+            if (str_starts_with((string) $row->get('submissionKey'), $id . ':') && $this->acl->checkEntityEdit($row)) {
+                return $this->result($row);
+            }
+        }
+        return null;
+    }
+
+    private function saveActivity(array $input, string $submission, ?string $original): array
+    {
+        return $this->transaction(function () use ($input, $original, $submission): array {
             $activity = $this->findActivity(['submissionKey' => $submission], true);
-            if ($activity) return $this->result($activity);
+            if ($activity) {
+                if ($original === null && !$activity->get('deleted')) {
+                    $fields = ['date' => 'loggedOn', 'type' => 'communicationType', 'interest' => 'interestStatus',
+                        'notes' => 'notes', 'contactId' => 'contactId', 'propertyId' => 'propertyId',
+                        'opportunityId' => 'opportunityId', 'requirementId' => 'requirementId', 'followUp' => 'followUpOn'];
+                    foreach ($fields as $inputKey => $attribute) {
+                        if (($input[$inputKey] ?? '') !== (string) $activity->get($attribute)) {
+                            throw new Conflict('This save already completed. Open the saved activity to review it.');
+                        }
+                    }
+                }
+                return $this->result($activity);
+            }
             $effects = [];
             $values = $this->values($input, $effects, true);
             $this->writeAccess(self::ACTIVITY, 'create', array_keys($values));
             $activity = $this->create(self::ACTIVITY, $values + ['originalWording' => $original,
-                'submissionKey' => $submission, 'quickLogEffects' => json_encode($effects, JSON_THROW_ON_ERROR)]);
+                'submissionKey' => $submission, 'eliLoggedAt' => time(),
+                'quickLogEffects' => json_encode($effects, JSON_THROW_ON_ERROR)]);
+            $this->writeStream($activity);
             return $this->result($activity);
         });
     }
@@ -113,8 +170,10 @@ final class NaturalQuickLog
             $effects = [];
             $values = $this->values($input, $effects, false);
             $this->writeAccess(self::ACTIVITY, 'edit', array_keys($values), $activity);
+            $this->removeStream($activity);
             $activity->set($values);
             $this->entities->saveEntity($activity, ['silent' => true]);
+            $this->writeStream($activity);
             return $this->result($activity);
         });
     }
@@ -143,6 +202,7 @@ final class NaturalQuickLog
                     $remove[$record->getId()] = $record;
                 }
             }
+            $this->removeStream($activity);
             $this->fixtures->assertNoRetainedReferences($remove);
             foreach ($remove as $record) $this->entities->removeEntity($record, ['silent' => true]);
             return ['undone' => true];
@@ -161,7 +221,7 @@ final class NaturalQuickLog
         $opportunity = $this->linked($input, 'opportunity', 'Opportunity');
         if ($opportunity && !in_array($opportunity->getId(),
             array_column($this->opportunities($contact, $property), 'id'), true)) {
-            throw new BadRequest('Choose an open opportunity linked to this contact or property.');
+            throw new BadRequest('Choose an opportunity linked to this contact or property.');
         }
         if ($create && is_array($input['newCompany'] ?? null)) {
             $name = trim($this->text($input['newCompany'], 'name', 150));
@@ -220,9 +280,11 @@ final class NaturalQuickLog
             $effects[] = ['scope' => self::PROPERTY, 'id' => $property->getId(),
                 'before' => ['status' => 'Available'], 'after' => ['status' => $input['status']]];
         }
+        $requirement = $this->linked($input, 'requirement', 'RealEstateRequest');
         if ($create && is_array($input['requirement'] ?? null)) {
+            if ($requirement) throw new BadRequest('Choose an existing requirement or create one.');
             $new = $input['requirement'];
-            $this->createdEffect('RealEstateRequest', [
+            $requirement = $this->createdEffect('RealEstateRequest', [
                 'name' => trim($this->text($new, 'name', 150)) ?: 'Requirement — ' . ($contact?->get('name') ?: $date),
                 'contactId' => $contact?->getId(), 'eliCompanyId' => $company?->getId(),
                 'eliMinSf' => $this->number($new, 'size', true), 'eliTowns' => $this->text($new, 'town', 100) ?: null,
@@ -234,7 +296,7 @@ final class NaturalQuickLog
         }
         if ($create && ($input['task'] ?? false) === true) {
             if ($follow === '') throw new BadRequest('Choose a follow-up date.');
-            $parent = $opportunity ?? $property ?? $contact;
+            $parent = $opportunity ?? $requirement ?? $property ?? $contact;
             $this->createdEffect('Task', ['name' => 'Follow up — ' . ($parent?->get('name') ?: $date),
                 'status' => 'Not Started', 'dateEndDate' => $follow, 'parentId' => $parent?->getId(),
                 'parentType' => $parent?->getEntityType()], $effects);
@@ -242,27 +304,70 @@ final class NaturalQuickLog
         return ['name' => "$type — $date", 'loggedOn' => $date, 'communicationType' => $type,
             'interestStatus' => $interest ?: null, 'followUpOn' => $follow ?: null,
             'notes' => $this->text($input, 'notes', 10000), 'contactId' => $contact?->getId(),
-            'propertyId' => $property?->getId(), 'opportunityId' => $opportunity?->getId(), 'companyId' => $company?->getId()];
+            'propertyId' => $property?->getId(), 'requirementId' => $requirement?->getId(), 'opportunityId' => $opportunity?->getId(), 'companyId' => $company?->getId()];
     }
 
     private function opportunities(?Entity $contact, ?Entity $property): array
     {
         if ((!$contact && !$property) || !$this->acl->checkScope('Opportunity', 'read')) return [];
-        foreach (['name', 'eliPipeline', 'eliStage'] as $field) {
-            if (!$this->acl->checkField('Opportunity', $field)) return [];
-        }
+        if (!$this->acl->checkField('Opportunity', 'name')) return [];
         $rows = [];
         foreach ($this->records->visible('Opportunity') as $deal) {
-            if (!DealStage::valid($deal->get('eliPipeline'), $deal->get('eliStage')) ||
-                in_array($deal->get('eliStage'), DealStage::TERMINAL, true)) continue;
             $sameProperty = $property && $this->acl->checkField('Opportunity', 'property') &&
                 $deal->get('propertyId') === $property->getId();
             $sameContact = $contact && $this->acl->checkField('Opportunity', 'contacts') &&
                 $this->entities->getRDBRepository('Opportunity')->getRelation($deal, 'contacts')
                     ->where(['id' => $contact->getId()])->findOne();
-            if ($sameProperty || $sameContact) $rows[] = $this->choice($deal);
+            if ($sameProperty || $sameContact) {
+                $rows[] = $this->choice($deal) + ['certain' => (!$contact || $sameContact) && (!$property || $sameProperty)];
+            }
         }
         return $rows;
+    }
+
+    private function requirements(?Entity $contact, ?Entity $deal): array
+    {
+        if ((!$contact && !$deal) || !$this->acl->checkScope('RealEstateRequest', 'read') ||
+            !$this->acl->checkField('RealEstateRequest', 'name')) return [];
+        $dealRequest = $deal && $this->acl->checkField('Opportunity', 'request') ? $deal->get('requestId') : null;
+        $canReadContact = $this->acl->checkField('RealEstateRequest', 'contact');
+        $rows = [];
+        foreach ($this->records->visible('RealEstateRequest') as $record) {
+            if ($record->getId() === $dealRequest ||
+                ($canReadContact && $contact && $record->get('contactId') === $contact->getId())) {
+                $rows[] = $this->choice($record);
+            }
+        }
+        return $rows;
+    }
+
+    private function writeStream(Entity $activity): void
+    {
+        foreach (['contact' => 'Contact', 'property' => self::PROPERTY, 'opportunity' => 'Opportunity',
+            'requirement' => 'RealEstateRequest'] as $link => $scope) {
+            $id = $activity->get($link . 'Id');
+            if (!$id || !$this->acl->checkEntityStream($this->records->read($scope, $id))) continue;
+            $note = $this->entities->getRDBRepositoryByClass(Note::class)->getNew();
+            $note->set(['type' => Note::TYPE_CREATE_RELATED, 'parentType' => $scope, 'parentId' => $id,
+                'relatedType' => self::ACTIVITY, 'relatedId' => $activity->getId(),
+                'createdById' => $this->user->getId(), 'createdAt' => gmdate('Y-m-d H:i:s'),
+                'data' => (object) ['eliQuickLog' => true]]);
+            $note->setAclIsProcessed();
+            $note->setTeamsIds($activity->getLinkMultipleIdList('teams'));
+            $note->setUsersIds([$activity->get('assignedUserId')]);
+            $this->entities->saveEntity($note, ['silent' => true]);
+            if ($this->fixtures->contains(self::ACTIVITY, $activity->getId())) $this->fixtures->register($note);
+        }
+    }
+
+    private function removeStream(Entity $activity): void
+    {
+        foreach ($this->entities->getRDBRepositoryByClass(Note::class)->forUpdate()->where([
+            'relatedType' => self::ACTIVITY, 'relatedId' => $activity->getId(), 'type' => Note::TYPE_CREATE_RELATED,
+        ])->find() as $note) {
+            if (($note->get('data')->eliQuickLog ?? false) !== true) continue;
+            $this->entities->removeEntity($note, ['silent' => true]);
+        }
     }
 
     private function linked(array $input, string $kind, string $scope): ?Entity
@@ -335,8 +440,8 @@ final class NaturalQuickLog
     private function ownedActivity(array $input, bool $deleted = false): Entity
     {
         $row = $this->findActivity(['id' => $this->text($input, 'id', 36)], $deleted);
-        if (!$row || $row->get('originalWording') === null ||
-            !str_starts_with((string) $row->get('submissionKey'), $this->user->getId() . ':nl:')) {
+        if (!$row || (!$row->get('eliLoggedAt') && $row->get('originalWording') === null) ||
+            !str_starts_with((string) $row->get('submissionKey'), $this->user->getId() . ':')) {
             throw new Forbidden();
         }
         return $row;
@@ -352,22 +457,31 @@ final class NaturalQuickLog
     private function revision(Entity $row): string
     {
         return hash('sha256', json_encode($this->snapshot($row, ['id', 'loggedOn', 'communicationType', 'interestStatus',
-            'followUpOn', 'notes', 'contactId', 'propertyId', 'companyId', 'opportunityId']), JSON_THROW_ON_ERROR));
+            'followUpOn', 'notes', 'contactId', 'propertyId', 'companyId', 'opportunityId', 'requirementId']), JSON_THROW_ON_ERROR));
     }
 
     private function result(Entity $row): array
     {
         if ($row->get('deleted')) return ['undone' => true];
-        $values = $this->snapshot($row, ['id', 'contactId', 'propertyId', 'opportunityId', 'companyId', 'notes',
+        $values = $this->snapshot($row, ['id', 'contactId', 'propertyId', 'opportunityId', 'requirementId', 'companyId', 'notes',
             'originalWording', 'loggedOn', 'communicationType', 'interestStatus', 'followUpOn']);
         $links = [];
-        foreach (self::SCOPES + ['opportunity' => 'Opportunity'] as $kind => $scope) {
+        foreach (self::SCOPES + ['opportunity' => 'Opportunity', 'requirement' => 'RealEstateRequest'] as $kind => $scope) {
             $id = $values[$kind . 'Id'];
             $record = $id && $this->acl->checkField($scope, 'name') ? $this->entities->getEntityById($scope, $id) : null;
             if ($record && $this->acl->checkEntityRead($record)) $links[$kind] = $this->choice($record);
             else $values[$kind . 'Id'] = null;
         }
-        return $values + ['revision' => $this->revision($row), 'links' => $links];
+        $effects = json_decode($row->get('quickLogEffects') ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        $followUp = null;
+        if ($this->acl->checkScope('Task', 'read') && $this->acl->checkField('Task', 'name')) {
+            foreach ($effects as $effect) {
+                if ($effect['scope'] !== 'Task') continue;
+                $task = $this->entities->getEntityById('Task', $effect['id']);
+                if ($task && $this->acl->checkEntityRead($task)) $followUp = $this->choice($task);
+            }
+        }
+        return $values + ['revision' => $this->revision($row), 'links' => $links, 'followUpTask' => $followUp];
     }
 
     private function choice(Entity $row): array

@@ -13,6 +13,7 @@ use Espo\Core\Api\ResponseComposer;
 use Espo\Core\Exceptions\BadRequest;
 use Espo\Core\Exceptions\Forbidden;
 use Espo\Entities\User;
+use Espo\ORM\EntityManager;
 use Espo\Modules\EliIndustrialCRM\Tools\Approvals;
 use Espo\Modules\EliIndustrialCRM\Tools\Assistant;
 use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
@@ -33,6 +34,7 @@ final class Workspace implements Action
 {
     public function __construct(
         private User $user,
+        private EntityManager $entities,
         private Acl $acl,
         private Records $records,
         private Approvals $approvals,
@@ -67,6 +69,7 @@ final class Workspace implements Action
                 'assistant-ai-status' => $this->busselAi->status(),
                 'assistant-shortlist' => $this->assistant->savedShortlist($id),
                 'summary' => $this->summary(),
+                'quick-log-recent' => ['activity' => $this->naturalQuickLog->recent()],
                 'quick-log-language-status' => $this->naturalQuickLog->available(),
                 'quick-log-search' => $this->quickLog->search(
                     $request->getQueryParam('kind') ?? '', $request->getQueryParam('q') ?? '',
@@ -93,7 +96,7 @@ final class Workspace implements Action
                 'quick-log-language-save' => $this->naturalQuickLog->save($input),
                 'quick-log-language-edit' => $this->naturalQuickLog->edit($input),
                 'quick-log-language-undo' => $this->naturalQuickLog->undo($input),
-                'quick-log-save' => $this->quickLog->save($input),
+                'quick-log-save' => $this->naturalQuickLog->saveManual($input),
                 'quick-log-contact' => $this->quickLog->createContact($input),
                 'quick-log-property' => $this->quickLog->createProperty($input),
                 'inquiry' => $this->approvals->submit($input),
@@ -134,17 +137,17 @@ final class Workspace implements Action
             throw new BadRequest('Unknown record picker.');
         }
         $this->records->requireFields($scope, ['name']);
-        if ($scope === 'Contact') {
-            $this->records->requireFields($scope, ['emailAddress']);
-        }
         $list = [];
         foreach ($this->records->visible($scope) as $entity) {
-            if ($scope === 'Contact' && !str_ends_with(strtolower((string) $entity->get('emailAddress')), '@example.invalid')) {
-                continue;
-            }
             $row = ['id' => $entity->getId(), 'name' => $entity->get('name')];
             if ($scope === 'RealEstateProperty' && $this->acl->checkField($scope, 'address')) {
                 $row['address'] = trim(implode(', ', array_filter([$entity->get('addressStreet'), $entity->get('addressCity')])));
+            }
+            if ($scope === 'Contact' && $this->acl->checkField('Contact', 'account') &&
+                $this->acl->checkScope('Account', 'read') && $this->acl->checkField('Account', 'name')) {
+                $accountId = $entity->get('accountId');
+                $account = $accountId ? $this->entities->getEntityById('Account', $accountId) : null;
+                if ($account && $this->acl->checkEntityRead($account)) $row['company'] = $account->get('name');
             }
             $list[] = $row;
         }
@@ -197,11 +200,35 @@ final class Workspace implements Action
         }
         $from = (new DateTimeImmutable($start))->format('Y-m-d H:i:s');
         $until = (new DateTimeImmutable($end))->format('Y-m-d H:i:s');
-        $result = ['tasks' => [], 'showings' => [], 'drafts' => [], 'matches' => []];
+        $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => []];
         if ($this->acl->checkScope('Task', 'read')) {
-            $tasks = $this->assistant->ask(['kind' => 'tasks']);
-            $result['tasks'] = array_values(array_filter($tasks['tasks'], static fn ($task) =>
-                $task['due'] && (strlen($task['due']) === 10 ? $task['due'] <= $day : $task['due'] < $until)));
+            $this->records->requireFields('Task', ['name', 'status', 'dateEnd', 'dateEndDate', 'assignedUser']);
+            $teamIds = $this->acl->checkAdmin() ? $this->user->getLinkMultipleIdList('teams') : [];
+            foreach ($this->records->visible('Task') as $task) {
+                $due = $task->get('dateEndDate') ?: $task->get('dateEnd');
+                if (!$due || in_array($task->get('status'), ['Completed', 'Canceled', 'Deferred'], true)) {
+                    continue;
+                }
+                $dateOnly = strlen($due) === 10;
+                $overdue = $due < ($dateOnly ? $day : $from);
+                $row = ['id' => $task->getId(), 'name' => $task->get('name'), 'due' => $due, 'overdue' => $overdue,
+                    'editable' => $this->acl->checkEntityEdit($task)];
+                if ($task->get('assignedUserId') === $this->user->getId()) {
+                    if ($dateOnly ? $due <= $day : $due < $until) $result['tasks'][] = $row;
+                } elseif ($overdue && $teamIds) {
+                    $assignee = $task->get('assignedUserId');
+                    $user = $assignee ? $this->entities->getEntityById('User', $assignee) : null;
+                    $assigneeOnTeam = $user && array_intersect($teamIds, $user->getTeamIdList());
+                    if (!$assigneeOnTeam && !$this->entities->getRDBRepository('Task')->getRelation($task, 'teams')
+                        ->where(['id' => $teamIds])->findOne()) {
+                        continue;
+                    }
+                    $result['teamTasks'][] = $row + ['assignee' => $user?->get('name')];
+                }
+            }
+            foreach (['tasks', 'teamTasks'] as $group) {
+                usort($result[$group], static fn ($a, $b) => strcmp($a['due'], $b['due']));
+            }
         }
         if ($this->acl->checkScope('Meeting', 'read')) {
             $this->records->requireFields('Meeting', ['name', 'dateStart', 'dateEnd', 'status', 'eliShowing']);
