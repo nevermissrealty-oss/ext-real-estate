@@ -1,0 +1,6 @@
+Property Name,Address,City,State,Available SF,Spare Column
+FAKE Address Update,18 FAKE Test Street,Edison,NJ,44000,ignored
+FAKE New Warehouse,19 FAKE Test Street,Edison,NJ,22000,ignored
+FAKE Repeated Warehouse,19 FAKE Test St,Edison,NJ,22000,ignored
+,20 FAKE Test Street,Edison,NJ,22000,ignored
+,,,,,

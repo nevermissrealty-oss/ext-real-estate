@@ -62,6 +62,13 @@ final class ImportMapping
         if (!isset(self::TYPES[$kind])) {
             throw new BadRequest('Unsupported export record type.');
         }
+        if ($source === 'spreadsheet') {
+            $refs = self::REFS;
+            foreach ($refs as $field => $aliases) {
+                $refs[$field] = str_replace(' ID', ' Name', $aliases);
+            }
+            return self::FIELDS[$kind] + array_intersect_key($refs, self::LINKS[$kind]);
+        }
         $id = match ($kind) {
             'companies' => 'Account ID|Company ID', 'contacts' => 'Contact ID',
             'properties' => 'Property ID', 'requirements' => 'Requirement ID', 'listings' => 'Listing ID',

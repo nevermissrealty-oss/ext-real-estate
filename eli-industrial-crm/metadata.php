@@ -207,6 +207,15 @@ $internal = [
         'importBatchId' => $string],
     'EliLeaseImportBatch' => ['changes' => $text, 'importedAt' => $dateTime],
     'EliImportBatch' => ['recordCount' => $number(), 'sourceLabel' => $string, 'importedAt' => $dateTime],
+    'EliSpreadsheetBatch' => [
+        'recordKind' => $string, 'sheetName' => $string, 'fileDigest' => $string, 'confirmationKey' => $string,
+        'importedAt' => $dateTime, 'undoneAt' => $dateTime, 'undoneBy' => $string,
+        'resultJson' => $text + ['dbType' => 'mediumtext'],
+    ],
+    'EliSpreadsheetEntry' => [
+        'batchKey' => $string, 'recordScope' => $string, 'recordKey' => $string, 'lineNumber' => $number(),
+        'beforeImage' => $text + ['dbType' => 'mediumtext'], 'postDigest' => $string,
+    ],
     'EliImportLink' => ['sourceKey' => $string, 'targetId' => $string, 'targetType' => $string],
     'EliAssistUsage' => ['provider' => $string, 'model' => $string, 'startedAt' => $dateTime,
         'inputTokens' => $number(), 'outputTokens' => $number(), 'latencyMs' => $number(),
@@ -219,7 +228,7 @@ $unique = [
     'EliConnectorFixture' => 'connectionKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
-    'EliImportLink' => 'sourceKey',
+    'EliImportLink' => 'sourceKey', 'EliSpreadsheetBatch' => 'confirmationKey',
     'EliAssistantAction' => 'actionKey', 'EliQuickActivity' => 'submissionKey',
 ];
 
@@ -491,6 +500,9 @@ $write('metadata/app/defaultDashboardLayouts', [
 $write('metadata/scopes/EliConnectors', ['module' => 'EliIndustrialCRM']);
 $write('metadata/clientDefs/EliConnectors', ['controller' => 'eli-industrial-crm:controllers/connectors']);
 $write('i18n/en_US/EliConnectors', ['labels' => ['Connectors' => 'Connectors']]);
+$write('metadata/scopes/EliSpreadsheetImport', ['module' => 'EliIndustrialCRM']);
+$write('metadata/clientDefs/EliSpreadsheetImport', ['controller' => 'eli-industrial-crm:controllers/spreadsheet-import']);
+$write('i18n/en_US/EliSpreadsheetImport', ['labels' => ['Import spreadsheet' => 'Import spreadsheet']]);
 $write('metadata/app/clientNavbar', ['items' => ['globalSearch' => [
     'view' => 'eli-industrial-crm:views/global-search',
 ]], 'menuItems' => ['eliConnectors' => [
@@ -501,6 +513,10 @@ $write('metadata/app/clientNavbar', ['items' => ['globalSearch' => [
     'order' => 3, 'groupIndex' => 1, 'link' => '#EliAccountRequests',
     'labelTranslation' => 'EliAccountRequests.labels.Account requests', 'iconClass' => 'fas fa-user-check',
     'accessDataList' => [['isAdminOnly' => true, 'inPortalDisabled' => true]],
+], 'eliSpreadsheetImport' => [
+    'order' => 4, 'groupIndex' => 1, 'link' => '#EliSpreadsheetImport',
+    'labelTranslation' => 'EliSpreadsheetImport.labels.Import spreadsheet', 'iconClass' => 'fas fa-file-import',
+    'accessDataList' => [['inPortalDisabled' => true]],
 ]]]);
 $write('metadata/scopes/EliAccountRequests', ['module' => 'EliIndustrialCRM']);
 $write('metadata/clientDefs/EliAccountRequests', ['controller' => 'eli-industrial-crm:controllers/account-requests']);

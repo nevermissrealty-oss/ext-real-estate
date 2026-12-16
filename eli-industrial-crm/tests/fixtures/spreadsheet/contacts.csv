@@ -1,0 +1,7 @@
+First Name,Last Name,Email,Phone,Spare Column
+FAKE,Import Contact,duplicate@fixture.test,732-555-0101,ignored
+FAKE,Second Contact,second@fixture.test,732-555-0102,ignored
+FAKE,Repeated Second,second@fixture.test,732-555-0109,ignored
+FAKE,Broken Email,not an email,732-555-0103,ignored
+FAKE,,missing@fixture.test,732-555-0104,ignored
+,,,,

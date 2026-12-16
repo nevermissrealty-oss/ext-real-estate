@@ -228,7 +228,7 @@ final class MigrationImport
                         $refs[$field] = $dependency;
                     }
                 }
-                $values = $this->values($kind, $mapped, $refs, $errors, $warnings);
+                $values = $this->validatedValues($kind, $mapped, $refs, $errors, $warnings);
                 if (!$existing && $kind === 'contacts' && isset($values['emailAddress'])) {
                     $emailKey = strtolower($values['emailAddress']);
                     $emailRepo = $this->entities->getRDBRepository('EmailAddress');
@@ -249,7 +249,7 @@ final class MigrationImport
         return ['source' => $source, 'namespace' => $namespace, 'files' => $summary, 'counts' => $counts, 'rows' => $rows];
     }
 
-    private function values(string $kind, array $mapped, array $refs, array &$errors, array &$warnings): array
+    public function validatedValues(string $kind, array $mapped, array $refs, array &$errors, array &$warnings, bool $synthetic = true): array
     {
         $values = [];
         foreach ($mapped as $field => $value) {
@@ -276,6 +276,14 @@ final class MigrationImport
                 $errors[] = ucfirst($label) . " needs a destination value: " . implode(', ', self::OPTIONS[$field]) . '.';
                 continue;
             }
+            if (!$synthetic && in_array($field, ['closeDate', 'dateEndDate'], true)) {
+                $date = SpreadsheetRows::date($value);
+                if ($date === null) {
+                    $errors[] = ucfirst($label) . ' is invalid. Use YYYY-MM-DD or an unambiguous date with a four-digit year.';
+                    continue;
+                }
+                $value = $date;
+            }
             if (in_array($field, ['closeDate', 'dateEndDate'], true) &&
                 (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) ||
                     !checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4)))) {
@@ -296,18 +304,18 @@ final class MigrationImport
                 $errors[] = 'Last name is required.';
             }
             if (isset($values['emailAddress']) && (!filter_var($values['emailAddress'], FILTER_VALIDATE_EMAIL) ||
-                !str_ends_with(strtolower($values['emailAddress']), '@example.invalid'))) {
-                $errors[] = 'Use a synthetic email ending in @example.invalid.';
+                ($synthetic && !str_ends_with(strtolower($values['emailAddress']), '@example.invalid')))) {
+                $errors[] = $synthetic ? 'Use a synthetic email ending in @example.invalid.' : 'Enter a valid email address.';
             }
         } else {
             if (empty($values['name'])) {
                 $errors[] = 'Name is required.';
             }
-            if (isset($values['name']) && !str_starts_with($values['name'], 'FAKE ')) {
+            if ($synthetic && isset($values['name']) && !str_starts_with($values['name'], 'FAKE ')) {
                 $values['name'] = 'FAKE ' . $values['name'];
             }
         }
-        if ($kind === 'contacts' && isset($values['lastName']) && !str_starts_with($values['lastName'], 'FAKE ')) {
+        if ($synthetic && $kind === 'contacts' && isset($values['lastName']) && !str_starts_with($values['lastName'], 'FAKE ')) {
             $values['lastName'] = 'FAKE ' . $values['lastName'];
         }
         if (in_array($kind, ['listings', 'notes'], true) && !isset($refs['propertyId'])) {
