@@ -45,9 +45,18 @@ class Node {
     }
     focus() {}
 }
+class Option extends Node {
+    constructor(text, value) {
+        super('option');
+        this.textContent = text;
+        this.value = value;
+    }
+}
+
 let Workspace;
 vm.runInNewContext(await readFile(new URL('../src/files/client/custom/modules/eli-industrial-crm/src/views/workspace.js', import.meta.url), 'utf8'), {
     document: {createElement: tag => new Node(tag)},
+    Option,
     define: (_name, _deps, factory) => { Workspace = factory(class {}); },
 });
 
@@ -55,6 +64,7 @@ async function create({available = false, failedPreflight = false, failedRequest
     const parent = new Node('main');
     const view = new Workspace();
     view.options = {assistant: true};
+    view.getUser = () => ({get: field => field === 'firstName' ? 'FAKE' : null});
     view.notice = () => {};
     const calls = [];
     view.get = async (route, query) => {
