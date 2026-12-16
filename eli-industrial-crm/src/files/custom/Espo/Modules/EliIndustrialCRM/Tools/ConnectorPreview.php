@@ -18,29 +18,10 @@ final class ConnectorPreview
     public function preview(array $input): array
     {
         $kind = $input['kind'] ?? null;
-        $encoded = $input['workbook'] ?? null;
-        if (!in_array($kind, ['lease', 'property'], true) || !is_string($encoded) || strlen($encoded) > 1_400_000 ||
-            !is_string($data = base64_decode($encoded, true)) || strlen($data) > 1_048_576) {
-            throw new BadRequest('Choose a lease or property XLSX workbook up to 1 MB.');
+        if (!in_array($kind, ['lease', 'property'], true)) {
+            throw new BadRequest('Choose a lease or property workbook.');
         }
-        $file = tmpfile();
-        if (!$file) {
-            throw new BadRequest('Workbook preview is temporarily unavailable.');
-        }
-        $zip = new ZipArchive();
-        try {
-            fwrite($file, $data);
-            if ($zip->open(stream_get_meta_data($file)['uri'], ZipArchive::RDONLY) !== true) {
-                throw new BadRequest('Choose a valid XLSX workbook.');
-            }
-            try {
-                [$sheet, $rows] = $this->rows($zip, $input['sheet'] ?? '', $input['range'] ?? '');
-            } finally {
-                $zip->close();
-            }
-        } finally {
-            fclose($file);
-        }
+        [$sheet, $rows] = $this->worksheet($input['workbook'] ?? null, $input['sheet'] ?? '', $input['range'] ?? '');
         if ($kind === 'lease') {
             $csv = fopen('php://temp', 'w+');
             try {
@@ -107,7 +88,31 @@ final class ConnectorPreview
             'mapping' => array_map(static fn (int $i) => $header[$i], $mapping), 'rows' => $result];
     }
 
-    private function rows(ZipArchive $zip, mixed $sheetName, mixed $range): array
+    public function worksheet(mixed $encoded, mixed $sheet, mixed $range = '', bool $forImport = false): array
+    {
+        if (!is_string($encoded) || strlen($encoded) > 1_400_000 ||
+            !is_string($data = base64_decode($encoded, true)) || strlen($data) > 1_048_576) {
+            throw new BadRequest('Choose an XLSX workbook up to 1 MB.');
+        }
+        $file = tmpfile();
+        if (!$file) throw new BadRequest('Workbook preview is temporarily unavailable.');
+        $zip = new ZipArchive();
+        try {
+            fwrite($file, $data);
+            if ($zip->open(stream_get_meta_data($file)['uri'], ZipArchive::RDONLY) !== true) {
+                throw new BadRequest('Choose a valid XLSX workbook.');
+            }
+            try {
+                return $this->rows($zip, $sheet, $range, $forImport);
+            } finally {
+                $zip->close();
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+
+    private function rows(ZipArchive $zip, mixed $sheetName, mixed $range, bool $forImport): array
     {
         $bounds = [];
         if (!is_string($sheetName) || strlen($sheetName) > 120 || !is_string($range) ||
@@ -142,6 +147,22 @@ final class ConnectorPreview
         }
         $sheet = $this->xml($zip, $path[0] === '/' ? substr($path, 1) : "xl/$path");
         $grid = [];
+        $errors = [];
+        $dateStyles = [];
+        if ($forImport && $zip->locateName('xl/styles.xml') !== false) {
+            $styles = $this->xml($zip, 'xl/styles.xml');
+            $dateFormats = [14, 15, 16, 17, 22];
+            foreach ($styles->query('//*[local-name()="numFmt"]') as $format) {
+                if (preg_match('/y/i', $format->getAttribute('formatCode')) &&
+                    preg_match('/d/i', $format->getAttribute('formatCode'))) {
+                    $dateFormats[] = (int) $format->getAttribute('numFmtId');
+                }
+            }
+            foreach ($styles->query('//*[local-name()="cellXfs"]/*[local-name()="xf"]') as $index => $style) {
+                if (in_array((int) $style->getAttribute('numFmtId'), $dateFormats, true)) $dateStyles[$index] = true;
+            }
+        }
+        $date1904 = in_array($workbook->evaluate('string(//*[local-name()="workbookPr"]/@date1904)'), ['1', 'true'], true);
         $first = $bounds ? $this->column($bounds[1]) : 0;
         $last = $bounds ? $this->column($bounds[3]) : 99;
         $top = $bounds ? (int) $bounds[2] : 1;
@@ -166,27 +187,39 @@ final class ConnectorPreview
                 'e' => '',
                 default => $raw,
             };
+            if ($forImport && ($kind === 'e' || $sheet->evaluate('boolean(*[local-name()="f"])', $cell))) {
+                $errors[$row] = 'Replace formulas or Excel error cells with their final values.';
+            }
+            if ($forImport && ($kind === '' || $kind === 'n') && isset($dateStyles[(int) $cell->getAttribute('s')]) &&
+                preg_match('/^\d{1,7}(?:\.0+)?$/D', $value) && (int) $value > 60 && (int) $value < 2_958_000) {
+                $value = (new DateTimeImmutable($date1904 ? '1904-01-01' : '1899-12-30'))
+                    ->modify('+' . (int) $value . ' days')->format('Y-m-d');
+            }
             if (mb_strlen($value) > 4000) throw new BadRequest('A workbook cell exceeds the preview limit.');
             $grid[$row][$col] = trim($value);
         }
         if (!isset($grid[$top])) throw new BadRequest('Include a header row at the top of the selected range.');
         $last = $bounds ? $last : max(array_keys($grid[$top]));
         $headers = $grid[$top];
-        $date1904 = $workbook->evaluate('string(//*[local-name()="workbookPr"]/@date1904)') === '1';
         ksort($grid);
         $rows = [];
         foreach ($grid as $line => $cells) {
             $row = [];
             for ($col = $first; $col <= $last; $col++) {
                 $value = $cells[$col] ?? '';
-                if ($line !== $top && preg_match('/expiry|expiration|lease end/i', $headers[$col] ?? '') &&
+                if (!$forImport && $line !== $top && preg_match('/expiry|expiration|lease end/i', $headers[$col] ?? '') &&
                     preg_match('/^[0-9]{1,5}$/D', $value) && (int) $value > 60) {
                     $value = (new DateTimeImmutable($date1904 ? '1904-01-01' : '1899-12-30'))
                         ->modify('+' . (int) $value . ' days')->format('Y-m-d');
                 }
                 $row[] = $value;
             }
-            if (array_filter($row, static fn ($value) => $value !== '') !== []) $rows[] = $row;
+            if ($forImport) $rows[$line] = $row;
+            elseif (array_filter($row, static fn ($value) => $value !== '') !== []) $rows[] = $row;
+        }
+        if ($forImport) {
+            if (isset($errors[$top])) throw new BadRequest('Use plain text for column headers.');
+            return [$tab->getAttribute('name'), $rows, $errors];
         }
         if (!$rows || in_array('', $rows[0], true)) throw new BadRequest('Each selected column needs a header.');
         return [$tab->getAttribute('name'), $rows];

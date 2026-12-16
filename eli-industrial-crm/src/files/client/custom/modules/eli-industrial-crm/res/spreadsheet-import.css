@@ -1,0 +1,19 @@
+.eli-spreadsheet-import { max-width: 68rem; margin: 0 auto; }
+.eli-spreadsheet-import h2 { margin-top: 1.25rem; }
+.eli-spreadsheet-import .panel-body > label { display: block; max-width: 30rem; margin-bottom: .85rem; }
+.eli-spreadsheet-import .import-fields { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin: .75rem 0; }
+.eli-spreadsheet-import .import-row { padding: .85rem; overflow-wrap: anywhere; }
+.eli-spreadsheet-import .import-row select { max-width: 22rem; }
+.eli-spreadsheet-import .btn-lg { margin: .35rem .45rem .35rem 0; }
+.eli-spreadsheet-import .import-status:empty { display: none; }
+
+.eli-spreadsheet-import .import-row-actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    padding: .45rem;
+    background: var(--panel-bg, #fff);
+    border-top: 1px solid var(--panel-border, #dbe3ed);
+    z-index: 1;
+}

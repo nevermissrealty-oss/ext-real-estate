@@ -1,0 +1,6 @@
+Company Name,Website,Phone,Spare Column
+FAKE Base Company,https://after.example.invalid,732-555-0100,ignored
+FAKE New Company,https://company.example.invalid,732-555-0105,ignored
+FAKE New Company,https://company.example.invalid,732-555-0105,ignored
+,https://company.example.invalid,732-555-0106,ignored
+,,,

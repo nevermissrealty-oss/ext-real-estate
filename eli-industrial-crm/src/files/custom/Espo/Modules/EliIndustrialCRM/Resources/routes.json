@@ -88,5 +88,15 @@
         "route": "EliPropertyGeocode",
         "method": "post",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GeocodeProperties"
+    },
+    {
+        "route": "EliSpreadsheetImport",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\SpreadsheetImport"
+    },
+    {
+        "route": "EliSpreadsheetImport/:operation",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\SpreadsheetImport"
     }
 ]
