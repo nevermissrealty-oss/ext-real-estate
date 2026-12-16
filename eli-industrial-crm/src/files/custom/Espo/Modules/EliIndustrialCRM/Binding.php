@@ -19,6 +19,8 @@ use Espo\Core\Binding\Binder;
 use Espo\Core\Binding\BindingProcessor;
 use Espo\Core\Mail\Sender\TransportPreparatorFactory;
 use Espo\Modules\EliIndustrialCRM\Tools\DryRunTransportFactory;
+use Espo\Modules\EliIndustrialCRM\Tools\PasswordRecovery;
+use Espo\Tools\UserSecurity\Password\RecoveryService;
 use Espo\Modules\EliIndustrialCRM\Tools\AssistProvider;
 use Espo\Modules\EliIndustrialCRM\Tools\GeminiProvider;
 use Espo\Modules\EliIndustrialCRM\Tools\AddressGeocoder;
@@ -37,5 +39,6 @@ final class Binding implements BindingProcessor
         $binder->bindImplementation(AssistProvider::class, GeminiProvider::class);
         $binder->bindImplementation(AddressGeocoder::class, CensusGeocoder::class);
         $binder->bindImplementation(TransportPreparatorFactory::class, DryRunTransportFactory::class);
+        $binder->bindImplementation(RecoveryService::class, PasswordRecovery::class);
     }
 }

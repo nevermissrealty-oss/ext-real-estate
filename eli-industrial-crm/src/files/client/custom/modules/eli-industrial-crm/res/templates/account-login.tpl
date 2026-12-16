@@ -36,7 +36,7 @@
                     </div>
                 {{/if}}
                 <div class="eli-login-actions">
-                    <span>Forgot password? Contact Joseph.</span>
+                    <button class="btn btn-link" type="button" data-forgot-open>Forgot password?</button>
                     <button class="btn btn-link" type="button" data-access-open>Request access</button>
                 </div>
             </form>
