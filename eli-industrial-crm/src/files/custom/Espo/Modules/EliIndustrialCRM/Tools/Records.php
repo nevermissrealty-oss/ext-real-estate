@@ -41,9 +41,22 @@ final class Records
 
     public function visible(string $type): iterable
     {
-        return $this->entities->getRDBRepository($type)
+        $rows = $this->entities->getRDBRepository($type)
             ->clone($this->select->create()->from($type)->withStrictAccessControl()->build())
             ->find();
+        if ($this->user->isAdmin() || getenv('ELI_PRIVATE_FIXTURE') === '1') {
+            yield from $rows;
+            return;
+        }
+        $fixtures = [];
+        foreach ($this->entities->getRDBRepository('EliFixture')->where(['recordType' => $type])->find() as $entry) {
+            $fixtures[$entry->get('recordId')] = true;
+        }
+        foreach ($rows as $row) {
+            if (isset($fixtures[$row->getId()]) ||
+                ($row->hasAttribute('name') && preg_match('/\(example\)/i', (string) $row->get('name')))) continue;
+            yield $row;
+        }
     }
 
     public function team(): string

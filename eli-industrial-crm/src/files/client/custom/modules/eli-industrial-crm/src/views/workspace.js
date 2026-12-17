@@ -260,7 +260,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             const context = dedicated ? element('div') : card;
             if (!dedicated) card.append(element('p', 'Read-only answers from your CRM. Choose a topic or use AI to route a question.'));
             const kind = this.field(context, 'Topic', 'select');
-            for (const [value, label] of [['matches', 'Find matching properties'], ['explain', 'Explain a property match'], ['tasks', 'My open follow-ups']]) {
+            for (const [value, label] of [['matches', 'Find matching properties'], ['explain', 'Explain a property match'], ['geocode', 'Explain map location'], ['tasks', 'My open follow-ups']]) {
                 const option = element('option', label);
                 option.value = value;
                 kind.append(option);
@@ -270,12 +270,21 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             const output = element('div', null, 'eli-panel');
             output.setAttribute('aria-live', 'polite');
             kind.onchange = () => {
-                requirement.parentElement.hidden = kind.value === 'tasks';
-                property.parentElement.hidden = kind.value !== 'explain';
+                requirement.parentElement.hidden = ['tasks', 'geocode'].includes(kind.value);
+                property.parentElement.hidden = !['explain', 'geocode'].includes(kind.value);
                 output.replaceChildren();
             };
             kind.onchange();
             const answerQuestion = async () => {
+                if (kind.value === 'geocode') {
+                    if (!property.value) throw new Error('Choose a property first.');
+                    const question = 'Why is ' + property.selectedOptions[0].textContent + ' not geocoded?';
+                    const result = await this.post('assistant-ai', {question, geocodePropertyId: property.value});
+                    output.replaceChildren();
+                    if (result.available) this.renderAiEvidence(output, result.answer);
+                    else output.append(element('p', result.message));
+                    return;
+                }
                 if (kind.value !== 'tasks' && !requirement.value) throw new Error('Select a requirement first.');
                 if (kind.value === 'explain' && !property.value) throw new Error('Select a property to explain.');
                 output.replaceChildren(element('p', 'Looking up CRM records…'));
@@ -414,7 +423,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 respond: async (text, topic, reply) => {
                     output.replaceChildren();
                     let response = null;
-                    if (!topic && aiAvailable) {
+                    if (!topic && (aiAvailable || /^why (?:is|was|did)/i.test(text))) {
                         try {
                             response = await this.post('assistant-ai', {
                                 question: text, requirementId: requirement.value, propertyId: property.value,
@@ -427,6 +436,19 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     reply.replaceChildren();
                     if (response?.available) {
                         this.renderAiEvidence(reply, response.answer);
+                        if (response.answer.needsRequirement) {
+                            requirement.parentElement.hidden = false;
+                            reply.append(requirement.parentElement, this.button('Compare property', async () => {
+                                if (!requirement.value) throw new Error('Choose a requirement.');
+                                const compared = await this.post('assistant-ai', {question: text, requirementId: requirement.value});
+                                const picker = requirement.parentElement;
+                                context.append(picker);
+                                reply.replaceChildren();
+                                if (compared.available) this.renderAiEvidence(reply, compared.answer);
+                                else reply.append(element('p', compared.message));
+                            }));
+                            return false;
+                        }
                     } else {
                         if (!topic) showOffline();
                         await search(text, topic, !topic && !aiAvailable);
@@ -616,6 +638,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     line.append(document.createTextNode(` · ${label}: ${value}`));
                 }
                 output.append(line);
+                if (row.reason) output.append(element('p', row.reason));
             }
             if (!records.length && !answer.message) output.append(element('p', 'That information is not in the CRM results.'));
         }
@@ -1029,6 +1052,36 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             }
         }
 
+        paginate(parent, total, size, draw) {
+            const controls = element('div', null, 'eli-actions');
+            const status = element('span');
+            status.setAttribute('aria-live', 'polite');
+            let page = 0;
+            const render = () => {
+                const start = page * size;
+                const end = Math.min(start + size, total);
+                draw(start, end);
+                status.textContent = total ? `${start + 1}–${end} of ${total}` : '0 records';
+                previous.disabled = page === 0;
+                next.disabled = end >= total;
+            };
+            const pageButton = (label, delta) => {
+                const button = element('button', label, 'btn btn-default');
+                button.type = 'button';
+                button.onclick = () => {
+                    if (button.disabled) return;
+                    page += delta;
+                    render();
+                };
+                return button;
+            };
+            const previous = pageButton('Previous page', -1);
+            const next = pageButton('Next page', 1);
+            controls.append(previous, status, next);
+            if (total > size) parent.append(controls);
+            render();
+        }
+
         renderMatches(output, result, requirementId = null) {
             const groups = [
                 ['Matches', result.matches],
@@ -1070,37 +1123,43 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 section.hidden = Boolean(requirementId) && index !== 0;
                 section.append(element('h2', `${label} (${rows.length})`));
                 if (!rows.length) section.append(element('p', 'No properties in this group.', 'eli-empty'));
-                for (const match of rows) {
-                    const card = this.matchCard(match);
-                    if (requirementId && match.eligible) {
-                        const choice = element('input');
-                        choice.type = 'checkbox';
-                        choice.setAttribute('aria-label', 'Select ' + match.name + ' for PDF packet');
-                        const choiceLabel = element('label', null, 'eli-packet-choice');
-                        choiceLabel.append(choice, document.createTextNode(' Include in packet'));
-                        choice.onchange = () => {
-                            if (choice.checked && selected.size >= 10) {
-                                choice.checked = false;
-                                this.notice('Select at most ten properties.', true);
-                                return;
-                            }
-                            if (choice.checked) selected.add(match.id);
-                            else selected.delete(match.id);
-                            packet.disabled = selected.size === 0;
-                        };
-                        card.querySelector('.eli-match-header').append(choiceLabel);
-                        const create = this.button('Create opportunity', async () => {
-                            if (!window.confirm(`Create an opportunity for ${match.name}?`)) return;
-                            const deal = await this.post('convert', {requirementId, propertyId: match.id});
-                            const link = element('a', 'Opportunity created — open record');
-                            link.href = '#Opportunity/view/' + deal.id;
-                            create.replaceWith(link);
-                            this.notice(deal.replayed ? 'This opportunity already exists.' : 'Opportunity created.');
-                        }, true);
-                        card.querySelector('.eli-match-header').append(create);
+                const cards = element('div');
+                section.append(cards);
+                this.paginate(section, rows.length, 15, (start, end) => {
+                    cards.replaceChildren();
+                    for (const match of rows.slice(start, end)) {
+                        const card = this.matchCard(match);
+                        if (requirementId && match.eligible) {
+                            const choice = element('input');
+                            choice.checked = selected.has(match.id);
+                            choice.type = 'checkbox';
+                            choice.setAttribute('aria-label', 'Select ' + match.name + ' for PDF packet');
+                            const choiceLabel = element('label', null, 'eli-packet-choice');
+                            choiceLabel.append(choice, document.createTextNode(' Include in packet'));
+                            choice.onchange = () => {
+                                if (choice.checked && selected.size >= 10) {
+                                    choice.checked = false;
+                                    this.notice('Select at most ten properties.', true);
+                                    return;
+                                }
+                                if (choice.checked) selected.add(match.id);
+                                else selected.delete(match.id);
+                                packet.disabled = selected.size === 0;
+                            };
+                            card.querySelector('.eli-match-header').append(choiceLabel);
+                            const create = this.button('Create opportunity', async () => {
+                                if (!window.confirm(`Create an opportunity for ${match.name}?`)) return;
+                                const deal = await this.post('convert', {requirementId, propertyId: match.id});
+                                const link = element('a', 'Opportunity created — open record');
+                                link.href = '#Opportunity/view/' + deal.id;
+                                create.replaceWith(link);
+                                this.notice(deal.replayed ? 'This opportunity already exists.' : 'Opportunity created.');
+                            }, true);
+                            card.querySelector('.eli-match-header').append(create);
+                        }
+                        cards.append(card);
                     }
-                    section.append(card);
-                }
+                });
                 sections.push(section);
                 output.append(section);
             }
@@ -1304,21 +1363,25 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 const header = table.createTHead().insertRow();
                 for (const column of result.columns) header.append(element('th', column));
                 const tbody = table.createTBody();
-                for (const [rowIndex, row] of result.rows.entries()) {
-                    const tr = tbody.insertRow();
-                    for (const [columnIndex, value] of row.entries()) {
-                        const cell = tr.insertCell();
-                        if (columnIndex === 1 && result.links?.[rowIndex]) {
-                            const link = element('a', value);
-                            link.href = result.links[rowIndex];
-                            cell.append(link);
-                        } else {
-                            cell.textContent = value;
-                        }
-                    }
-                }
                 const wrap = element('div', null, 'eli-table');
                 wrap.append(table);
+                this.paginate(wrap, result.rows.length, 30, (start, end) => {
+                    tbody.replaceChildren();
+                    for (let rowIndex = start; rowIndex < end; rowIndex++) {
+                        const row = result.rows[rowIndex];
+                        const tr = tbody.insertRow();
+                        for (const [columnIndex, value] of row.entries()) {
+                            const cell = tr.insertCell();
+                            if (columnIndex === 1 && result.links?.[rowIndex]) {
+                                const link = element('a', value);
+                                link.href = result.links[rowIndex];
+                                cell.append(link);
+                            } else {
+                                cell.textContent = value;
+                            }
+                        }
+                    }
+                });
                 const actions = element('div', null, 'eli-actions');
                 if (reportKind === 'missing') {
                     actions.append(this.button('Refresh report', () => preview.click()));

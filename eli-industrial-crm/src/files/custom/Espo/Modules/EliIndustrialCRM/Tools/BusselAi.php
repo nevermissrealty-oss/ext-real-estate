@@ -31,6 +31,15 @@ PROMPT;
         $offline = ['available' => false, 'message' => 'AI is offline. Direct CRM search, matching and confirmation previews still work.'];
         $question = $input['question'] ?? null;
         if (!is_string($question) || trim($question) === '' || mb_strlen($question) > 300) return $offline;
+        if (($input['mode'] ?? '') !== 'action') {
+            try {
+                $diagnostic = $this->tools->diagnostic($input);
+                if ($diagnostic !== null) return ['available' => true, 'answer' => $diagnostic];
+            } catch (\Espo\Core\Exceptions\NotFound | \Espo\Core\Exceptions\Forbidden | \Espo\Core\Exceptions\BadRequest) {
+                return ['available' => true, 'answer' => ['kind' => 'clarify', 'records' => [],
+                    'message' => 'Choose a requirement and property you can access.']];
+            }
+        }
         $state = $this->mode->state();
         if (!$state['available']) return $offline;
         ['provider' => $provider, 'model' => $model, 'stub' => $stub] = $state;

@@ -410,8 +410,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
 foreach ([
     'RealEstateProperty' => ['name', 'eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliDriveIns', 'eliOffering',
         'eliPriceDisplay', 'eliTownDisplay', 'status', 'eliMatchCount'],
-    'RealEstateRequest' => ['name', 'propertyType', 'eliTransaction', 'eliMinSf', 'eliMaxSf', 'eliClearHeight', 'eliDocks',
-        'eliDriveIns', 'eliTowns', 'status', 'eliMatchCount'],
+    'RealEstateRequest' => ['name', 'eliTransaction', 'eliMinSf', 'eliMaxSf', 'eliTowns', 'status', 'eliMatchCount'],
     'Opportunity' => ['name', 'eliPipeline', 'eliStage', 'amount', 'eliCommissionAmount', 'closeDate', 'eliNextStep', 'property', 'request'],
     'Account' => ['name', 'eliRole', 'phoneNumber', 'emailAddress', 'billingAddressCity'],
     'Contact' => ['name', 'account', 'phoneNumber', 'emailAddress', 'eliRole'],
