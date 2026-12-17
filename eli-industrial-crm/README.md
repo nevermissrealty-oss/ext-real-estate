@@ -23,6 +23,27 @@ For the iPhone checkpoint use an existing private HTTPS endpoint with authentica
 
 ## Verify and demo
 
+### Property PDF and selected packet
+
+On a Property record, **PDF spec sheet** downloads a client-facing one-page PDF. Reports offers the
+same property PDF after **Preview report**, as well as Print / save PDF and CSV for the preview.
+The property picker includes the address and town to distinguish similarly named records.
+
+Run a Requirement matcher, check one to ten eligible matches, then choose **Download selected packet**.
+The packet has a cover and one sheet for each selected property. The server rechecks matching and
+read permissions before creating it. Unknown values are omitted; prices without a recorded basis are
+not presented. An attached, readable JPEG or PNG photo is included when available. The broker block
+uses the configured approver's contact details when the current user may read them.
+
+PDF generation makes no network requests for maps. When coordinates are present the sheet shows
+them and offers an **Open location map** link; opening that link separately contacts OpenStreetMap.
+An embedded street-map image is not supplied by this offline implementation.
+
+PDF regression checks (disposable synthetic fixture only): set `ELI_PRIVATE_FIXTURE=1`,
+`ELI_FIXTURE_PORT`, and `ELI_APPROVER_PASSWORD`, then run `node tests/pdf-packet.mjs`.
+Run `php tests/pdf-render.php /absolute/path/to/fixture` for full-photo/long-text pagination.
+Unusually long text is abbreviated with an explicit notice to preserve a one-page sheet.
+
 Run `php tests/matcher.php` and `php tests/no-send.php /absolute/path/to/instance`. `tests/http-smoke.ps1` runs the authenticated workflow against the local router; use `-KeepFixtures` to leave the example behind. With a second instance of the router on port `8316` serving the same disposable instance, run `tests/inquiry-transaction.ps1 -Maria <mariadb-client> -Database <fixture-database>` to exercise parallel submissions and a database-injected failure. `tests/mobile.mjs` runs a 390px Chromium check against a disposable Edge/Chromium profile with remote debugging bound to loopback port `9339`. The Chromium check does not replace real iPhone testing.
 
 In **Eli CRM → Overview**, load the FAKE fixtures as admin. Sign in as the synthetic approver and:

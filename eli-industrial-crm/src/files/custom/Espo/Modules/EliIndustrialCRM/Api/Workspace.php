@@ -25,6 +25,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\LeasePreview;
 use Espo\Modules\EliIndustrialCRM\Tools\MigrationImport;
 use Espo\Modules\EliIndustrialCRM\Tools\Records;
 use Espo\Modules\EliIndustrialCRM\Tools\ReportPdf;
+use Espo\Modules\EliIndustrialCRM\Tools\PropertySheet;
 use Espo\Modules\EliIndustrialCRM\Tools\Reports;
 use Espo\Modules\EliIndustrialCRM\Tools\Showings;
 use Espo\Modules\EliIndustrialCRM\Tools\QuickLog;
@@ -46,6 +47,7 @@ final class Workspace implements Action
         private Assistant $assistant,
         private BusselAi $busselAi,
         private ReportPdf $pdf,
+        private PropertySheet $propertySheet,
         private LeaseExpiry $leaseExpiry,
         private LeasePreview $leasePreview,
         private Inventory $inventory,
@@ -113,6 +115,7 @@ final class Workspace implements Action
                 'assistant-ai' => $this->busselAi->reply($input),
                 'assistant-preview' => $this->assistant->preview($input),
                 'assistant-apply' => $this->assistant->apply($input),
+                'report-packet' => $this->reportPacket($input),
                 default => throw new BadRequest('Unknown workspace action.'),
             };
         }
@@ -285,10 +288,37 @@ final class Workspace implements Action
     private function reportPdf(Request $request, string $id): array
     {
         $kind = $request->getQueryParam('kind') ?? '';
+        if ($kind === 'property') {
+            return ['pdf' => base64_encode($this->pdf->sheets([$this->propertySheet->data($id)]))];
+        }
         $report = $this->reports->run($kind, $id);
         if (!empty($report['hasMissing']) && $request->getQueryParam('confirmMissing') !== '1') {
             throw new BadRequest('Some specifications are not entered. Confirm before downloading this report.');
         }
         return ['pdf' => base64_encode($this->pdf->render($report))];
+    }
+
+    private function reportPacket(array $input): array
+    {
+        $requirementId = $this->id($input, 'requirementId');
+        $ids = $input['propertyIds'] ?? null;
+        if (!is_array($ids) || !array_is_list($ids) || !$ids || count($ids) > 10 ||
+            count(array_unique($ids, SORT_REGULAR)) !== count($ids)) {
+            throw new BadRequest('Select between one and ten different matched properties.');
+        }
+        foreach ($ids as $id) {
+            if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id)) {
+                throw new BadRequest('Select valid properties.');
+            }
+        }
+        $result = $this->matching->find($requirementId);
+        $eligible = array_column($result['matches'], 'id');
+        if ($result['missingCriteria'] || array_diff($ids, $eligible)) {
+            throw new BadRequest('The selection no longer matches this requirement. Run the matcher again.');
+        }
+        $this->records->requireFields('RealEstateRequest', ['name']);
+        $requirement = $this->records->read('RealEstateRequest', $requirementId);
+        $sheets = array_map($this->propertySheet->data(...), $ids);
+        return ['pdf' => base64_encode($this->pdf->sheets($sheets, (string) $requirement->get('name')))];
     }
 }

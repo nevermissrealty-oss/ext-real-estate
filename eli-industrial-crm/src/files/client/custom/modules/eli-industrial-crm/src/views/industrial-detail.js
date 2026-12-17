@@ -7,8 +7,11 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
             super.setup();
             if (this.model.entityType === 'RealEstateRequest') {
                 this.addButton({name: 'runMatcher', text: 'Run matcher', style: 'primary'});
-            } else if (this.getAcl().checkScope('Meeting', 'create')) {
-                this.addButton({name: 'recordShowing', text: 'Record showing'});
+            } else {
+                this.addButton({name: 'downloadSpecSheet', text: 'PDF spec sheet'});
+                if (this.getAcl().checkScope('Meeting', 'create')) {
+                    this.addButton({name: 'recordShowing', text: 'Record showing'});
+                }
             }
             this.listenTo(this.model, 'change', () => this.renderMetrics());
         }
@@ -85,6 +88,23 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
 
         actionRunMatcher() {
             this.getRouter().navigate('#EliWorkspace/match/id=' + this.model.id, {trigger: true});
+        }
+
+        async actionDownloadSpecSheet() {
+            try {
+                Espo.Ui.notify('Preparing PDF…');
+                const {pdf} = await Espo.Ajax.getRequest('EliWorkspace/report-pdf', {kind: 'property', id: this.model.id});
+                const bytes = Uint8Array.from(atob(pdf), character => character.charCodeAt(0));
+                const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'property-spec-sheet.pdf';
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                Espo.Ui.notify(false);
+            } catch {
+                Espo.Ui.notify('The spec sheet could not be prepared.', 'error');
+            }
         }
 
         actionRecordShowing() {
