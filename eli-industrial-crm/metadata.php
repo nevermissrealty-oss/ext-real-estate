@@ -315,6 +315,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'Account') {
         $translation['labels']['Create Account'] = 'Create Company';
+        $translation['fields']['billingAddressCity'] = 'Town';
     }
     if (in_array($scope, ['Contact', 'RealEstateProperty', 'Opportunity', 'Meeting'], true)) {
         $translation['fields']['account'] = 'Company';
@@ -412,15 +413,14 @@ foreach ([
     'RealEstateRequest' => ['name', 'propertyType', 'eliTransaction', 'eliMinSf', 'eliMaxSf', 'eliClearHeight', 'eliDocks',
         'eliDriveIns', 'eliTowns', 'status', 'eliMatchCount'],
     'Opportunity' => ['name', 'eliPipeline', 'eliStage', 'amount', 'eliCommissionAmount', 'closeDate', 'eliNextStep', 'property', 'request'],
-    'Account' => ['name', 'eliRole', 'phoneNumber', 'emailAddress', 'billingAddress',
-        'eliPropertyCount', 'eliPrimaryContactCount', 'eliContactCompleteness'],
-    'Contact' => ['name', 'eliRole', 'account', 'phoneNumber', 'emailAddress', 'eliContactCompleteness'],
+    'Account' => ['name', 'eliRole', 'phoneNumber', 'emailAddress', 'billingAddressCity'],
+    'Contact' => ['name', 'account', 'phoneNumber', 'emailAddress', 'eliRole'],
     'EliLease' => ['name', 'property', 'tenantLegalName', 'tenantContactName', 'endsOn'],
 ] as $scope => $fields) {
     $list = array_map(static fn ($field) =>
         $field === 'name' ? ['name' => 'name', 'link' => true, 'width' => 24] : ['name' => $field], $fields);
     $write("layouts/$scope/list", $list);
-    if (in_array($scope, ['Account', 'RealEstateRequest'], true)) {
+    if (in_array($scope, ['Account', 'Contact', 'RealEstateRequest'], true)) {
         $write("layouts/$scope/listSmall", $list);
     }
 }

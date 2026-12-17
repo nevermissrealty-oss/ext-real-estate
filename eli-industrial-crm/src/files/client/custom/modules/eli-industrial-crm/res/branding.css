@@ -568,3 +568,31 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
 [data-eli-section] [hidden] { display: none !important; }
 .eli-property-jumps.is-fixed { position: fixed; top: 0; }
 .eli-section-toggle { float: left; }
+
+/* Company and contact lists keep complete values on one line. */
+#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) { overflow-x: auto; }
+#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) table {
+    width: max-content;
+    min-width: 100%;
+    table-layout: auto;
+}
+#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) :is(th, td) {
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: normal;
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) :is(th, td)[data-name] {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) td :is(.field, .cell-value, a, span) {
+    max-width: none;
+    overflow: visible;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-overflow: clip;
+}
