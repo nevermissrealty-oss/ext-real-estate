@@ -39,6 +39,7 @@ final class OpportunityPipelines implements Action
     {
         $deals = $review = [];
         $amount = $this->acl->checkField(self::SCOPE, 'amount');
+        $nextStep = $this->acl->checkField(self::SCOPE, 'eliNextStep');
         $editStage = $this->acl->checkField(self::SCOPE, 'eliStage', 'edit');
         foreach ($this->records->visible(self::SCOPE) as $deal) {
             $pipeline = $deal->get('eliPipeline');
@@ -47,6 +48,7 @@ final class OpportunityPipelines implements Action
             $row = ['id' => $deal->getId(), 'name' => $deal->get('name'),
                 'pipeline' => $pipeline, 'stage' => $stage, 'amount' => $amount ? $deal->get('amount') : null,
                 'currency' => $amount ? $deal->get('amountCurrency') : null,
+                'nextStep' => $nextStep ? $deal->get('eliNextStep') : null,
                 'canMove' => $valid && $editStage && $this->acl->checkEntityEdit($deal)];
             if ($valid) $deals[] = $row; else $review[] = $row;
         }

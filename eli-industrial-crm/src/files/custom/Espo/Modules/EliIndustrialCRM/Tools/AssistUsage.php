@@ -26,7 +26,8 @@ final class AssistUsage
             }
             $result[$period] = $totals + [
                 'requestCap' => $this->limit('ELI_AI_' . strtoupper($period) . '_REQUEST_CAP', $period === 'daily' ? 50 : 500),
-                'spendCap' => $this->limit('ELI_AI_' . strtoupper($period) . '_SPEND_CAP', $period === 'daily' ? 2 : 10),
+                'spendCap' => $period === 'monthly' ? min(2.0, $this->limit('ELI_AI_MONTHLY_SPEND_CAP', 2)) :
+                    $this->limit('ELI_AI_DAILY_SPEND_CAP', 2),
             ];
         }
         return $result + ['perUserDailyCap' => $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)];
@@ -48,7 +49,7 @@ final class AssistUsage
             $reservation = $this->estimate(32000 * $attempts, 2048 * $attempts);
             foreach ([
                 ['Y-m-d', 'ELI_AI_DAILY_REQUEST_CAP', 50, 'ELI_AI_DAILY_SPEND_CAP', 2],
-                ['Y-m-01', 'ELI_AI_MONTHLY_REQUEST_CAP', 500, 'ELI_AI_MONTHLY_SPEND_CAP', 10],
+                ['Y-m-01', 'ELI_AI_MONTHLY_REQUEST_CAP', 500, 'ELI_AI_MONTHLY_SPEND_CAP', 2],
             ] as [$date, $countVar, $count, $spendVar, $spend]) {
                 $rows = $repo->where(['startedAt>=' => gmdate($date) . ' 00:00:00'])->find();
                 $total = $requests = 0;
@@ -56,7 +57,9 @@ final class AssistUsage
                     $requests++;
                     $total += $row->get('estimatedCost');
                 }
-                if ($requests >= $this->limit($countVar, $count) || $total + $reservation > $this->limit($spendVar, $spend)) {
+                $spendLimit = $this->limit($spendVar, $spend);
+                if ($spendVar === 'ELI_AI_MONTHLY_SPEND_CAP') $spendLimit = min(2.0, $spendLimit);
+                if ($requests >= $this->limit($countVar, $count) || $total + $reservation > $spendLimit) {
                     return null;
                 }
             }

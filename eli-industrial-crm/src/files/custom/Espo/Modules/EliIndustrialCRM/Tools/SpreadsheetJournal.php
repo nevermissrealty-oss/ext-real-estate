@@ -13,7 +13,7 @@ use PDO;
 final class SpreadsheetJournal
 {
     private const TABLES = [
-        'Account' => 'account', 'Contact' => 'contact', 'RealEstateProperty' => 'real_estate_property',
+        'Account' => 'account', 'Contact' => 'contact', 'Lead' => 'lead', 'RealEstateProperty' => 'real_estate_property',
         'RealEstateRequest' => 'real_estate_request', 'EliListing' => 'eli_listing',
         'Opportunity' => 'opportunity', 'Task' => 'task', 'EliNote' => 'eli_note',
     ];

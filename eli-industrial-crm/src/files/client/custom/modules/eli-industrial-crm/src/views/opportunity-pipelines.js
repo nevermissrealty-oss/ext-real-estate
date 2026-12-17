@@ -138,7 +138,9 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
 
         card(deal) {
             const card = node('article', null, 'ep-card');
-            card.append(link(deal), node('p', 'Amount: ' + money(deal)));
+            card.append(link(deal));
+            if (deal.amount != null && deal.amount !== '') card.append(node('p', 'Amount: ' + money(deal)));
+            else card.append(node('p', deal.nextStep ? 'Next step: ' + deal.nextStep : 'Amount not entered'));
             if (!deal.canMove) return card;
             card.draggable = true;
             card.ondragstart = event => {
@@ -154,7 +156,13 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
             control.append(placeholder, ...this.pipelines[deal.pipeline].filter(stage => stage !== deal.stage)
                 .map(stage => node('option', stage)));
             control.onchange = () => {
-                if (control.value) this.move(deal, control.value);
+                if (!control.value) return;
+                if (!window.confirm(`Move ${deal.name || 'this opportunity'} from ${deal.stage} to ${control.value}?`)) {
+                    control.value = '';
+                    this.status.textContent = 'Move canceled.';
+                    return;
+                }
+                this.move(deal, control.value);
             };
             card.append(control);
             return card;

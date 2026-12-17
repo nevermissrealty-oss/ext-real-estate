@@ -13,7 +13,7 @@ final class DealStage
             'Property tour scheduled', 'Property tour completed', 'LOI submitted', 'Negotiations', 'Contract', 'Closed', 'Lost'],
         self::LANDLORD => ['New owner prospect', 'Initial contact', 'Property information received', 'Valuation completed',
             'Listing proposal', 'Listing agreement', 'Property marketed', 'Inquiries received', 'Offers received',
-            'Negotiations', 'Contract', 'Closed'],
+            'Negotiations', 'Contract', 'Closed', 'Lost'],
     ];
     public const TERMINAL = ['Closed', 'Lost'];
 

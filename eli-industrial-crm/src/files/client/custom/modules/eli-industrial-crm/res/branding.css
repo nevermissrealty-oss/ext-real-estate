@@ -429,8 +429,9 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
 
     #navbar.eli-sidebar .navbar ul.tabs {
         height: calc(100dvh - var(--navbar-header-height) - var(--eli-nav-footer)) !important;
-        overflow-y: auto;
+        overflow-y: auto !important;
         overflow-x: hidden;
+        overscroll-behavior: contain;
         scrollbar-width: thin;
         scrollbar-color: #607b95 transparent;
         padding-bottom: 6px;
@@ -517,6 +518,7 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
     #navbar.eli-sidebar .navbar-body.in {
         max-height: calc(100dvh - var(--navbar-height));
         overflow-y: auto;
+        overscroll-behavior: contain;
         scrollbar-width: thin;
         scrollbar-color: #607b95 transparent;
     }
@@ -596,3 +598,6 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
     word-break: normal;
     text-overflow: clip;
 }
+/* Do not offer the importer until its existing server-side access check succeeds. */
+#navbar a[href="#EliSpreadsheetImport"] { display: none !important; }
+#navbar.eli-import-allowed a[href="#EliSpreadsheetImport"] { display: flex !important; }
