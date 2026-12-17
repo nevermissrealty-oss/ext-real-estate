@@ -1268,7 +1268,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             };
             kind.onchange = () => refresh().catch(error => this.notice(this.errorMessage(error), true));
             await refresh();
-            card.append(this.button('Preview report', async () => {
+            const preview = this.button('Preview report', async () => {
                 const id = record.querySelector('select')?.value ?? '';
                 const reportKind = kind.value;
                 if (kinds[reportKind][1] && !id) throw new Error('Select a record.');
@@ -1298,6 +1298,9 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 const wrap = element('div', null, 'eli-table');
                 wrap.append(table);
                 const actions = element('div', null, 'eli-actions');
+                if (reportKind === 'missing') {
+                    actions.append(this.button('Refresh report', () => preview.click()));
+                }
                 const confirmMissing = () => !result.hasMissing ||
                     window.confirm('This spec sheet has fields marked Not entered. Continue anyway?');
                 actions.append(this.button('Download CSV', () => this.download(result)));
@@ -1320,7 +1323,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     rail.append(element('p', 'Client-safe preview. Commission, ownership, and broker details are excluded.'));
                 }
                 output.replaceChildren(sheet, rail);
-            }, true, output));
+            }, true, output);
+            card.append(preview);
             parent.append(this.pageHeading('Reports / Spec sheets', 'Reports',
                 'Preview and review your report before printing or exporting.'), card, output);
         }
