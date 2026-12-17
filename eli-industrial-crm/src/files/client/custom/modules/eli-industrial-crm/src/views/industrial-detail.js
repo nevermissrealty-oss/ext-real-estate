@@ -16,6 +16,25 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
         afterRender() {
             super.afterRender();
             this.renderMetrics();
+            this.missingObserver?.disconnect();
+            if (this.model.entityType === 'RealEstateProperty') {
+                const grid = this.el?.querySelector('.record-grid');
+                if (grid) {
+                    const labelMissing = () => {
+                        for (const item of grid.querySelectorAll('.field > .none-value')) {
+                            if (item.textContent !== 'Missing') item.textContent = 'Missing';
+                        }
+                    };
+                    labelMissing();
+                    this.missingObserver = new MutationObserver(labelMissing);
+                    this.missingObserver.observe(grid, {childList: true, subtree: true});
+                }
+            }
+        }
+
+        remove() {
+            this.missingObserver?.disconnect();
+            return super.remove();
         }
 
         renderMetrics() {
@@ -40,7 +59,7 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
                 ['Available area', unit('eliAvailableSf', ' SF'), ['eliAvailableSf']],
                 ['Clear height', unit('eliClearHeight', ' ft'), ['eliClearHeight']],
                 ['Loading', `${unit('eliDocks', ' docks')} / ${unit('eliDriveIns', ' drive-ins')}`, ['eliDocks', 'eliDriveIns']],
-                [sale ? 'Asking price' : 'Asking rent', price == null ? 'Not entered' : dollars.format(price) + basis,
+                [sale ? 'Asking price' : 'Asking rent', price == null ? 'Missing' : dollars.format(price) + basis,
                     sale ? ['eliOffering', 'eliSaleTotal', 'eliSalePerSf'] : ['eliOffering', 'eliAskingRent', 'eliRentBasis']],
             ] : [
                 ['Transaction', value('eliTransaction') || 'Missing', ['eliTransaction']],

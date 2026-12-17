@@ -225,6 +225,9 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
                 [addCompany] = field('Create a new company', 'newCompany');
                 const toggle = addCompany.querySelector('input');
                 toggle.type = 'checkbox';
+                toggle.classList.remove('form-control');
+                addCompany.classList.add('ql-checkbox');
+                addCompany.prepend(toggle);
                 [companyName] = field('New company name', 'companyName');
                 companyName.hidden = true;
                 toggle.onchange = () => {

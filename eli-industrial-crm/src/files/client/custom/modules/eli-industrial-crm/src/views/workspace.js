@@ -30,6 +30,13 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             for (const button of this.el.querySelectorAll('[data-panel]')) {
                 button.onclick = () => {
                     this.options.recordId = null;
+                    const routes = {overview: '#EliWorkspace', inquiry: '#EliWorkspace/inquiry',
+                        matcher: '#EliWorkspace/match', showing: '#EliWorkspace/showing',
+                        queue: '#EliWorkspace/queue', reports: '#EliReports', askAi: '#EliAssistant'};
+                    if (routes[button.dataset.panel] && window.location.hash !== routes[button.dataset.panel]) {
+                        this.getRouter().navigate(routes[button.dataset.panel], {trigger: true});
+                        return;
+                    }
                     this.openPanel(button.dataset.panel);
                 };
             }
@@ -185,7 +192,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             }
             card.append(actions);
             parent.append(card);
-            if (summary.fixtureCount === null) return;
+            if (!summary.fixtureControls || summary.fixtureCount === null) return;
 
             const data = element('details', null, 'eli-card');
             data.append(element('summary', 'Demo Tools · Admin only'));
@@ -210,7 +217,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
         }
 
         async inquiry(parent) {
-            const card = this.card('Record a FAKE listing inquiry');
+            const card = this.card('Record a listing inquiry');
             const listing = await this.picker(card, 'Listing', 'EliListing');
             const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest');
             const recipient = await this.picker(card, 'Contact', 'Contact', true);
@@ -905,7 +912,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             if (this.options.recordId) picker.value = this.options.recordId;
             const output = element('div', null, 'eli-panel');
             output.append(element('p', 'Choose a requirement and run the matcher to review property fit.', 'eli-empty'));
-            card.append(this.button('Find matching properties', async () => {
+            const run = this.button('Find matching properties', async () => {
                 if (!picker.value) throw new Error('Select a requirement.');
                 const requirementId = picker.value;
                 const result = await this.get('matches', {id: requirementId});
@@ -915,9 +922,11 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     return;
                 }
                 this.renderMatches(output, result, requirementId);
-            }, true));
+            }, true);
+            card.append(run);
             parent.append(this.pageHeading('Requirements / Matcher', 'Match requirements',
                 'Hard filters first. Verified price is used only after fit.'), card, output);
+            if (this.options.recordId && picker.value === this.options.recordId) run.click();
         }
 
         async showing(parent) {
