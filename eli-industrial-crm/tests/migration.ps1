@@ -71,8 +71,17 @@ foreach ($source in @('ghl', 'salesforce')) {
             }
         }
     }
-    $batch = Call 'EliWorkspace/import-batches' $null | Where-Object {$earlierBatches -notcontains $_.id}
-    if (!$batch.id -or $batch.count -ne 4) { throw "$source synthetic batch history is wrong" }
+    $newBatches = @(Call 'EliWorkspace/import-batches' $null | Where-Object {$earlierBatches -notcontains $_.id})
+    if ($newBatches.Count -ne 1) {
+        throw "$source expected exactly one new synthetic batch; found $($newBatches.Count). Use an isolated fixture without concurrent imports."
+    }
+    $batch = $newBatches[0]
+    # Read the JSON property explicitly: a PowerShell array's Count is its length,
+    # not the count property of its member batches.
+    $recordCount = $batch.PSObject.Properties['count'].Value
+    if (!$batch.id -or $recordCount -ne 4) {
+        throw "$source synthetic batch history is wrong: expected 4 created records, got $recordCount"
+    }
     Call 'EliWorkspace/import-undo' @{id=$batch.id; confirmation='invalid'} -Expected 403
     $null = Call 'EliWorkspace/import-undo' @{id=$batch.id; confirmation='UNDO FAKE IMPORT'}
     $undone = Call 'EliWorkspace/import-preview' $payload
