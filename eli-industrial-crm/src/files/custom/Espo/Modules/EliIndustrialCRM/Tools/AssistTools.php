@@ -38,6 +38,7 @@ final class AssistTools
     private const TOOLS = [
         'search' => ['Search records; extract only meaningful name/address/city words and explicit filters.',
             ['scope', 'query', 'status', 'dealType', 'propertyType', 'minDocks', 'minSf', 'minHeight', 'minDriveIns']],
+        'geocode' => ['Explain why a property is or is not pinned. Extract only the property name or address.', ['query']],
         'match' => ['Find or explain eligibility. Extract the requirement name in query and the property name in property.',
             ['query', 'property']],
         'history' => ['Look up activity for a specific contact, company or property. Extract the name only.', ['query', 'scope']],
@@ -82,6 +83,7 @@ final class AssistTools
         }
         return match ($tool) {
             'search' => $this->lookup($args),
+            'geocode' => $this->geocode($args['query'] ?? ''),
             'match' => $this->match($args, $context),
             'history' => $this->history($args),
             'leases' => $this->leaseDates(min(24, $args['months'] ?? 8)),
@@ -147,6 +149,28 @@ final class AssistTools
                     fn (Entity $row) => $this->present($scope, $row), array_slice($hits, 0, 10))];
         }
         return $hits[0];
+    }
+
+    private function geocode(string $query): array
+    {
+        $property = $this->resolve('property', $query);
+        if (is_array($property)) return $property;
+
+        $facts = [];
+        foreach (['addressStreet' => 'Street', 'addressCity' => 'City', 'addressState' => 'State',
+            'eliGeocodeStatus' => 'Geocode status', 'eliGeocodeSource' => 'Pin source'] as $field => $label) {
+            $value = trim((string) $this->value('property', $property, $field));
+            $facts[$label] = $value !== '' ? $value : 'Missing or unavailable';
+        }
+        $latitude = $this->value('property', $property, 'eliLatitude');
+        $longitude = $this->value('property', $property, 'eliLongitude');
+        $message = match (true) {
+            PropertyLocation::valid($latitude, $longitude) => 'This property has a saved map pin.',
+            str_starts_with($facts['Geocode status'], 'Missing') &&
+                $facts['Geocode status'] !== 'Missing or unavailable' => $facts['Geocode status'],
+            default => 'The CRM does not show a valid pin or a recorded reason. Check the address and retry geocoding.',
+        };
+        return ['kind' => 'records', 'message' => $message, 'records' => [$this->present('property', $property, $facts)]];
     }
 
     private function lookup(array $args): array

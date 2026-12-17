@@ -372,7 +372,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
                     'eliDivisibleMax', ...array_keys($specs)],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
                     'eliSaleBasis', 'eliTaxCam', 'eliTaxCamBasis', 'eliListingExpires', 'eliAvailableOn', 'eliLeaseTerms', 'eliCallBroker'],
-                'Map location' => ['eliLatitude', 'eliLongitude', 'eliGeocodeStatus', 'eliGeocodeSource', 'eliGeocodedAt'],
+                'Geocoding' => ['eliGeocodeStatus', 'eliGeocodeSource', 'eliGeocodedAt'],
             ],
             'RealEstateRequest' => [
                 'Overview' => ['name', 'eliTransaction', 'propertyType', 'status', 'eliCompany', 'contact', 'eliMatchCount'],

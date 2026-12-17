@@ -192,6 +192,7 @@ final class SpreadsheetImport
 
     private function writeRow(string $scope, string $batch, array $row, ?Entity $entry): void
     {
+        $options = $scope === 'RealEstateProperty' ? ['silent' => true] : self::SAVE;
         $entry ??= $this->entry($scope, $batch, $row['line']);
         if ($row['action'] === 'update') {
             $target = $this->records->read($scope, $row['target']);
@@ -199,17 +200,13 @@ final class SpreadsheetImport
             if ($scope === 'Opportunity' && isset($changes['eliPipeline'])) {
                 $changes['eliStagePipeline'] = $row['values']['eliPipeline'];
             }
-            if ($scope === 'RealEstateProperty' && array_intersect(array_keys($changes), ['addressStreet', 'addressCity', 'addressState', 'addressPostalCode'])) {
-                $changes += ['eliLatitude' => null, 'eliLongitude' => null, 'eliGeocodedAt' => null,
-                    'eliGeocodeSource' => null, 'eliGeocodeStatus' => 'Missing — address changed'];
-            }
             $target->set($changes);
-            $this->entities->saveEntity($target, self::SAVE);
+            $this->entities->saveEntity($target, $options);
         } else {
             $values = $row['values'] + $row['links'];
             $contact = $values['@contact'] ?? null;
             unset($values['@contact']);
-            $target = $this->records->save($scope, $values, options: self::SAVE);
+            $target = $this->records->save($scope, $values, options: $options);
             if ($contact) {
                 $this->entities->getRDBRepository($scope)->getRelation($target, 'contacts')->relateById($contact);
             }

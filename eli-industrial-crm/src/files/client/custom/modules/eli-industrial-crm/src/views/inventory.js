@@ -153,6 +153,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             }
             if (this.canGeocode) {
                 const retry = button('Geocode missing', async () => {
+                    if (!window.confirm('Look up addresses for properties without a map pin?')) return;
                     retry.disabled = true;
                     this.notice.textContent = 'Looking up missing coordinates…';
                     const totals = {located: 0, noMatch: 0, error: 0, incomplete: 0, skipped: 0};
@@ -331,6 +332,13 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 body.append(title, stats(row), pricing);
                 const location = node('span', rules.location(row) ? 'Pin #' + ++pin : 'No map location yet', 'ei-location');
                 if (row.eliGeocodeStatus) location.title = row.eliGeocodeStatus;
+                if (row.eliGeocodeStatus && !rules.location(row)) location.textContent += ' · ' + row.eliGeocodeStatus;
+                const acl = this.getAcl();
+                if (this.map.map && acl.checkScope('RealEstateProperty', 'edit') &&
+                    acl.checkField('RealEstateProperty', 'eliLatitude', 'edit') &&
+                    acl.checkField('RealEstateProperty', 'eliLongitude', 'edit')) {
+                    pricing.append(button('Place pin on map', () => this.placePin(row)));
+                }
                 item.append(body, location);
                 item.onclick = event => {
                     if (!event.target.closest('a, button')) this.select(row);
@@ -338,6 +346,33 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 item.dataset.property = row.id;
                 this.list.append(item);
             }
+        }
+
+        placePin(row) {
+            const map = this.map.map;
+            if (!map || !window.confirm('Place a manual pin for ' + address(row) + '? Select its exact location on the map.')) return;
+            if (this.pendingPin) map.off('click', this.pendingPin);
+            this.notice.textContent = 'Select the exact property location on the map.';
+            this.pendingPin = async ({latlng}) => {
+                this.pendingPin = null;
+                if (!window.confirm('Save this map location for ' + address(row) + '?')) {
+                    this.notice.textContent = 'Pin placement cancelled.';
+                    return;
+                }
+                try {
+                    await Espo.Ajax.putRequest('RealEstateProperty/' + encodeURIComponent(row.id),
+                        {eliLatitude: latlng.lat, eliLongitude: latlng.lng});
+                    const updated = await Espo.Ajax.getRequest('EliWorkspace/inventory');
+                    if (!this.el?.isConnected) return;
+                    this.rows = updated.properties;
+                    this.selected = row.id;
+                    this.updateInventory();
+                    this.notice.textContent = 'Manual pin saved.';
+                } catch {
+                    this.notice.textContent = 'Could not save or refresh the pin. Reload the property to check its location.';
+                }
+            };
+            map.once('click', this.pendingPin);
         }
 
         select(row) {

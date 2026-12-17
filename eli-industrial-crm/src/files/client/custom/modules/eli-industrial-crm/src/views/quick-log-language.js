@@ -48,8 +48,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             this.status.setAttribute('role', 'status');
             container.append(el('h2', 'Log in your own words'), this.status);
             this.inputBox = el('form');
-            this.input = field(this.inputBox, 'Type or dictate an activity', '', null, 'textarea');
-            this.input.rows = 3;
+            this.input = field(this.inputBox, 'Type or dictate an activity');
             this.input.maxLength = 1500;
             this.input.placeholder = 'Showed 30 Lake Drive to Acme, interested';
             this.previewButton = button('Review activity', () => this.parse(), true);
@@ -72,9 +71,11 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             // Hide the unavailable AI composer on initial load, but never hide text
             // already entered before a provider or network failure.
             this.inputBox.hidden = !this.input.value.trim();
-            const manual = this.container.closest('.eli-quick-log')?.querySelector('.ql-form textarea[name=notes]');
+            const details = this.container.closest('.eli-quick-log')?.querySelector('.ql-manual');
+            const manual = details?.querySelector('textarea[name=notes]');
             if (manual && this.input.value.trim()) {
                 const useManual = button('Use text in manual Quick Log', () => {
+                    details.open = true;
                     manual.value = this.input.value;
                     manual.dispatchEvent(new Event('input', {bubbles: true}));
                     manual.focus();
@@ -125,7 +126,12 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             form.append(el('h3', saved ? 'Edit saved activity' : 'Review activity'),
                 el('blockquote', original, 'ql-original'), error);
             const pair = el('div', null, 'ql-language-grid');
-            form.append(pair);
+            const confirmation = el('p', '', 'ql-compact-summary');
+            confirmation.setAttribute('aria-live', 'polite');
+            const details = el('details');
+            details.open = true;
+            details.append(el('summary', 'Edit details'), pair);
+            form.append(confirmation, details);
             const date = field(pair, 'Date', saved?.loggedOn ?? facts.date, null, 'date');
             const type = field(pair, 'Activity type', saved?.communicationType ?? facts.type,
                 ['Call', 'Email', 'Showing', 'Text', 'Note'].map(v => [v, v]));
@@ -179,10 +185,10 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             const opportunity = field(pair, 'Opportunity', '', [['', 'None']]);
             const requirement = field(pair, 'Requirement', '', [['', 'None']]);
             const clearRequirementSearch = requirementSearch(requirement);
-            const notes = field(form, 'Notes', saved?.notes ?? original, null, 'textarea');
+            const notes = field(details, 'Notes', saved?.notes ?? original, null, 'textarea');
             notes.rows = 3;
             const effects = el('div', null, 'ql-language-effects');
-            form.append(effects);
+            details.append(effects);
             const effect = (title, on) => {
                 const section = el('div', null, 'ql-effect');
                 const label = el('label', null, 'ql-effect-toggle');
@@ -277,6 +283,18 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                         if (id === '__none' && choose) select.value = id;
                     }
                     if (statusLabel) statusLabel.textContent = 'Current status: ' + (context.status || 'Missing');
+                    const refreshSummary = () => {
+                        confirmation.textContent = [type.value, ...['contact', 'company', 'property']
+                            .filter(kind => selected(kind)).map(kind => selectors[kind].selectedOptions[0]?.textContent),
+                            followUp.value ? 'Follow up ' + followUp.value : 'No follow-up date'].filter(Boolean).join(' · ');
+                    };
+                    details.oninput = refreshSummary;
+                    refreshSummary();
+                    if (initial && !saved && !facts.change &&
+                        !Object.values(preview.links).some(link => ['ambiguous', 'none'].includes(link.state)) &&
+                        [opportunity, requirement].every(select => select.value || select.options.length === 1)) {
+                        details.open = false;
+                    }
                 } catch {
                     resetOptions(opportunity, [], '', 'None');
                     resetOptions(requirement, [], '', 'None');
@@ -288,7 +306,8 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     }
                 }
             };
-            selectors.contact.onchange = selectors.property.onchange = () => refreshLinks();
+            selectors.contact.onchange = () => refreshLinks();
+            selectors.property.onchange = () => refreshLinks(false, true);
             opportunity.onchange = () => refreshLinks(false, true);
             this.output.replaceChildren(form);
             const save = button(saved ? 'Save changes' : 'Save activity', () => form.requestSubmit(), true);
@@ -335,6 +354,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                         await post('save', {...data, original, key: preview.key, proof: preview.proof, unresolved: preview.unresolved,
                             noLink: Object.keys(selectors).filter(kind => selectors[kind].value === '__none')});
                     this.input.value = '';
+                    this.input.dispatchEvent(new Event('input', {bubbles: true}));
                     this.success(result);
                 });
             };
