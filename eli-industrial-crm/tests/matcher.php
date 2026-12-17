@@ -89,6 +89,22 @@ $peapack = array_replace($edison, ['addressCity' => 'Peapack-Gladstone']);
 expect($evaluate(array_replace($cityList, ['eliTowns' => 'Peapack-Gladstone']), $peapack)['eligible'], 'A hyphen within a town name stays intact');
 
 $bayonne = array_replace($edison, ['addressCity' => 'Bayonne', 'eliCounty' => 'Hudson']);
+$woodbridge = array_replace($edison, ['addressCity' => 'Woodbridge', 'eliCounty' => 'Middlesex']);
+foreach (['Edison, NJ', ' EDISON , n.j. ', 'Edison, Middlesex County',
+    'Edison, Middlesex County, NJ', 'Edison, Middlesex Co., New Jersey'] as $text) {
+    $qualified = array_replace($cityList, ['eliTowns' => $text]);
+    expect($evaluate($qualified, $edison)['eligible'], "Qualified town matches: $text");
+    expect(!$evaluate($qualified, $woodbridge)['eligible'], "County qualifier does not broaden town: $text");
+}
+foreach (['NJ', 'N.J.', 'New Jersey', 'Middlesex County', 'Middlesex County, NJ'] as $text) {
+    $parsed = \Espo\Modules\EliIndustrialCRM\Tools\MatchLocation::parse($text);
+    expect(!$parsed['towns'] && $parsed['literal'] === null, "State or county is not a town: $text");
+}
+$multiword = array_replace($edison, ['addressCity' => 'West Orange', 'eliCounty' => 'Essex']);
+expect($evaluate(array_replace($cityList, ['eliTowns' => 'West Orange, Essex County, NJ']), $multiword)['eligible'],
+    'A multi-word town survives county and state qualifiers');
+expect($evaluate(array_replace($cityList, ['eliTowns' => 'Albany']), array_replace($edison, ['addressCity' => 'Albany', 'addressState' => 'NY']))['eligible'],
+    'Non-NJ literal towns retain their existing behavior');
 expect($hasReason($evaluate($cityList, $bayonne), 'failed', 'Town: Bayonne'), 'Wrong town fails with reason');
 expect($hasReason($evaluate($countyList, $bayonne), 'failed', 'County: Hudson'), 'Wrong county fails with reason');
 expect($hasReason($evaluate($cityList, array_replace($edison, ['addressCity' => ''])), 'missing', 'Town: Missing'), 'Blank city stays Missing');

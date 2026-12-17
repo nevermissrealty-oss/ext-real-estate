@@ -215,6 +215,8 @@ first two pairs to migrate and Showing to remain available for review.
 
 Enter specific towns or New Jersey counties on the Requirement. Lists separated by commas, slashes, dashes, or conjunctions count as alternatives. A regional label such as “Central New Jersey” can introduce concrete locations. A region alone, a blank location, and ambiguous combinations require review before anything can match. Use an explicit suffix for shared names such as “Middlesex County” or “Middlesex Borough.” A list made entirely of county names, such as “Middlesex / Somerset,” refers to counties.
 
+A single town followed by a comma and an explicit New Jersey county, optionally followed by NJ, is treated as that town with an address qualifier: “Edison, Middlesex County, NJ” does not match every town in Middlesex County. A county by itself remains a county requirement, and NJ alone is not a town.
+
 For county matching, the Property’s recorded county is the primary source. If it is blank and the Property’s state is New Jersey, the matcher can use its built-in table of common cities with an unambiguous county. When the table has no safe match, fill in the Property’s verified county. Town and county checks appear in the matcher evidence. Size, docks, clear height and other required specs remain hard gates, and blank divisibility still means the whole offered space.
 
 ### Property map coordinates

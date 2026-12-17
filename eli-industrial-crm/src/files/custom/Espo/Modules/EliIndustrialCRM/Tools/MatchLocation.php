@@ -58,6 +58,15 @@ final class MatchLocation
 
         $parts = preg_split('~[,;/|&\r\n–—]+|\s+-\s+|\s+\b(?:and|or)\b\s+~u', $text);
         $parts = array_values(array_filter(array_map(self::part(...), $parts), static fn ($part) => $part !== ''));
+        // A single town followed by a comma-qualified county is an address,
+        // not an instruction to match every town in that county.
+        if (count($parts) === 2 &&
+            preg_match('~^[^,;/|&\r\n–—]+,\s*[^,;/|&\r\n–—]+(?:,\s*(?:' . self::STATE . ')\s*)?$~uD', $text) &&
+            !preg_match('/\b(?:and|or)\b|\s+-\s+/u', $parts[0]) &&
+            !self::county($parts[0]) && self::county($parts[1]) &&
+            preg_match('/\s+(?:county|co\.?)$/uD', $parts[1])) {
+            array_pop($parts);
+        }
         $parts = array_merge(...array_map(static function ($part) {
             // Preserve hyphenated towns and split compact dashes only for recognizable alternatives.
             if (!str_contains($part, '-') || self::townCounties($part)) return [$part];
