@@ -366,6 +366,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $groups = match ($scope) {
             'RealEstateProperty' => [
                 'Overview' => ['name', 'address', 'type', 'eliOffering', 'status', 'eliMatchCount'],
+                'People' => ['account', 'contacts'],
                 'Industrial specifications' => ['eliAvailableSf', 'eliBuildingSf', 'eliDivisibility', 'eliDivisibleMin',
                     'eliDivisibleMax', ...array_keys($specs)],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
@@ -380,11 +381,12 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
             'Opportunity' => ['Pipeline' => ['eliPipeline', 'eliStage']],
             default => [],
         };
-        $remaining = array_diff($names, ['eliPriceDisplay', 'eliTownDisplay', 'eliAvailability', 'eliStagePipeline'], ...array_values($groups));
-        if ($scope === 'Opportunity') {
-            // Assignment fields are already shown in the standard sidebar.
-            $remaining = array_diff($remaining, ['assignedUser', 'teams']);
+        $excluded = ['eliPriceDisplay', 'eliTownDisplay', 'eliAvailability', 'eliStagePipeline'];
+        // Assignment fields are already shown in the standard sidebar.
+        if (in_array($scope, ['RealEstateProperty', 'Opportunity'], true)) {
+            $excluded = [...$excluded, 'assignedUser', 'teams'];
         }
+        $remaining = array_diff($names, $excluded, ...array_values($groups));
         if ($remaining) {
             $groups[$groups ? 'Record information' : 'Overview'] = array_values($remaining);
         }
@@ -656,7 +658,7 @@ $write('i18n/en_US/Global', [
 foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'matchingProperties'] as $scope => $panel) {
     $write("metadata/clientDefs/$scope", [
         'controller' => $scope === 'RealEstateProperty' ? 'eli-industrial-crm:controllers/inventory' : 'controllers/record',
-        'views' => ['detail' => 'views/detail', 'edit' => 'eli-industrial-crm:views/industrial-edit',
+        'views' => ['detail' => $scope === 'RealEstateProperty' ? 'eli-industrial-crm:views/property-detail' : 'views/detail', 'edit' => 'eli-industrial-crm:views/industrial-edit',
             'list' => 'eli-industrial-crm:views/industrial-list'],
         'recordViews' => ['detail' => 'eli-industrial-crm:views/industrial-detail'] +
             ($scope === 'RealEstateProperty' ? ['list' => 'eli-industrial-crm:views/property-list'] : []),

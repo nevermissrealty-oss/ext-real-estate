@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
+// Seed the normal fake data, then set ELI_PRIVATE_FIXTURE=1, ELI_FIXTURE_SITE,
+// ELI_TEST_PHP, ELI_FIXTURE_PORT and the synthetic credentials before running.
+// The helper verifies fixture provenance and exercises the real install migration.
 const port = Number(process.env.ELI_FIXTURE_PORT ?? 8354);
 const password = process.env.ELI_APPROVER_PASSWORD;
 assert.ok(password, 'Set the synthetic approver credential.');
@@ -13,6 +18,11 @@ async function api(path, body, method = body ? 'POST' : 'GET', expected = 200) {
     assert.equal(response.status, expected, path + ' ' + (response.headers.get('X-Status-Reason') || ''));
     if (expected === 200) return response.json();
 }
+assert.equal(process.env.ELI_PRIVATE_FIXTURE, '1', 'Use a disposable synthetic fixture only.');
+assert.ok(process.env.ELI_FIXTURE_SITE, 'Set ELI_FIXTURE_SITE to the disposable fixture installation.');
+assert.ok(process.env.ELI_TEST_PHP, 'Set ELI_TEST_PHP to the PHP launcher for the fixture.');
+execFileSync(process.env.ELI_TEST_PHP, [fileURLToPath(new URL('./opportunity-pipelines-fixture.php', import.meta.url)),
+    process.env.ELI_FIXTURE_SITE], {stdio: 'inherit'});
 const {user} = await api('App/user');
 const tenant = 'Tenant & Buyer Representation';
 const landlord = 'Landlord & Seller Representation';

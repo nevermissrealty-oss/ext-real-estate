@@ -1,0 +1,151 @@
+define('eli-industrial-crm:views/property-detail', ['views/detail'], Detail => {
+    const sections = [
+        ['Overview', 'Overview'], ['People', 'People'], ['Specs', 'Industrial specifications'],
+        ['Pricing', 'Pricing and terms'], ['Map', 'Map location'], ['Record Info', 'Record information'],
+        ['Stream', 'stream'], ['Quick Log', 'eliQuickActivities'], ['Listings', 'eliListings'],
+        ['Leases', 'eliLeases'], ['Opportunities', 'opportunities'], ['Documents', 'documents'],
+        ['Activities', 'activities'], ['History', 'history'], ['Tasks', 'tasks'],
+    ];
+    const folded = new Set(['Map', 'Record Info', 'Stream', 'Listings', 'Leases', 'Documents', 'History', 'Tasks']);
+    return class extends Detail {
+        afterRender() {
+            super.afterRender();
+            this.jumpObserver?.disconnect();
+            if (this.jumpScroll) window.removeEventListener('scroll', this.jumpScroll);
+            this.jumpScroll = () => this.updateJumpPosition();
+            window.addEventListener('scroll', this.jumpScroll, {passive: true});
+            this.jumpObserver = new MutationObserver(() => this.setupPropertySections());
+            this.jumpObserver.observe(this.el, {childList: true, subtree: true});
+            this.setupPropertySections();
+        }
+        onRemove() {
+            this.jumpObserver?.disconnect();
+            if (this.jumpScroll) window.removeEventListener('scroll', this.jumpScroll);
+            super.onRemove();
+        }
+        updateJumpPosition() {
+            const metrics = this.el.querySelector('.eli-record-metrics');
+            const nav = this.el.querySelector('.eli-property-jumps');
+            const grid = this.el.querySelector('.record-grid');
+            if (!metrics || !nav || !grid) return;
+            const fixed = metrics.getBoundingClientRect().bottom < 0;
+            const rect = grid.getBoundingClientRect();
+            nav.classList.toggle('is-fixed', fixed);
+            nav.style.left = fixed ? `${rect.left}px` : '';
+            nav.style.width = fixed ? `${rect.width}px` : '';
+        }
+        setupPropertySections() {
+            const metrics = this.el.querySelector('.eli-record-metrics');
+            if (!metrics) return;
+            if (!this.el.querySelector('.eli-property-jumps')) {
+                const nav = document.createElement('nav');
+                nav.className = 'eli-property-jumps';
+                nav.setAttribute('aria-label', 'Property sections');
+                for (const [name] of sections) {
+                    const button = document.createElement('button');
+                    button.type = 'button'; button.textContent = name;
+                    button.addEventListener('click', () => {
+                        const panel = this.el.querySelector(`[data-eli-section="${name}"]`);
+                        if (!panel) { Espo.Ui.error(`${name} is not available for this record.`); return; }
+                        panel.dataset.eliUserToggled = '1';
+                        this.setSectionOpen(panel, true);
+                        panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+                    });
+                    nav.append(button);
+                }
+                metrics.after(nav);
+                this.updateJumpPosition();
+            }
+            for (const [name, key] of sections) {
+                const panel = [...this.el.querySelectorAll('.panel.headered')].find(p =>
+                    p.dataset.name === key || p.querySelector(':scope > .panel-heading .panel-title')?.textContent.trim() === key);
+                if (!panel) continue;
+                if (panel.dataset.eliSection) {
+                    if (folded.has(name) && !['Map', 'Record Info'].includes(name) && !panel.dataset.eliUserToggled && panel.querySelector(':scope > .panel-body')?.hidden &&
+                        panel.querySelector('tbody tr[data-id], .stream-record')) this.setSectionOpen(panel, true);
+                    continue;
+                }
+                panel.dataset.eliSection = name;
+                const heading = panel.querySelector(':scope > .panel-heading');
+                const body = panel.querySelector(':scope > .panel-body');
+                if (!heading || !body) continue;
+                const toggle = document.createElement('button');
+                toggle.type = 'button'; toggle.className = 'eli-section-toggle';
+                toggle.addEventListener('click', () => {
+                    panel.dataset.eliUserToggled = '1';
+                    this.setSectionOpen(panel, body.hidden);
+                });
+                heading.prepend(toggle);
+                this.setSectionOpen(panel, !folded.has(name));
+                if (['Overview', 'People', 'Specs', 'Pricing', 'Map', 'Record Info'].includes(name)) {
+                    const blank = [...body.querySelectorAll('.cell[data-name]')].filter(cell => {
+                        const value = this.model.get(cell.dataset.name);
+                        return value == null || value === '' || (Array.isArray(value) && !value.length);
+                    });
+                    if (name === 'People') this.showPeople(body);
+                    if (blank.length) {
+                        blank.forEach(cell => cell.hidden = true);
+                        const show = document.createElement('button'); show.type = 'button';
+                        show.className = 'eli-show-missing'; show.textContent = 'Show missing fields';
+                        show.addEventListener('click', () => {
+                            const reveal = blank[0].hidden; blank.forEach(cell => cell.hidden = !reveal);
+                            show.textContent = reveal ? 'Hide missing fields' : 'Show missing fields';
+                        });
+                        body.append(show);
+                    }
+                }
+            }
+        }
+        async showPeople(body) {
+            const area = document.createElement('div');
+            area.className = 'eli-property-people';
+            area.textContent = 'Loading linked people…';
+            body.prepend(area);
+            try {
+                const result = await Espo.Ajax.getRequest(`RealEstateProperty/${this.model.id}/contacts`,
+                    {select: 'name,title,phoneNumber', maxSize: 200});
+                area.replaceChildren();
+                if (!result.list.length) {
+                    area.append(document.createTextNode('No contacts linked. '));
+                    if (this.getAcl().checkModel(this.model, 'edit')) {
+                        const link = document.createElement('a');
+                        link.href = `#RealEstateProperty/edit/${this.model.id}`;
+                        link.textContent = 'Link a contact'; area.append(link);
+                    }
+                }
+                for (const contact of result.list) {
+                    const row = document.createElement('p');
+                    const link = document.createElement('a'); link.href = `#Contact/view/${contact.id}`;
+                    link.textContent = contact.name || 'Unnamed contact';
+                    const role = (this.model.get('contactsColumns') || {})[contact.id]?.role;
+                    row.append(link, document.createTextNode(` — ${role || contact.title || 'Role not entered'} — ${contact.phoneNumber || 'Phone not entered'}`));
+                    area.append(row);
+                }
+                if (this.model.get('accountId') && this.getAcl().checkScope('Account', 'read')) {
+                    try {
+                        const account = await Espo.Ajax.getRequest(`Account/${this.model.get('accountId')}`);
+                        const row = document.createElement('p');
+                        const link = document.createElement('a'); link.href = `#Account/view/${account.id}`;
+                        link.textContent = account.name || 'Company';
+                        row.append(link, document.createTextNode(` — Company — ${account.phoneNumber || 'Phone not entered'}`));
+                        area.prepend(row);
+                    } catch (_) {
+                        const row = document.createElement('p'); row.textContent = 'Company details could not be loaded.';
+                        area.prepend(row);
+                    }
+                }
+            } catch (_) {
+                area.textContent = 'Linked contacts could not be loaded. Refresh the page to try again.';
+            }
+        }
+        setSectionOpen(panel, open) {
+            const body = panel.querySelector(':scope > .panel-body');
+            const button = panel.querySelector(':scope > .panel-heading > .eli-section-toggle');
+            if (!body || !button) return;
+            body.hidden = !open;
+            button.textContent = open ? '▾' : '▸';
+            button.setAttribute('aria-expanded', String(open));
+            button.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${panel.dataset.eliSection}`);
+        }
+    };
+});

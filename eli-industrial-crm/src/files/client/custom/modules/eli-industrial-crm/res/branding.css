@@ -559,3 +559,12 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
 #login .panel-heading .logo[src*="entryPoint=LogoImage"] {
     filter: brightness(0) invert(1);
 }
+
+/* Property record section navigation; KPI cards retain their existing styling. */
+.eli-property-jumps { position: sticky; top: 0; z-index: 10; display: flex; gap: .35rem; overflow-x: auto; padding: .65rem; background: #f7f9fc; border: 1px solid #dce3ea; }
+.eli-property-jumps button, .eli-show-missing { flex: 0 0 auto; border: 1px solid #d5dde5; background: #fff; color: #19334d; border-radius: 4px; padding: .4rem .65rem; }
+.eli-section-toggle { border: 0; background: transparent; color: inherit; font-size: 1.1em; margin-right: .4rem; padding: .15rem .35rem; }
+[data-eli-section] { scroll-margin-top: 5rem; }
+[data-eli-section] [hidden] { display: none !important; }
+.eli-property-jumps.is-fixed { position: fixed; top: 0; }
+.eli-section-toggle { float: left; }
