@@ -45,7 +45,20 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
         afterRender() {
             this.form = this.el.querySelector('.ql-form');
             this.feedback = this.el.querySelector('.ql-status');
-            new Language(this.el.querySelector('.ql-language'), localDate);
+            const updateDraft = () => {
+                const dirty = this.el.querySelector('.ql-language input')?.value.trim() ||
+                    this.form.elements.notes.value.trim() || this.contact?.value || this.property?.value;
+                const router = this.getRouter();
+                if (dirty) router.addLeaveOutObject(this);
+                else router.removeLeaveOutObject(this);
+            };
+            const language = this.el.querySelector('.ql-language');
+            language.addEventListener('input', updateDraft);
+            this.form.addEventListener('input', updateDraft);
+            this.form.addEventListener('change', updateDraft);
+            this.once('remove', () => this.getRouter().removeLeaveOutObject(this));
+            this.updateDraft = updateDraft;
+            new Language(language, localDate);
             if (this.getAcl().checkScope('RealEstateRequest', 'read')) {
                 this.clearRequirementSearch = requirementSearch(this.form.elements.requirementId);
             }
@@ -70,6 +83,7 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             this.property = this.picker('property', this.form.querySelector('[data-picker=property]'));
             this.form.elements.opportunityId.onchange = () => this.refreshLinks(true);
             this.refreshLinks();
+            this.updateDraft();
         }
 
         async refreshLinks(keepOpportunity = false) {
@@ -162,12 +176,18 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
                             selected.replaceChildren();
                             label.hidden = false;
                             search.focus();
-                            if (kind !== 'company') this.refreshLinks();
+                            if (kind !== 'company') {
+                                this.refreshLinks(kind === 'property');
+                                this.updateDraft();
+                            }
                         }));
                     if (editor) editor.hidden = true;
                     if (create) create.hidden = true;
                     if (create) selected.lastChild.addEventListener('click', () => { create.hidden = false; });
-                    if (kind !== 'company') this.refreshLinks();
+                    if (kind !== 'company') {
+                                this.refreshLinks(kind === 'property');
+                                this.updateDraft();
+                            }
                 },
                 search,
             };

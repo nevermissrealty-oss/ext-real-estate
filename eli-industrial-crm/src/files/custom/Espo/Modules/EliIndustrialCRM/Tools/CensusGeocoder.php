@@ -35,10 +35,10 @@ final class CensusGeocoder implements AddressGeocoder
         if (!is_string($reply) || strlen($reply) > 500000 || curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200) {
             return $failed;
         }
-        return self::parse($reply, array_keys($addresses));
+        return self::parse($reply, array_keys($addresses), $addresses);
     }
 
-    public static function parse(string $csv, array $keys): array
+    public static function parse(string $csv, array $keys, array $addresses = []): array
     {
         $results = array_fill_keys($keys, ['result' => 'error']);
         $seen = [];
@@ -61,6 +61,14 @@ final class CensusGeocoder implements AddressGeocoder
                     continue;
                 }
                 if ($match !== 'Match' || $precision !== 'Exact' || trim($row[4] ?? '') === '') continue;
+                if (isset($addresses[$key])) {
+                    $parts = array_map('trim', explode(',', $row[4]));
+                    $state = $parts[count($parts) - 2] ?? '';
+                    if (strcasecmp($state, $addresses[$key]['state']) !== 0) {
+                        $results[$key] = ['result' => 'noMatch'];
+                        continue;
+                    }
+                }
                 $coordinates = explode(',', $row[5] ?? '');
                 if (count($coordinates) !== 2) continue;
                 [$longitude, $latitude] = $coordinates;

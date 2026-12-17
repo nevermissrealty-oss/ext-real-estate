@@ -42,6 +42,9 @@ final class PropertyLocation
             }
         }
         $changed = $property->isAttributeChanged('eliLatitude') || $property->isAttributeChanged('eliLongitude');
+        if (!$changed && $this->located($property) && $property->get('eliGeocodeSource') === 'Manual coordinates') {
+            return;
+        }
         if (!$moved && ($property->isNew() || $changed) && $this->located($property)) {
             $property->set(['eliGeocodeStatus' => 'Located', 'eliGeocodeSource' => 'Manual coordinates',
                 'eliGeocodedAt' => gmdate('Y-m-d H:i:s')]);

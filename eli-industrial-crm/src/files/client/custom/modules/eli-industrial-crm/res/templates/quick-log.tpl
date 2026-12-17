@@ -5,6 +5,8 @@
     </header>
     <section class="ql-language" aria-label="Natural-language Quick Log"></section>
     <div class="ql-status" role="status" aria-live="polite"></div>
+    <details class="ql-manual">
+    <summary>Edit details / log manually</summary>
     <form class="ql-form">
         <label>Date <input class="form-control" type="date" name="date" required></label>
         <div data-picker="contact"></div>
@@ -37,4 +39,5 @@
         </details>
         <button class="btn btn-primary" type="submit">Save activity</button>
     </form>
+    </details>
 </main>
