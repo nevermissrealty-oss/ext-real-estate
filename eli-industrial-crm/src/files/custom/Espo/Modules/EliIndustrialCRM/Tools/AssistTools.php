@@ -151,26 +151,62 @@ final class AssistTools
         return $hits[0];
     }
 
-    private function geocode(string $query): array
+    public function diagnostic(array $input): ?array
     {
-        $property = $this->resolve('property', $query);
-        if (is_array($property)) return $property;
-
-        $facts = [];
-        foreach (['addressStreet' => 'Street', 'addressCity' => 'City', 'addressState' => 'State',
-            'eliGeocodeStatus' => 'Geocode status', 'eliGeocodeSource' => 'Pin source'] as $field => $label) {
-            $value = trim((string) $this->value('property', $property, $field));
-            $facts[$label] = $value !== '' ? $value : 'Missing or unavailable';
+        $question = trim((string) ($input['question'] ?? ''));
+        if (preg_match('/^why (?:is|was) (.+?) (?:not (?:geocoded|on the map)|missing (?:a )?(?:map )?pin)[?.]*$/iu', $question, $parts)) {
+            return $this->geocode(trim($parts[1]), $input['geocodePropertyId'] ?? '');
         }
-        $latitude = $this->value('property', $property, 'eliLatitude');
-        $longitude = $this->value('property', $property, 'eliLongitude');
-        $message = match (true) {
-            PropertyLocation::valid($latitude, $longitude) => 'This property has a saved map pin.',
-            str_starts_with($facts['Geocode status'], 'Missing') &&
-                $facts['Geocode status'] !== 'Missing or unavailable' => $facts['Geocode status'],
-            default => 'The CRM does not show a valid pin or a recorded reason. Check the address and retry geocoding.',
-        };
-        return ['kind' => 'records', 'message' => $message, 'records' => [$this->present('property', $property, $facts)]];
+        if (!preg_match("/^why (?:didn['’]t|did) (.+?) (?:not )?match(?: (?:for|against|with) (.+?))?[?.]*$/iu", $question, $parts)) {
+            return null;
+        }
+        if (empty($input['requirementId']) && empty($parts[2])) {
+            return ['kind' => 'clarify', 'message' => 'Which requirement should I compare this property against?',
+                'needsRequirement' => true, 'records' => []];
+        }
+        return $this->match(['property' => $parts[1], 'query' => $parts[2] ?? ''], $input);
+    }
+
+    private function geocode(string $query, mixed $id = ''): array
+    {
+        if ($id !== '') {
+            $property = $this->resolve('property', '', $id);
+            $properties = $property instanceof Entity ? [$property] : [];
+        } else {
+            $properties = $query !== '' ? $this->find('property', $query) : [];
+        }
+        if (!$properties) {
+            return ['kind' => 'clarify', 'message' => 'No readable property matches that address or name.', 'records' => []];
+        }
+        $records = [];
+        foreach (array_slice($properties, 0, 10) as $property) {
+            $facts = [];
+            $missing = [];
+            foreach (['addressStreet' => 'Street', 'addressCity' => 'City', 'addressState' => 'State',
+                'addressPostalCode' => 'ZIP'] as $field => $label) {
+                $value = trim((string) $this->value('property', $property, $field));
+                $readable = $this->acl->checkField(self::SCOPES['property'], 'address');
+                $facts[$label] = !$readable ? 'Unavailable' : ($value === '' ? 'Blank' : $value);
+                if ($readable && $value === '') $missing[] = $label;
+            }
+            $status = trim((string) $this->value('property', $property, 'eliGeocodeStatus'));
+            $latitude = $this->value('property', $property, 'eliLatitude');
+            $longitude = $this->value('property', $property, 'eliLongitude');
+            $requiredMissing = array_diff($missing, ['ZIP']);
+            $reason = match (true) {
+                PropertyLocation::valid($latitude, $longitude) => 'This property has a saved map pin.',
+                (bool) $requiredMissing => 'Address incomplete. Blank required fields: ' . implode(', ', $requiredMissing) . '.',
+                str_starts_with($status, 'Missing') => $status,
+                default => 'No geocoding failure reason is recorded. Verify the address and retry.',
+            };
+            $record = $this->present('property', $property);
+            $record['facts'] = $facts;
+            $record['reason'] = $reason;
+            $records[$record['id']] = $record;
+        }
+        return ['kind' => 'records', 'message' => count($properties) > 1 ?
+            count($properties) . ' property records match. Review each record before choosing.' : 'Map diagnosis',
+            'records' => array_values($records)];
     }
 
     private function lookup(array $args): array

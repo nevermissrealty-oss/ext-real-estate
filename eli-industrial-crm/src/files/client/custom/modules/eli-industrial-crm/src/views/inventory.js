@@ -295,6 +295,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             if (!this.visible.some(row => row.id === this.selected)) this.selected = null;
             const pinned = this.visible.filter(rules.location);
             if (!this.selected && fit && pinned.length) this.selected = pinned[0].id;
+            this.page = 0;
             this.renderRows();
             this.map.render(this.visible, this.selected, fit);
             const selected = this.visible.find(row => row.id === this.selected);
@@ -305,8 +306,10 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
         renderRows() {
             this.list.replaceChildren();
             if (!this.visible.length) this.list.append(node('p', 'No properties match the current filters.', 'ei-empty'));
-            let pin = 0;
-            for (const row of this.visible) {
+            const size = 20;
+            const start = (this.page || 0) * size;
+            let pin = this.visible.slice(0, start).filter(rules.location).length;
+            for (const row of this.visible.slice(start, start + size)) {
                 const item = node('article', null, 'ei-row' + (row.id === this.selected ? ' selected' : ''));
                 const photo = row.photoId ? '?entryPoint=image&size=small&id=' + encodeURIComponent(row.photoId) :
                     row.fixturePhoto ? asset + 'fixture-warehouse.png' : null;
@@ -346,6 +349,21 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 item.dataset.property = row.id;
                 this.list.append(item);
             }
+            if (this.visible.length > size) {
+                const pages = node('div', null, 'eli-actions');
+                const move = delta => {
+                    this.page = (this.page || 0) + delta;
+                    this.renderRows();
+                    this.list.scrollTop = 0;
+                    this.list.querySelector(delta > 0 ? '.ei-prev' : '.ei-next')?.focus();
+                };
+                const previous = button('Previous page', () => move(-1), 'ei-prev');
+                const next = button('Next page', () => move(1), 'ei-next');
+                previous.disabled = start === 0;
+                next.disabled = start + size >= this.visible.length;
+                pages.append(previous, node('span', `${start + 1}–${Math.min(start + size, this.visible.length)} of ${this.visible.length}`), next);
+                this.list.append(pages);
+            }
         }
 
         placePin(row) {
@@ -377,6 +395,11 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
 
         select(row) {
             this.selected = row.id;
+            const page = Math.floor(this.visible.findIndex(item => item.id === row.id) / 20);
+            if (page >= 0 && page !== this.page) {
+                this.page = page;
+                this.renderRows();
+            }
             // Update the highlight in place so keyboard focus stays on the activating control.
             for (const item of this.list.children) item.classList.toggle('selected', item.dataset.property === row.id);
             [...this.list.children].find(item => item.dataset.property === row.id)?.scrollIntoView({block: 'nearest'});

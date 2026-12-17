@@ -145,3 +145,20 @@ const taskStarter = manual.parent.querySelector('.eli-assist-starters').children
 await taskStarter.onclick();
 assert.equal(manual.calls.at(-1).body.kind, 'tasks');
 console.log('PASS: offline pre-submit notice, keyword placeholder/results, honest zero matches, online wording, runtime fallback and manual topics.');
+
+const pager = new Node('section');
+const drawn = [];
+const pagerView = new Workspace();
+pagerView.notice = () => {};
+pagerView.paginate(pager, 34, 15, (start, end) => drawn.push([start, end]));
+const [previous, count, next] = pager.children[0].children;
+assert.equal(previous.disabled, true);
+assert.equal(count.textContent, '1–15 of 34');
+await next.onclick();
+assert.equal(count.textContent, '16–30 of 34');
+await next.onclick();
+assert.equal(next.disabled, true);
+assert.equal(count.textContent, '31–34 of 34');
+await previous.onclick();
+assert.deepEqual(drawn, [[0, 15], [15, 30], [30, 34], [15, 30]]);
+console.log('PASS: result paging starts, ends, and returns with accurate totals.');

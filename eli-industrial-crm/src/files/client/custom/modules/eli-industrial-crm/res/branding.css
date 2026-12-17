@@ -571,32 +571,31 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
 .eli-property-jumps.is-fixed { position: fixed; top: 0; }
 .eli-section-toggle { float: left; }
 
-/* Company and contact lists keep complete values on one line. */
-#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) { overflow-x: auto; }
-#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) table {
-    width: max-content;
-    min-width: 100%;
-    table-layout: auto;
+/* Keep the main CRM tables within the available width. */
+#main .list:is([data-scope="Account"], [data-scope="Contact"], [data-scope="RealEstateRequest"]) table {
+    width: 100%;
+    table-layout: fixed;
 }
-#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) :is(th, td) {
-    white-space: nowrap;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: normal;
-    padding-top: 5px;
-    padding-bottom: 5px;
+#main .list:is([data-scope="Account"], [data-scope="Contact"], [data-scope="RealEstateRequest"]) :is(th, td) {
+    padding: 5px 6px;
 }
-#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) :is(th, td)[data-name] {
+#main .list:is([data-scope="Account"], [data-scope="Contact"]) td[data-name="phoneNumber"] {
     white-space: nowrap;
-    overflow-wrap: normal;
 }
-#main :is(.list[data-scope="Account"], .list[data-scope="Contact"]) td :is(.field, .cell-value, a, span) {
-    max-width: none;
-    overflow: visible;
+#main .list:is([data-scope="Account"], [data-scope="Contact"]) td[data-name="emailAddress"] :is(a, span) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#main .list[data-scope="RealEstateRequest"] :is(th, td) {
     white-space: nowrap;
-    overflow-wrap: normal;
-    word-break: normal;
-    text-overflow: clip;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+    #main .list:is([data-scope="Account"], [data-scope="Contact"]) td[data-name] {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
 /* Do not offer the importer until its existing server-side access check succeeds. */
 #navbar a[href="#EliSpreadsheetImport"] { display: none !important; }
