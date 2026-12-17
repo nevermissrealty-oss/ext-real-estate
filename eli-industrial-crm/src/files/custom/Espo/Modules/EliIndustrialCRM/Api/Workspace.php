@@ -128,6 +128,7 @@ final class Workspace implements Action
             'assistantAiAvailable' => $this->busselAi->available(),
             'approverName' => $this->approvals->approverName(),
             'fixtureCount' => $this->acl->checkAdmin() ? $this->fixtures->count() : null,
+            'fixtureControls' => getenv('ELI_PRIVATE_FIXTURE') === '1' && $this->acl->checkAdmin(),
         ];
     }
 

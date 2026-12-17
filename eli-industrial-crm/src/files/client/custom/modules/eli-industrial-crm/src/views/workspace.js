@@ -192,7 +192,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             }
             card.append(actions);
             parent.append(card);
-            if (summary.fixtureCount === null) return;
+            if (!summary.fixtureControls || summary.fixtureCount === null) return;
 
             const data = element('details', null, 'eli-card');
             data.append(element('summary', 'Demo Tools · Admin only'));

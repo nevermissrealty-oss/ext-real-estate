@@ -321,7 +321,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['links']['account'] = 'Company';
     }
     if ($scope === 'Opportunity') {
-        $translation['links'] = ['eliShowings' => 'Showing history'];
+        $translation['links']['eliShowings'] = 'Showing history';
     }
     if ($scope === 'RealEstateProperty') {
         $translation['fields']['eliBuildingSf'] = 'Building SF';
@@ -334,7 +334,8 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['fields']['eliGeocodedAt'] = 'Coordinates recorded';
         $translation['fields']['eliCallBroker'] = 'Call Broker for price';
         $translation['presetFilters'] = ['forSale' => 'For Sale', 'forLease' => 'For Lease', 'leased' => 'Lease Expiration'];
-        $translation['links'] = ['eliListings' => 'Listings', 'eliLeases' => 'Leases'];
+        $translation['links']['eliListings'] = 'Listings';
+        $translation['links']['eliLeases'] = 'Leases';
     }
     if (in_array($scope, ['Contact', 'RealEstateProperty', 'Opportunity', 'RealEstateRequest'], true)) {
         $translation['links']['eliQuickActivities'] = 'Quick-log activity';
@@ -414,12 +415,16 @@ foreach ([
     'Contact' => ['name', 'eliRole', 'account', 'phoneNumber', 'emailAddress', 'eliContactCompleteness'],
     'EliLease' => ['name', 'property', 'tenantLegalName', 'tenantContactName', 'endsOn'],
 ] as $scope => $fields) {
-    $write("layouts/$scope/list", array_map(static fn ($field) =>
-        $field === 'name' ? ['name' => 'name', 'link' => true, 'width' => 24] : ['name' => $field], $fields));
+    $list = array_map(static fn ($field) =>
+        $field === 'name' ? ['name' => 'name', 'link' => true, 'width' => 24] : ['name' => $field], $fields);
+    $write("layouts/$scope/list", $list);
+    if (in_array($scope, ['Account', 'RealEstateRequest'], true)) {
+        $write("layouts/$scope/listSmall", $list);
+    }
 }
 $layoutLocation = [];
 foreach (['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'Meeting', 'Account', 'Contact'] as $scope) {
-    foreach (['detail', 'detailSmall', 'list'] as $layout) {
+    foreach (['detail', 'detailSmall', 'list', 'listSmall'] as $layout) {
         if (isset($files["$path/layouts/$scope/$layout.json"])) {
             $layoutLocation[$scope][$layout] = ['module' => 'EliIndustrialCRM'];
         }
