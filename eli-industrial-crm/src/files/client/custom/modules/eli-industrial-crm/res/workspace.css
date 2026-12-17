@@ -87,6 +87,8 @@
 .eli-match-rank { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
 .eli-match-specs { color: var(--eli-slate); }
 .eli-match-reasons summary { cursor: pointer; font-weight: 600; color: var(--eli-accent); }
+.eli-packet-choice { display: inline-flex; align-items: center; gap: 6px; margin: 0 8px; font-weight: 500; }
+.eli-packet-choice input { margin: 0; }
 .eli-match-reasons[open] summary { margin-bottom: 8px; }
 .eli-approval-guard { padding: 12px; background: var(--eli-wash); border: 1px solid var(--eli-line); border-radius: 9px; }
 .eli-approval-guard .eli-chip { background: var(--eli-white); margin-inline-end: 6px; }

@@ -143,8 +143,18 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 const options = searchable ? matches.slice(0, 20) : matches;
                 const prior = records.find(record => record.id === selected);
                 if (prior && !options.some(record => record.id === selected)) options.unshift(prior);
-                control.replaceChildren(placeholder, ...options.map(record => new Option(
-                    searchable ? [record.name, record.address || record.company].filter(Boolean).join(' — ') : record.name, record.id)));
+                const optionLabel = record => (searchable || scope === 'RealEstateProperty') ?
+                    [record.name, record.address || record.company].filter(Boolean).join(' — ') : record.name;
+                const labelCounts = new Map();
+                for (const item of records) {
+                    const label = optionLabel(item);
+                    labelCounts.set(label, (labelCounts.get(label) || 0) + 1);
+                }
+                control.replaceChildren(placeholder, ...options.map(record => {
+                    const label = optionLabel(record);
+                    const duplicate = labelCounts.get(label) > 1;
+                    return new Option(duplicate ? `${label} · ${record.id.slice(-6)}` : label, record.id);
+                }));
                 control.value = prior ? selected : '';
                 if (!search) return;
                 hint.textContent = !matches.length ? 'No matching records.' :
@@ -1003,6 +1013,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 ['Excluded', result.rejected.filter(row => row.failed.length || !row.missing.length)],
             ];
             const sections = [];
+            const selected = new Set();
+            let packet;
             if (requirementId) {
                 const filters = element('div', null, 'eli-match-filters');
                 filters.setAttribute('role', 'group');
@@ -1018,6 +1030,17 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     filter.setAttribute('aria-pressed', String(index === 0));
                     filters.append(filter);
                 }
+                packet = this.button('Download selected packet', async () => {
+                    const propertyIds = result.matches.filter(row => selected.has(row.id)).map(row => row.id);
+                    if (!propertyIds.length || propertyIds.length > 10) throw new Error('Select one to ten matched properties.');
+                    const {pdf} = await this.post('report-packet', {requirementId, propertyIds});
+                    const bytes = Uint8Array.from(atob(pdf), character => character.charCodeAt(0));
+                    this.downloadFile('Property packet', 'pdf', new Blob([bytes], {type: 'application/pdf'}));
+                }, true);
+                packet.disabled = true;
+                const packetControls = element('div', null, 'eli-actions');
+                packetControls.append(packet, element('span', 'Select up to ten matched properties.'));
+                output.append(packetControls);
             }
             for (const [index, [label, rows]] of groups.entries()) {
                 const section = element('section', null, 'eli-match-section');
@@ -1027,6 +1050,22 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 for (const match of rows) {
                     const card = this.matchCard(match);
                     if (requirementId && match.eligible) {
+                        const choice = element('input');
+                        choice.type = 'checkbox';
+                        choice.setAttribute('aria-label', 'Select ' + match.name + ' for PDF packet');
+                        const choiceLabel = element('label', null, 'eli-packet-choice');
+                        choiceLabel.append(choice, document.createTextNode(' Include in packet'));
+                        choice.onchange = () => {
+                            if (choice.checked && selected.size >= 10) {
+                                choice.checked = false;
+                                this.notice('Select at most ten properties.', true);
+                                return;
+                            }
+                            if (choice.checked) selected.add(match.id);
+                            else selected.delete(match.id);
+                            packet.disabled = selected.size === 0;
+                        };
+                        card.querySelector('.eli-match-header').append(choiceLabel);
                         const create = this.button('Create opportunity', async () => {
                             if (!window.confirm(`Create an opportunity for ${match.name}?`)) return;
                             const deal = await this.post('convert', {requirementId, propertyId: match.id});

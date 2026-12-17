@@ -59,10 +59,13 @@ final class Reports
                     default => $value,
                 };
             }
-            $rows[] = [$label, $value];
+            if (!in_array(mb_strtolower(trim((string) $value)), ['', 'missing', 'not entered', 'none', '-', '—'], true) &&
+                !str_contains((string) $value, 'basis not entered')) {
+                $rows[] = [$label, $value];
+            }
         }
         return ['title' => 'Client property spec sheet', 'columns' => ['Specification', 'Value'], 'rows' => $rows,
-            'hasMissing' => in_array('Not entered', array_column($rows, 1), true)];
+            'hasMissing' => false];
     }
 
     private function shortlist(string $id): array
