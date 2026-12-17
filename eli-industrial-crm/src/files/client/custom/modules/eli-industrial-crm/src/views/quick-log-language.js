@@ -33,7 +33,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
     }
 
     const options = (items, blank = 'Missing') => [['', blank], ...items.map(item => [item, item])];
-    const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data);
+    const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data, {timeout: 12000});
     function quantity(text) {
         const match = /^([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text);
         return match ? String(Number(match[1].replaceAll(',', '')) * (match[2] ? 1000 : 1)) : '';
@@ -60,7 +60,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             this.inputBox.append(this.previewButton);
             this.inputBox.hidden = true;
             container.append(this.inputBox, this.output);
-            Espo.Ajax.getRequest(endpoint + 'status').then(result => {
+            Espo.Ajax.getRequest(endpoint + 'status', {}, {timeout: 12000}).then(result => {
                 if (!result.available) return this.showOffline();
                 this.status.textContent = '';
                 this.inputBox.hidden = false;
@@ -69,7 +69,17 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
 
         showOffline() {
             this.status.textContent = offline;
-            this.inputBox.hidden = true;
+            this.inputBox.hidden = false;
+            const manual = this.container.closest('.eli-quick-log')?.querySelector('.ql-form textarea[name=notes]');
+            if (manual && this.input.value.trim()) {
+                const useManual = button('Use text in manual Quick Log', () => {
+                    manual.value = this.input.value;
+                    manual.dispatchEvent(new Event('input', {bubbles: true}));
+                    manual.focus();
+                    manual.scrollIntoView({block: 'center'});
+                });
+                this.status.append(' ', useManual);
+            }
         }
 
         async parse() {
@@ -79,7 +89,13 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             }
             await this.run(this.previewButton, async () => {
                 const original = this.input.value;
-                const preview = await post('preview', {original, today: this.today()});
+                let preview;
+                try {
+                    preview = await post('preview', {original, today: this.today()});
+                } catch {
+                    this.showOffline();
+                    return;
+                }
                 if (!preview.available) return this.showOffline();
                 this.render({original, ...preview});
             });
@@ -91,8 +107,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             try {
                 await action();
             } catch (error) {
-                this.status.textContent = error?.getResponseHeader?.('X-Status-Reason') ||
-                    'Quick Log could not finish. Review the fields and try again.';
+                this.status.textContent = 'Quick Log could not finish. Your text is still here. Try Review activity again or use the manual form below.';
                 this.status.scrollIntoView({block: 'nearest'});
             } finally {
                 control.disabled = false;
