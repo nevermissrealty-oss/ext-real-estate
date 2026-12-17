@@ -113,7 +113,7 @@ The import helper sends only field names, CSV headers, and existing mapping choi
 | `ELI_AI_STUB` | Off. `1` works only with `ELI_PRIVATE_FIXTURE=1`, loopback requests, the PHP CLI development server, and an `eli_fixture` database. |
 | `ELI_AI_DAILY_REQUEST_CAP`, `ELI_AI_MONTHLY_REQUEST_CAP` | 50 and 500 |
 | `ELI_AI_USER_DAILY_REQUEST_CAP` | 25 per CRM user |
-| `ELI_AI_DAILY_SPEND_CAP`, `ELI_AI_MONTHLY_SPEND_CAP` | Estimated $2 and $10, using UTC date boundaries |
+| `ELI_AI_DAILY_SPEND_CAP`, `ELI_AI_MONTHLY_SPEND_CAP` | Estimated $2 daily and at most $2 monthly, using UTC date boundaries; a lower configured monthly cap is honored. Provider billing can differ from estimates. |
 | `ELI_AI_INPUT_PER_MILLION`, `ELI_AI_OUTPUT_PER_MILLION` | Estimated $0.25 and $1.50 per million tokens. Verify current rates before using a paid tier. |
 | `ELI_AI_TIMEOUT_SECONDS`, `ELI_AI_RETRIES` | 9 seconds and 1 retry. Values are bounded to 2–25 seconds and 0–2 retries. Retries apply only to transient 502, 503, and 504 responses on provider calls. |
 

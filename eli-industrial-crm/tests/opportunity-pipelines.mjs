@@ -33,6 +33,8 @@ const create = (name, pipeline, stage, expected) => api('Opportunity', {
 const board = () => api('EliOpportunityPipelines');
 const t = await create('FAKE Tenant Board QA', tenant, 'New Leads');
 const l = await create('FAKE Landlord Board QA', landlord, 'Initial contact');
+const lost = await create('FAKE Landlord Lost QA', landlord, 'Lost');
+assert.equal(lost.eliStage, 'Lost');
 await create('FAKE Invalid Pipeline QA', tenant, 'Listing agreement', 400);
 await create('FAKE Missing Pipeline QA', null, null, 400);
 assert.equal(t.amount ?? null, null);

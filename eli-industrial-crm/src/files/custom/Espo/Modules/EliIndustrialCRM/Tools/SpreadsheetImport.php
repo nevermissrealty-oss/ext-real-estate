@@ -375,7 +375,7 @@ final class SpreadsheetImport
             $active[$record->getId()] = true;
             foreach ($this->keys($kind, (array) $record->getValueMap()) as $key) $index[$key][] = $record->getId();
         }
-        if (in_array($scope, ['Contact', 'Account'], true)) {
+        if (in_array($scope, ['Contact', 'Account', 'Lead'], true)) {
             $pdo = $this->entities->getPDO();
             foreach (['email_address' => 'emailAddress', 'phone_number' => 'phoneNumber'] as $table => $attribute) {
                 $query = $pdo->prepare("SELECT rel.entity_id, value.name FROM entity_$table rel

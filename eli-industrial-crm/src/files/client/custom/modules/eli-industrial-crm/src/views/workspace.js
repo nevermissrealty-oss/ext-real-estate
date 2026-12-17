@@ -478,6 +478,16 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     if (!source && summary.approver && !topic) {
                         evidence.append(element('p', 'Select the exact requirement before previewing.'));
                     }
+                    if (!topic && !source) {
+                        evidence.append(element('p', 'I could not identify a supported action from that request. Choose an action manually; nothing has been created.'));
+                        const manual = this.button('Choose an action manually', async () => {
+                            const form = element('div');
+                            await this.doIt(form, {summary, source: null, instruction: text, kind: 'manual'});
+                            reply.replaceChildren(evidence, form);
+                        });
+                        reply.replaceChildren(evidence, manual);
+                        return;
+                    }
                     const form = element('div');
                     await this.doIt(form, {summary, source, instruction: topic ? '' : text, kind: topic});
                     reply.replaceChildren(evidence, form);

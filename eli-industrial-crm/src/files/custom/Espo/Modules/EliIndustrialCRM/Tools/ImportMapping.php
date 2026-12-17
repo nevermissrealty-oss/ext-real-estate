@@ -9,13 +9,13 @@ use Espo\Core\Exceptions\BadRequest;
 final class ImportMapping
 {
     public const TYPES = [
-        'companies' => 'Account', 'contacts' => 'Contact', 'properties' => 'RealEstateProperty',
+        'companies' => 'Account', 'contacts' => 'Contact', 'leads' => 'Lead', 'properties' => 'RealEstateProperty',
         'requirements' => 'RealEstateRequest', 'listings' => 'EliListing',
         'opportunities' => 'Opportunity', 'tasks' => 'Task', 'notes' => 'EliNote',
     ];
 
     public const LINKS = [
-        'companies' => [], 'contacts' => ['accountRef' => ['companies', 'accountId']],
+        'companies' => [], 'contacts' => ['accountRef' => ['companies', 'accountId']], 'leads' => [],
         'properties' => ['accountRef' => ['companies', 'accountId']],
         'requirements' => ['contactRef' => ['contacts', 'contactId'], 'accountRef' => ['companies', 'eliCompanyId']],
         'listings' => ['propertyRef' => ['properties', 'propertyId'], 'contactRef' => ['contacts', 'partyId'],
@@ -30,6 +30,7 @@ final class ImportMapping
     private const FIELDS = [
         'companies' => ['name' => 'Company Name|Account Name', 'website' => 'Website', 'phoneNumber' => 'Phone'],
         'contacts' => ['firstName' => 'First Name', 'lastName' => 'Last Name', 'emailAddress' => 'Email|Email Address', 'phoneNumber' => 'Phone|MobilePhone'],
+        'leads' => ['firstName' => 'First Name', 'lastName' => 'Last Name', 'emailAddress' => 'Email|Email Address', 'phoneNumber' => 'Phone|MobilePhone'],
         'properties' => ['name' => 'Property Name', 'addressStreet' => 'Address|Street', 'addressCity' => 'Town|City',
             'addressState' => 'State', 'addressPostalCode' => 'ZIP|Postal Code', 'eliCounty' => 'County',
             'eliAvailableSf' => 'Available SF', 'eliBuildingSf' => 'Building SF|Total Building SF',

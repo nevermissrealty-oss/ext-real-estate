@@ -491,6 +491,12 @@ $write('metadata/selectDefs/Contact', [
     'textFilterUseContainsAttributeList' => ['__APPEND__', 'phoneNumber'],
     'textFilterClassName' => 'Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\Contact\\TextFilter',
 ]);
+foreach (['Account', 'Contact', 'Lead'] as $phoneScope) {
+    $key = "$path/metadata/entityDefs/$phoneScope.json";
+    $write("metadata/entityDefs/$phoneScope", array_replace_recursive($files[$key] ?? [], [
+        'fields' => ['phoneNumber' => ['view' => 'eli-industrial-crm:views/fields/phone']],
+    ]));
+}
 $write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel],
     'sidePanels' => ['detail' => $activityPanels(true)]]);
 $write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controllers/opening']);
@@ -609,6 +615,9 @@ foreach (['EliReports' => 'fas fa-chart-bar', 'EliShowings' => 'fas fa-calendar-
 }
 foreach (['Lead', 'Meeting', 'Call', 'Case', 'KnowledgeBaseArticle', 'Email', 'EliListing', 'EliLease', 'EliNote'] as $scope) {
     $defs = ['viewSetupHandlers' => ['record/list' => ['__APPEND__', 'eli-industrial-crm:handlers/empty-list']]];
+    if ($scope === 'Lead') {
+        $defs['viewSetupHandlers']['list'] = ['__APPEND__', 'eli-industrial-crm:handlers/lead-import'];
+    }
     if (isset($custom[$scope])) {
         $defs['controller'] = 'controllers/record';
     }

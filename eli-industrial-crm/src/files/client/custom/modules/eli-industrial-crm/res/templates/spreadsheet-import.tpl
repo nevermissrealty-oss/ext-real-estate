@@ -7,7 +7,7 @@
             <p>Use one record type per file. Put column headings in the first row. The limit is 500 rows and 1 MB.</p>
             <label>Record type
                 <select class="form-control import-kind">
-                    <option value="contacts">Contacts</option><option value="companies">Companies</option>
+                    <option value="contacts">Contacts</option><option value="companies">Companies</option><option value="leads">Leads</option>
                     <option value="properties">Properties</option><option value="requirements">Requirements</option>
                     <option value="listings">Listings</option><option value="opportunities">Opportunities</option>
                     <option value="tasks">Tasks</option><option value="notes">Notes</option>

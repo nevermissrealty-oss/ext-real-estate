@@ -299,7 +299,7 @@ final class MigrationImport
                 $warnings[] = 'Unverified sale quote retained as text; numeric sale prices remain blank.';
             }
         }
-        if ($kind === 'contacts') {
+        if (in_array($kind, ['contacts', 'leads'], true)) {
             if (empty($values['lastName'])) {
                 $errors[] = 'Last name is required.';
             }
@@ -315,7 +315,7 @@ final class MigrationImport
                 $values['name'] = 'FAKE ' . $values['name'];
             }
         }
-        if ($synthetic && $kind === 'contacts' && isset($values['lastName']) && !str_starts_with($values['lastName'], 'FAKE ')) {
+        if ($synthetic && in_array($kind, ['contacts', 'leads'], true) && isset($values['lastName']) && !str_starts_with($values['lastName'], 'FAKE ')) {
             $values['lastName'] = 'FAKE ' . $values['lastName'];
         }
         if (in_array($kind, ['listings', 'notes'], true) && !isset($refs['propertyId'])) {

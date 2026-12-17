@@ -67,6 +67,10 @@ define(['views/site/navbar', 'eli-industrial-crm:views/not-found'], (Navbar, Not
 
         afterRender() {
             super.afterRender();
+            this.element.classList.remove('eli-import-allowed');
+            Espo.Ajax.getRequest('EliSpreadsheetImport', {}, {error: xhr => { xhr.errorIsHandled = true; }}).then(() => {
+                if (this.element?.isConnected) this.element.classList.add('eli-import-allowed');
+            }).catch(error => { if (error) error.errorIsHandled = true; });
             const base = this.getBaseController();
             if (!base.eliNotFoundInstalled) {
                 base.eliNotFoundInstalled = true;

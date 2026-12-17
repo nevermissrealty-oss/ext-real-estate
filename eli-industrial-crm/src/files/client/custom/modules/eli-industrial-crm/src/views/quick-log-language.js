@@ -69,7 +69,9 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
 
         showOffline() {
             this.status.textContent = offline;
-            this.inputBox.hidden = false;
+            // Hide the unavailable AI composer on initial load, but never hide text
+            // already entered before a provider or network failure.
+            this.inputBox.hidden = !this.input.value.trim();
             const manual = this.container.closest('.eli-quick-log')?.querySelector('.ql-form textarea[name=notes]');
             if (manual && this.input.value.trim()) {
                 const useManual = button('Use text in manual Quick Log', () => {
