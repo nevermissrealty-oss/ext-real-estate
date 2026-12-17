@@ -70,6 +70,16 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
         showOffline() {
             this.status.textContent = offline;
             this.inputBox.hidden = false;
+            const manual = this.container.closest('.eli-quick-log')?.querySelector('.ql-form textarea[name=notes]');
+            if (manual && this.input.value.trim()) {
+                const useManual = button('Use text in manual Quick Log', () => {
+                    manual.value = this.input.value;
+                    manual.dispatchEvent(new Event('input', {bubbles: true}));
+                    manual.focus();
+                    manual.scrollIntoView({block: 'center'});
+                });
+                this.status.append(' ', useManual);
+            }
         }
 
         async parse() {
@@ -79,7 +89,13 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             }
             await this.run(this.previewButton, async () => {
                 const original = this.input.value;
-                const preview = await post('preview', {original, today: this.today()});
+                let preview;
+                try {
+                    preview = await post('preview', {original, today: this.today()});
+                } catch {
+                    this.showOffline();
+                    return;
+                }
                 if (!preview.available) return this.showOffline();
                 this.render({original, ...preview});
             });
@@ -91,8 +107,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             try {
                 await action();
             } catch (error) {
-                this.status.textContent = error?.getResponseHeader?.('X-Status-Reason') ||
-                    'Quick Log could not finish. Review the fields and try again.';
+                this.status.textContent = 'Quick Log could not finish. Your text is still here. Try Review activity again or use the manual form below.';
                 this.status.scrollIntoView({block: 'nearest'});
             } finally {
                 control.disabled = false;

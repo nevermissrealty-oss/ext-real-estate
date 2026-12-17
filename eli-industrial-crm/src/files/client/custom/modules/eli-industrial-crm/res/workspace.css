@@ -239,3 +239,8 @@
 }
 
 .eli-assist-result-row + .eli-assist-result-row { border-top: 1px solid #dce3eb; padding-top: .55rem; }
+
+.eli-badge { white-space: normal; }
+.eli-assist-state { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.eli-opportunity-stages { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.eli-opportunity-stage-status { margin-bottom: .5rem; }

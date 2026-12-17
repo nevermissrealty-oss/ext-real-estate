@@ -1,4 +1,4 @@
-define(['views/site/navbar'], Navbar => {
+define(['views/site/navbar', 'eli-industrial-crm:views/not-found'], (Navbar, NotFound) => {
     const icons = {
         Home: 'home',
         EliQuickLog: 'clipboard-list',
@@ -67,6 +67,11 @@ define(['views/site/navbar'], Navbar => {
 
         afterRender() {
             super.afterRender();
+            const base = this.getBaseController();
+            if (!base.eliNotFoundInstalled) {
+                base.eliNotFoundInstalled = true;
+                base.error404 = () => base.entire(new NotFound());
+            }
 
             if (!this.isSide()) return;
             this.element.classList.add('eli-sidebar');

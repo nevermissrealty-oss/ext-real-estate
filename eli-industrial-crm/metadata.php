@@ -25,9 +25,9 @@ $date = ['type' => 'date'];
 $dateTime = ['type' => 'datetime'];
 $link = static fn (string $entity): array => ['type' => 'link', 'entity' => $entity];
 $yesNo = $enum('Yes', 'No');
-$matchCount = ['type' => 'int', 'notStorable' => true, 'readOnly' => true, 'notSortable' => true,
+$matchCount = ['type' => 'int', 'notStorable' => true, 'readOnly' => true, 'notSortable' => true, 'orderDisabled' => true,
     'view' => 'eli-industrial-crm:views/fields/match-count'];
-$completeness = ['type' => 'varchar', 'notStorable' => true, 'readOnly' => true, 'notSortable' => true,
+$completeness = ['type' => 'varchar', 'notStorable' => true, 'readOnly' => true, 'notSortable' => true, 'orderDisabled' => true,
     'view' => 'eli-industrial-crm:views/fields/contact-completeness'];
 $specs = [
     'eliClearHeight' => $number('float'),
@@ -460,12 +460,16 @@ $activityPanels = static function (bool $nativeReferences): array {
         } elseif ($name !== 'tasks') {
             $panel['aclScope'] = 'Activities';
         }
-        $panel['view'] = $name === 'tasks' ? 'crm:views/record/panels/tasks'
+        $panel['view'] = $name === 'tasks' ? 'eli-industrial-crm:views/panels/refresh-tasks'
             : 'eli-industrial-crm:views/panels/quick-log-' . $name;
         $panels[] = $panel;
     }
     return $panels;
 };
+$write('metadata/selectDefs/Contact', [
+    'textFilterUseContainsAttributeList' => ['__APPEND__', 'phoneNumber'],
+    'textFilterClassName' => 'Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\Contact\\TextFilter',
+]);
 $write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel],
     'sidePanels' => ['detail' => $activityPanels(true)]]);
 $write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controllers/opening']);
@@ -475,10 +479,12 @@ $write('metadata/clientDefs/EliQuickLog', ['controller' => 'eli-industrial-crm:c
 $write('metadata/scopes/Opportunity', ['statusField' => 'eliStage', 'kanbanStatusIgnoreList' => []]);
 $write('metadata/entityDefs/Opportunity', array_replace_recursive(
     $files["$path/metadata/entityDefs/Opportunity.json"],
-    ['fields' => ['amount' => ['view' => 'eli-industrial-crm:views/fields/opportunity-amount', 'required' => false]]]
+    ['fields' => ['name' => ['required' => true], 'amount' => ['view' => 'eli-industrial-crm:views/fields/opportunity-amount', 'required' => false]]]
 ));
 $write('metadata/clientDefs/Opportunity', [
     'controller' => 'eli-industrial-crm:controllers/opportunity-pipelines',
+    'progressBar' => false,
+    'recordViews' => ['detail' => 'eli-industrial-crm:views/opportunity-detail'],
     'sidePanels' => ['detail' => array_replace_recursive($activityPanels(true), [
         0 => ['view' => 'eli-industrial-crm:views/panels/opportunity-quick-log-activities'],
     ])],
