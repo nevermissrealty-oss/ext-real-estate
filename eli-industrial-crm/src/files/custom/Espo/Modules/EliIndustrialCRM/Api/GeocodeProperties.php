@@ -20,7 +20,7 @@ final class GeocodeProperties implements Action
     {
         if (!$this->user->isRegular() && !$this->user->isAdmin()) throw new Forbidden();
         $input = (array) $request->getParsedBody();
-        $response = ResponseComposer::json($this->location->backfill($input['after'] ?? ''));
+        $response = ResponseComposer::json($this->location->backfill($input['after'] ?? '', $input['propertyId'] ?? null));
         $response->setHeader('Cache-Control', 'no-store');
         return $response;
     }

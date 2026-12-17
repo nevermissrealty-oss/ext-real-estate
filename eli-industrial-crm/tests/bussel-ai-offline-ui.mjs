@@ -43,6 +43,9 @@ class Node {
         }
         return null;
     }
+    remove() {
+        this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    }
     focus() {}
 }
 class Option extends Node {
@@ -118,6 +121,7 @@ assert.equal(online.parent.querySelector('.eli-assist-search-hint').textContent,
 await online.send('Show available warehouses in Edison');
 assert.equal(online.parent.querySelector('.eli-assist-message-reply').textContent, 'Original online answer');
 assert.equal(online.calls.length, 1);
+assert.equal(online.prompt.value, '', 'Clear the question after a successful reply.');
 assert.equal(online.calls[0].route, 'assistant-ai');
 assert.equal(online.banner.hidden, true, 'Online success must not change mode.');
 
@@ -125,10 +129,15 @@ for (const settings of [{failedRequest: true}, {unavailableReply: true}]) {
     const changed = await create({available: true, ...settings});
     await changed.send('Edison');
     assert.equal(changed.banner.hidden, false);
+    assert.equal(changed.prompt.value, 'Edison', 'Keep the question in the composer after failure.');
     assert.equal(changed.prompt.placeholder, 'Search by town, address, company…');
     assert.match(changed.parent.querySelector('.eli-assist-message-reply').textContent, /literal keyword results/);
 }
 assert.equal((await create({failedPreflight: true})).banner.hidden, false);
+
+await online.send('Show available warehouses in Edison');
+assert.equal(online.parent.querySelector('.eli-assist-thread').children.length, 1,
+    'An immediate retry updates the previous answer instead of repeating it.');
 
 // Explicit manual topics remain available in offline mode.
 const manual = await create();

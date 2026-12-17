@@ -1,7 +1,7 @@
-define('eli-industrial-crm:views/property-detail', ['views/detail'], Detail => {
+define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industrial-crm:views/inventory-map'], (Detail, InventoryMap) => {
     const sections = [
         ['Overview', 'Overview'], ['People', 'People'], ['Specs', 'Industrial specifications'],
-        ['Pricing', 'Pricing and terms'], ['Map', 'Map location'], ['Record Info', 'Record information'],
+        ['Pricing', 'Pricing and terms'], ['Map', 'Geocoding'], ['Record Info', 'Record information'],
         ['Stream', 'stream'], ['Quick Log', 'eliQuickActivities'], ['Listings', 'eliListings'],
         ['Leases', 'eliLeases'], ['Opportunities', 'opportunities'], ['Documents', 'documents'],
         ['Activities', 'activities'], ['History', 'history'], ['Tasks', 'tasks'],
@@ -10,6 +10,8 @@ define('eli-industrial-crm:views/property-detail', ['views/detail'], Detail => {
     return class extends Detail {
         afterRender() {
             super.afterRender();
+            this.detailMap?.map.remove();
+            this.detailMap = null;
             this.jumpObserver?.disconnect();
             if (this.jumpScroll) window.removeEventListener('scroll', this.jumpScroll);
             this.jumpScroll = () => this.updateJumpPosition();
@@ -19,6 +21,8 @@ define('eli-industrial-crm:views/property-detail', ['views/detail'], Detail => {
             this.setupPropertySections();
         }
         onRemove() {
+            this.detailMap?.map.remove();
+            this.detailMap = null;
             this.jumpObserver?.disconnect();
             if (this.jumpScroll) window.removeEventListener('scroll', this.jumpScroll);
             super.onRemove();
@@ -138,11 +142,83 @@ define('eli-industrial-crm:views/property-detail', ['views/detail'], Detail => {
                 area.textContent = 'Linked contacts could not be loaded. Refresh the page to try again.';
             }
         }
+        showPropertyMap(body) {
+            const area = document.createElement('div');
+            area.className = 'eli-detail-map';
+            const status = document.createElement('p');
+            status.setAttribute('role', 'status');
+            const tiles = document.createElement('p');
+            tiles.textContent = 'Map tiles are unavailable.';
+            tiles.hidden = true;
+            const target = document.createElement('div');
+            target.style.height = '280px';
+            body.prepend(area);
+            area.append(status, tiles, target);
+            const map = this.detailMap = new InventoryMap(target, tiles, () => {}, () => {
+                const label = document.createElement('span');
+                label.textContent = this.model.get('name');
+                return label;
+            });
+            const draw = () => {
+                const row = {...this.model.attributes, id: this.model.id};
+                map.render([row], row.id, true);
+                status.textContent = map.rows.length ? 'On map' :
+                    'Not on map yet. ' + (row.eliGeocodeStatus || 'No geocode result recorded.');
+            };
+            draw();
+            const acl = this.getAcl();
+            if (!acl.checkModel(this.model, 'edit') ||
+                !['eliLatitude', 'eliLongitude'].every(field => acl.checkField('RealEstateProperty', field, 'edit'))) return;
+            const control = (label, action) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-default';
+                button.textContent = label;
+                button.onclick = action;
+                area.append(button);
+                return button;
+            };
+            const run = async (button, work) => {
+                button.disabled = true;
+                try {
+                    await work();
+                    const row = await Espo.Ajax.getRequest('RealEstateProperty/' + encodeURIComponent(this.model.id));
+                    if (!area.isConnected) return;
+                    this.model.set(row);
+                    draw();
+                } catch {
+                    status.textContent = 'Could not update the map. Reload and try again.';
+                } finally {
+                    button.disabled = false;
+                }
+            };
+            const retry = control('Retry address lookup', () => run(retry, () =>
+                Espo.Ajax.postRequest('EliPropertyGeocode', {propertyId: this.model.id}, {timeout: 12000})));
+            const place = control('Place pin manually', () => {
+                status.textContent = 'Select the exact location on the map.';
+                place.disabled = true;
+                map.map.once('click', ({latlng}) => {
+                    place.disabled = false;
+                    if (!window.confirm('Save this location as a manual pin?')) {
+                        draw();
+                        return;
+                    }
+                    run(place, () => Espo.Ajax.putRequest('RealEstateProperty/' + encodeURIComponent(this.model.id),
+                        {eliLatitude: latlng.lat, eliLongitude: latlng.lng}));
+                });
+            });
+        }
+
         setSectionOpen(panel, open) {
             const body = panel.querySelector(':scope > .panel-body');
             const button = panel.querySelector(':scope > .panel-heading > .eli-section-toggle');
             if (!body || !button) return;
             body.hidden = !open;
+            if (open && panel.dataset.eliSection === 'Map' && !body.querySelector('.eli-detail-map')) {
+                this.showPropertyMap(body);
+            } else if (open && panel.dataset.eliSection === 'Map') {
+                this.detailMap?.map.invalidateSize();
+            }
             button.textContent = open ? '▾' : '▸';
             button.setAttribute('aria-expanded', String(open));
             button.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${panel.dataset.eliSection}`);

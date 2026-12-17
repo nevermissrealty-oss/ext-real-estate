@@ -432,6 +432,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                         await search(text, topic, !topic && !aiAvailable);
                         if (response) reply.append(element('p', response.message));
                         reply.append(...output.childNodes);
+                        if (!topic) return false;
                     }
                 },
             });
@@ -486,7 +487,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                             reply.replaceChildren(evidence, form);
                         });
                         reply.replaceChildren(evidence, manual);
-                        return;
+                        return false;
                     }
                     const form = element('div');
                     await this.doIt(form, {summary, source, instruction: topic ? '' : text, kind: topic});
@@ -515,18 +516,21 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             question.placeholder = settings.placeholder;
             question.setAttribute('aria-label', settings.hint);
             let busy = false;
+            let previousTurn;
             const send = async (text, topic = null) => {
                 if (busy) return;
                 busy = true;
-                question.value = '';
                 starters.hidden = true;
                 const turn = element('section', null, 'eli-assist-turn');
                 turn.append(element('p', text, 'eli-assist-message-user'));
                 const reply = element('div', 'Checking the CRM…', 'eli-assist-message-reply');
                 turn.append(reply);
+                if (previousTurn?.text === text && previousTurn.topic === topic) previousTurn.node.remove();
                 conversation.append(turn);
+                previousTurn = {text, topic, node: turn};
                 try {
-                    await settings.respond(text, topic, reply);
+                    const completed = await settings.respond(text, topic, reply);
+                    if (!topic && completed !== false && question.value.trim() === text) question.value = '';
                 } catch (error) {
                     reply.textContent = this.errorMessage(error);
                 } finally {
@@ -1283,7 +1287,15 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 const reportKind = kind.value;
                 if (kinds[reportKind][1] && !id) throw new Error('Select a record.');
                 output.replaceChildren(element('p', 'Preparing report…'));
-                const result = await this.get('report', {kind: reportKind, id});
+                let result;
+                try {
+                    result = await this.get('report', {kind: reportKind, id});
+                } catch (error) {
+                    if (kind.value === reportKind) {
+                        output.replaceChildren(element('p', this.errorMessage(error), 'alert alert-warning'));
+                    }
+                    return;
+                }
                 if (kind.value !== reportKind) return;
                 const sheet = this.card(result.title);
                 sheet.classList.add('eli-report-sheet');

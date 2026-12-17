@@ -67,15 +67,18 @@ final class PropertyLocation
             $this->acl->checkField(self::TYPE, 'eliLongitude', 'edit');
     }
 
-    public function backfill(mixed $after = ''): array
+    public function backfill(mixed $after = '', mixed $only = null): array
     {
         if (!$this->canBackfill()) throw new Forbidden();
         $counts = ['located' => 0, 'noMatch' => 0, 'error' => 0, 'incomplete' => 0, 'skipped' => 0, 'remaining' => 0];
         if (!is_string($after) || !preg_match('/^[a-zA-Z0-9_-]{0,36}$/D', $after)) {
             throw new BadRequest('Invalid geocode batch cursor.');
         }
+        if ($only !== null && (!is_string($only) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $only))) {
+            throw new BadRequest('Select a valid property.');
+        }
         $batch = $ids = $candidates = [];
-        foreach ($this->records->visible(self::TYPE) as $property) {
+        foreach ($only === null ? $this->records->visible(self::TYPE) : [$this->records->read(self::TYPE, $only)] as $property) {
             if (strcmp($property->getId(), $after) <= 0 || $this->located($property) || !$this->acl->checkEntityEdit($property) || !trim((string) $property->get('addressStreet'))) continue;
             $address = $this->address($property);
             if (!$address) {
