@@ -36,17 +36,19 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                     header.append(showing);
                 }
                 const pendingAlerts = [...result.tasks, ...result.teamTasks].filter(row => !row.acknowledgement).length;
-                const badge = element('a', `${pendingAlerts} new task alert${pendingAlerts === 1 ? '' : 's'}`, 'btn btn-default eli-home-alert-badge');
+                const badge = element(pendingAlerts ? 'a' : 'span', `${pendingAlerts} new task alert${pendingAlerts === 1 ? '' : 's'}`, 'btn btn-default eli-home-alert-badge');
                 badge.setAttribute('aria-label', `${pendingAlerts} unacknowledged task alerts`);
-                badge.href = '#eli-home-task-alerts';
+                if (pendingAlerts) badge.href = '#eli-home-task-alerts';
                 badge.onclick = event => {
                     event.preventDefault();
-                    queue.querySelector('.eli-today-section')?.scrollIntoView({block: 'start'});
+                    const own = result.tasks.some(row => !row.acknowledgement);
+                    queue.querySelector(own ? '#eli-home-task-alerts' : '#eli-home-team-alerts')
+                        ?.scrollIntoView({block: 'start'});
                 };
                 header.append(badge);
                 queue.append(header);
                 const groups = [
-                    ['Due or overdue tasks', result.tasks, '#Task/view/', 'No assigned tasks are due today or overdue.'],
+                    ['My tasks due or overdue', result.tasks, '#Task/view/', 'No assigned tasks are due today or overdue.'],
                     ['Drafts awaiting approval', result.drafts, '#EliWorkspace/draft/id=', 'No drafts waiting for your review.'],
                     ['New matches today', result.matches, '#EliWorkspace/match/id=', 'No matches on properties or requirements added today.'],
                     ['Showings today', result.showings, '#Meeting/view/', 'No showings scheduled today.'],
@@ -58,12 +60,20 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                 const sections = element('div', null, 'eli-today-sections');
                 queue.append(metrics, sections);
                 for (const [index, [label, records, route, emptyText]] of groups.entries()) {
-                    if (index < 4) {
+                    if (index < 4 || route === '#Task/view/') {
                         const metric = element('a');
-                        metric.href = ['#Task', '#EliWorkspace/queue', '#EliWorkspace/match', '#Calendar'][index];
+                        metric.href = ['#eli-home-task-alerts', '#EliWorkspace/queue', '#EliWorkspace/match', '#Calendar',
+                            '#eli-home-team-alerts'][index];
+                        if (route === '#Task/view/') {
+                            metric.onclick = event => {
+                                event.preventDefault();
+                                queue.querySelector(index === 0 ? '#eli-home-task-alerts' : '#eli-home-team-alerts')
+                                    ?.scrollIntoView({block: 'start'});
+                            };
+                        }
                         const count = route === '#EliWorkspace/match/id=' ?
                             records.reduce((sum, record) => sum + record.total, 0) : records.length;
-                        const shortLabel = ['Tasks due', 'Drafts to review', 'New matches', 'Showings today'][index];
+                        const shortLabel = ['My tasks due', 'Drafts to review', 'New matches', 'Showings today', 'Team overdue'][index];
                         metric.setAttribute('aria-label', `${label}: ${count}`);
                         metric.append(element('span', shortLabel), element('strong', String(count)));
                         metrics.append(metric);
@@ -71,7 +81,7 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
 
                     const section = element('section', null, 'eli-surface eli-today-section');
                     section.append(element('h3', label));
-                    if (index === 0) section.id = 'eli-home-task-alerts';
+                    if (route === '#Task/view/') section.id = index === 0 ? 'eli-home-task-alerts' : 'eli-home-team-alerts';
                     sections.append(section);
                     if (!records.length) {
                         section.append(element('p', emptyText, 'text-muted'));

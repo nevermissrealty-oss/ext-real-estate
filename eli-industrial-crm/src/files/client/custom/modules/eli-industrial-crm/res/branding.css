@@ -650,3 +650,12 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
 
 /* Cover older saved layouts that may still contain internal map fields. */
 #main :is([data-name="eliLatitude"], [data-name="eliLongitude"]) { display: none !important; }
+
+#main .list[data-scope="Contact"] td[data-name="emailAddress"] :is(a, span) {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+}

@@ -154,10 +154,10 @@ final class PropertyLocation
             return 'located';
         }
         $status = match ($outcome) {
-            'noMatch' => 'Missing — no exact Census address match',
+            'noMatch' => 'Missing — no exact address match',
             'incomplete' => 'Missing — enter a US street address, city and state',
-            'manualMissing' => 'Missing — enter both latitude and longitude',
-            default => 'Missing — Census lookup unavailable. Retry from Properties.',
+            'manualMissing' => 'Place the pin again to save a map location.',
+            default => 'Missing — address lookup is temporarily unavailable. Try again.',
         };
         $property->set(['eliLatitude' => null, 'eliLongitude' => null, 'eliGeocodeStatus' => $status,
             'eliGeocodeSource' => null, 'eliGeocodedAt' => null]);

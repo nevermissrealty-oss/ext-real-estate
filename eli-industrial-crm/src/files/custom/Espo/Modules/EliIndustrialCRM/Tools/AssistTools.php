@@ -192,6 +192,8 @@ final class AssistTools
                 if ($readable && $value === '') $missing[] = $label;
             }
             $status = trim((string) $this->value('property', $property, 'eliGeocodeStatus'));
+            if (preg_match('/lookup unavailable/i', $status)) $status = 'Missing — address lookup is temporarily unavailable.';
+            if (preg_match('/no exact .*address match/i', $status)) $status = 'Missing — no exact address match.';
             $latitude = $this->value('property', $property, 'eliLatitude');
             $longitude = $this->value('property', $property, 'eliLongitude');
             $requiredMissing = array_diff($missing, ['ZIP']);

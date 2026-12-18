@@ -157,6 +157,20 @@ final class Workspace implements Action
             if ($scope === 'RealEstateProperty' && $this->acl->checkField($scope, 'address')) {
                 $row['address'] = trim(implode(', ', array_filter([$entity->get('addressStreet'), $entity->get('addressCity')])));
             }
+            if ($scope === 'RealEstateRequest') {
+                $context = [];
+                foreach (['eliTransaction', 'eliTowns'] as $field) {
+                    if ($this->acl->checkField($scope, $field) && $entity->get($field)) $context[] = $entity->get($field);
+                }
+                if ($this->acl->checkField($scope, 'eliMinSf') && $this->acl->checkField($scope, 'eliMaxSf')) {
+                    $min = $entity->get('eliMinSf');
+                    $max = $entity->get('eliMaxSf');
+                    if ($min && $max) $context[] = number_format((float) $min) . '–' . number_format((float) $max) . ' SF';
+                    elseif ($min) $context[] = 'Min ' . number_format((float) $min) . ' SF';
+                    elseif ($max) $context[] = 'Max ' . number_format((float) $max) . ' SF';
+                }
+                $row['context'] = implode(' · ', $context);
+            }
             if ($scope === 'Contact' && $this->acl->checkField('Contact', 'account') &&
                 $this->acl->checkScope('Account', 'read') && $this->acl->checkField('Account', 'name')) {
                 $accountId = $entity->get('accountId');

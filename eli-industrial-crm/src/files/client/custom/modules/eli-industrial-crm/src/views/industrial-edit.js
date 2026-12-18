@@ -2,6 +2,14 @@ define('eli-industrial-crm:views/industrial-edit', ['views/edit'], Edit => {
     return class extends Edit {
         afterRender() {
             super.afterRender();
+            const record = this.getRecordView();
+            if (record.model.isNew()) {
+                record.whenRendered().then(() => {
+                    for (const field of ['name', record.model.entityType === 'RealEstateProperty' ? 'eliOffering' : 'eliTransaction']) {
+                        record.setFieldRequired(field);
+                    }
+                });
+            }
             const field = this.options.params?.field;
             if (typeof field !== 'string' || !/^(?:eli|address)[A-Za-z]+$/.test(field)) return;
 

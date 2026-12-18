@@ -117,7 +117,7 @@ assert.equal(offline.calls.at(-1).body.kind, 'search', 'Keyword input must not b
 const online = await create({available: true});
 assert.equal(online.banner.hidden, true);
 assert.equal(online.prompt.placeholder, 'Ask about a property, requirement, or follow-up…');
-assert.equal(online.parent.querySelector('.eli-assist-search-hint').textContent, 'Search your CRM');
+assert.equal(online.parent.querySelector('.eli-assist-search-hint').textContent, 'Ask about your CRM');
 await online.send('Show available warehouses in Edison');
 assert.equal(online.parent.querySelector('.eli-assist-message-reply').textContent, 'Original online answer');
 assert.equal(online.calls.length, 1);
@@ -162,3 +162,20 @@ assert.equal(count.textContent, '31–34 of 34');
 await previous.onclick();
 assert.deepEqual(drawn, [[0, 15], [15, 30], [30, 34], [15, 30]]);
 console.log('PASS: result paging starts, ends, and returns with accurate totals.');
+
+const pickerView = new Workspace();
+pickerView.get = async () => [
+    {id: 'one', name: 'Synthetic duplicate', address: 'Edison'},
+    {id: 'two', name: 'Synthetic duplicate', address: 'Edison'},
+    {id: 'three', name: 'Synthetic duplicate', address: 'Newark'},
+];
+const picked = new Node('section');
+const records = await pickerView.picker(picked, 'Record', 'RealEstateProperty', true);
+assert.match(records.options[1].textContent, /Edison.*Record 1 of 2/);
+assert.match(records.options[2].textContent, /Edison.*Record 2 of 2/);
+assert.match(records.options[3].textContent, /Newark/);
+const filter = picked.querySelector('input');
+filter.value = 'Newark';
+filter.oninput();
+assert.deepEqual(records.options.map(option => option.value), ['', 'three']);
+console.log('PASS: searchable report picker keeps duplicate records distinct.');

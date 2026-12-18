@@ -4,7 +4,7 @@ define('eli-industrial-crm:views/lease-expiration', [], () => {
         expired: 'Expired', missingDate: 'Missing expiry date', missingEmail: 'Missing tenant email',
     };
     const api = 'EliLeaseExpiration';
-    const missing = value => value == null || value === '' ? 'Missing' : value;
+    const missing = value => value == null || value === '' ? '—' : value;
     const number = new Intl.NumberFormat('en-US');
 
     function node(tag, text, css) {
@@ -125,8 +125,8 @@ define('eli-industrial-crm:views/lease-expiration', [], () => {
                 const pairs = [
                     ['Tenant', missing(row.tenant)], ['Contact', missing(row.contact)], ['Tenant email', row.email || 'No tenant email'],
                     ['Expiry date', row.endsOn || 'Missing expiry'], ['Time remaining', missing(row.remaining)],
-                    ['Property SF', row.propertySf == null ? 'Missing' : number.format(row.propertySf)],
-                    ['Leased SF', row.leasedSf == null ? 'Missing' : number.format(row.leasedSf)],
+                    ['Property SF', row.propertySf == null ? '—' : number.format(row.propertySf)],
+                    ['Leased SF', row.leasedSf == null ? '—' : number.format(row.leasedSf)],
                 ];
                 for (const [label, value] of pairs) {
                     const field = node('div');

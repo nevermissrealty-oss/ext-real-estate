@@ -31,7 +31,7 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
                 if (grid) {
                     const labelMissing = () => {
                         for (const item of grid.querySelectorAll('.field > .none-value')) {
-                            if (item.textContent !== 'Missing') item.textContent = 'Missing';
+                            if (item.textContent !== '—') item.textContent = '—';
                         }
                     };
                     labelMissing();
@@ -54,12 +54,12 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
             const read = names => names.every(name => this.getAcl().checkField(type, name, 'read'));
             const unit = (name, suffix = '') => {
                 const amount = value(name);
-                return amount == null ? 'Missing' : numbers.format(amount) + suffix;
+                return amount == null ? '—' : numbers.format(amount) + suffix;
             };
             const min = value('eliMinSf');
             const max = value('eliMaxSf');
             const range = min != null && max != null ? `${numbers.format(min)}–${numbers.format(max)} SF` :
-                min != null ? `From ${unit('eliMinSf', ' SF')}` : max != null ? `Up to ${unit('eliMaxSf', ' SF')}` : 'Missing';
+                min != null ? `From ${unit('eliMinSf', ' SF')}` : max != null ? `Up to ${unit('eliMaxSf', ' SF')}` : '—';
             const sale = value('eliOffering') === 'Sale';
             const price = sale ? (value('eliSaleTotal') ?? value('eliSalePerSf')) : value('eliAskingRent');
             const basis = sale ? (value('eliSaleTotal') == null ? '/SF' : ' total') :
@@ -68,10 +68,10 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
                 ['Available area', unit('eliAvailableSf', ' SF'), ['eliAvailableSf']],
                 ['Clear height', unit('eliClearHeight', ' ft'), ['eliClearHeight']],
                 ['Loading', `${unit('eliDocks', ' docks')} / ${unit('eliDriveIns', ' drive-ins')}`, ['eliDocks', 'eliDriveIns']],
-                [sale ? 'Asking price' : 'Asking rent', price == null ? 'Missing' : dollars.format(price) + basis,
+                [sale ? 'Asking price' : 'Asking rent', price == null ? '—' : dollars.format(price) + basis,
                     sale ? ['eliOffering', 'eliSaleTotal', 'eliSalePerSf'] : ['eliOffering', 'eliAskingRent', 'eliRentBasis']],
             ] : [
-                ['Transaction', value('eliTransaction') || 'Missing', ['eliTransaction']],
+                ['Transaction', value('eliTransaction') || '—', ['eliTransaction']],
                 ['Required area', range, ['eliMinSf', 'eliMaxSf']],
                 ['Clear height', unit('eliClearHeight', ' ft'), ['eliClearHeight']],
                 ['Docks', unit('eliDocks'), ['eliDocks']],

@@ -93,6 +93,7 @@ final class Matcher
             'status' => $property['status'] ?? null,
             'offering' => $property['eliOffering'] ?? null,
             'clearHeight' => $property['eliClearHeight'] ?? null,
+            'availableSf' => $property['eliAvailableSf'] ?? null,
         ];
         if ($criteria) {
             $result['missing'] = $criteria;
@@ -177,7 +178,7 @@ final class Matcher
         $min = $requirement['eliMinSf'] ?? null;
         $max = $requirement['eliMaxSf'] ?? null;
         $available = $property['eliAvailableSf'] ?? null;
-        $this->criterion($result, 'Available space', $available, $available > 0, 'positive available SF');
+        $this->criterion($result, 'Available space', $available === null ? null : "$available SF", $available > 0, 'positive available SF');
         if (($min === null && $max === null) || $available === null || $available <= 0) {
             return;
         }

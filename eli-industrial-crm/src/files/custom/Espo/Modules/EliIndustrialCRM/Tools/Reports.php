@@ -56,7 +56,8 @@ final class Reports
                     'eliTaxCam' => self::money($value, $property->get('eliTaxCamBasis')),
                     'eliSaleTotal' => self::money($value, 'USD total'),
                     'eliSalePerSf' => self::money($value, 'USD/SF'),
-                    default => $value,
+                    default => isset(Matcher::SPECS[$field]) ?
+                        number_format((float) $value, floor((float) $value) === (float) $value ? 0 : 2) . Matcher::SPECS[$field][1] : $value,
                 };
             }
             if (!in_array(mb_strtolower(trim((string) $value)), ['', 'missing', 'not entered', 'none', '-', '—'], true) &&
