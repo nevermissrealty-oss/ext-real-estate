@@ -10,6 +10,7 @@ final class FixtureAssistProvider implements AssistProvider
 {
     public function choose(string $model, string $prompt, string $question, array $tools): array
     {
+        ProviderToolSchema::assertValid($tools);
         if (str_contains($question, 'FAKE provider error') || str_contains($question, 'FAKE timeout') ||
             str_contains($question, 'FAKE rate limit')) {
             throw new RuntimeException('Synthetic provider failure.');
@@ -73,7 +74,7 @@ final class FixtureAssistProvider implements AssistProvider
             stripos($sentence, 'no longer available') !== false => 'status',
             stripos($sentence, 'new listing') !== false => 'listing',
             preg_match('/new requirement|wants/i', $sentence) === 1 => 'requirement',
-            default => '',
+            default => 'none',
         };
         $result = ['type' => $type, 'change' => $change];
         foreach ($patterns as $field => $pattern) {

@@ -10,6 +10,7 @@ final class GeminiProvider implements AssistProvider
 {
     public function choose(string $model, string $prompt, string $question, array $tools): array
     {
+        ProviderToolSchema::assertValid($tools);
         $key = trim((string) getenv('GEMINI_API_KEY'));
         if ($key === '' || preg_match('/[\r\n]/', $key) || !function_exists('curl_init')) {
             throw new RuntimeException('AI is offline.');
