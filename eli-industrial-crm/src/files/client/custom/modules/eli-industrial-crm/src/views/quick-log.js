@@ -58,7 +58,9 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             this.form.addEventListener('change', updateDraft);
             this.once('remove', () => this.getRouter().removeLeaveOutObject(this));
             this.updateDraft = updateDraft;
-            new Language(language, localDate);
+            this.quickLogLanguage?.disposeMic();
+            this.quickLogLanguage = new Language(language, localDate);
+            this.once('remove', () => this.quickLogLanguage?.disposeMic());
             if (this.getAcl().checkScope('RealEstateRequest', 'read')) {
                 this.clearRequirementSearch = requirementSearch(this.form.elements.requirementId);
             }

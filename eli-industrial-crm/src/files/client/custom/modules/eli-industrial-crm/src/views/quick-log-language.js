@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views/quick-log-requirement'], requirementSearch => {
+define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views/quick-log-requirement', 'eli-industrial-crm:views/quick-log-mic'], (requirementSearch, mic) => {
     const endpoint = 'EliWorkspace/quick-log-language-';
     const offline = 'AI is offline. Use the manual Quick Log below to save an activity.';
     const labels = {contact: 'Contact', company: 'Company', property: 'Property', opportunity: 'Opportunity'};
@@ -56,6 +56,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 event.preventDefault();
                 this.parse();
             };
+            this.disposeMic = mic(this.input, this.inputBox);
             this.inputBox.append(this.previewButton);
             this.inputBox.hidden = true;
             container.append(this.inputBox, this.output);
