@@ -84,7 +84,7 @@ final class AssistTools
         return match ($tool) {
             'search' => $this->lookup($args),
             'geocode' => $this->geocode($args['query'] ?? ''),
-            'match' => $this->match($args, $context),
+            'match' => $this->match($args, $context, !$action),
             'history' => $this->history($args),
             'leases' => $this->leaseDates(min(24, $args['months'] ?? 8)),
             'missing' => $this->missing($args),
@@ -92,14 +92,20 @@ final class AssistTools
         };
     }
 
-    private function match(array $args, array $context): array
+    private function match(array $args, array $context, bool $preferPopulatedDuplicate): array
     {
         $requirement = $this->resolveRequirement($args['query'] ?? '', $context['requirementId'] ?? '');
         if (is_array($requirement)) return $requirement;
         $id = $requirement->getId();
         $propertyName = trim($args['property'] ?? '');
-        if ($propertyName !== '' || !empty($context['propertyId']) && !empty($context['explain'])) {
-            $property = $this->resolve('property', $propertyName, $context['propertyId'] ?? '');
+        $propertyId = $context['propertyId'] ?? '';
+        $duplicateNotice = null;
+        if ($propertyName !== '' || !empty($propertyId) && !empty($context['explain'])) {
+            if ($preferPopulatedDuplicate && $propertyId === '' && $propertyName !== '') {
+                [$property, $duplicateNotice] = $this->comparisonProperty($propertyName);
+            } else {
+                $property = $this->resolve('property', $propertyName, $propertyId);
+            }
             if (is_array($property)) return $property;
             $answer = $this->assistant->ask(['kind' => 'explain', 'requirementId' => $id,
                 'propertyId' => $property->getId()]);
@@ -110,8 +116,8 @@ final class AssistTools
         $answer['source'] = ['id' => $id, 'name' => $requirement->get('name'), 'scope' => 'RealEstateRequest'];
         $answer['total'] = count($answer['matches']);
         if ($propertyName !== '' || !empty($context['explain'])) {
-            $warning = $this->requirementSizeWarning($requirement);
-            if ($warning !== null) $answer['message'] = $warning;
+            $notes = array_filter([$duplicateNotice, $this->requirementSizeWarning($requirement)]);
+            if ($notes) $answer['message'] = implode(' ', $notes);
         }
         return $answer;
     }
@@ -229,6 +235,46 @@ final class AssistTools
             number_format($titleMin), number_format($titleMax), number_format((float) $min), number_format((float) $max));
     }
 
+    private function comparisonProperty(string $query): array
+    {
+        $hits = $this->find('property', $query);
+        if (count($hits) > 1 && $this->samePropertyAddress($hits)) {
+            $populated = array_values(array_filter($hits, function (Entity $row): bool {
+                foreach (['eliAvailableSf', ...array_keys(Matcher::SPECS)] as $field) {
+                    $value = $this->value('property', $row, $field);
+                    if ($value !== null && trim((string) $value) !== '') return true;
+                }
+                return false;
+            }));
+            if (count($populated) === 1) {
+                $property = $populated[0];
+                return [$property, sprintf(
+                    '%d property records share this address. The verdict uses %s, the only one with recorded specs.',
+                    count($hits), $property->get('name'),
+                )];
+            }
+        }
+
+        return [$this->recordChoice('property', $query, $hits), null];
+    }
+
+    /** @param Entity[] $properties */
+    private function samePropertyAddress(array $properties): bool
+    {
+        foreach (['addressStreet', 'addressCity', 'addressState', 'addressPostalCode', 'addressCountry'] as $field) {
+            $values = array_map(function (Entity $property) use ($field): string {
+                $value = trim((string) $this->value('property', $property, $field));
+                return mb_strtolower(preg_replace('/\s+/u', ' ', $value) ?? $value);
+            }, $properties);
+            $known = array_unique(array_filter($values, static fn (string $value) => $value !== ''));
+            if (count($known) > 1 ||
+                (in_array($field, ['addressStreet', 'addressCity'], true) && in_array('', $values, true))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private function resolve(string $scope, string $query, mixed $id = ''): Entity|array
     {
         if ($id !== '') {
@@ -238,7 +284,12 @@ final class AssistTools
             $this->records->requireFields(self::SCOPES[$scope], ['name']);
             return $this->records->read(self::SCOPES[$scope], $id);
         }
-        $hits = $query !== '' ? $this->find($scope, $query) : [];
+        return $this->recordChoice($scope, $query, $query !== '' ? $this->find($scope, $query) : []);
+    }
+
+    /** @param Entity[] $hits */
+    private function recordChoice(string $scope, string $query, array $hits): Entity|array
+    {
         if (count($hits) !== 1) {
             return ['kind' => 'clarify', 'message' => !$hits && $query !== '' ?
                 "That $scope is not in the CRM results. Check the name or select a record." :
@@ -263,7 +314,7 @@ final class AssistTools
                 'needsRequirement' => true, 'records' => []];
         }
         $query = trim($parts[2] ?? '');
-        return $this->match(['property' => $parts[1], 'query' => $query], $input);
+        return $this->match(['property' => $parts[1], 'query' => $query], $input, true);
     }
 
     private function geocode(string $query, mixed $id = ''): array

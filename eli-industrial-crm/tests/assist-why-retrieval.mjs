@@ -28,7 +28,7 @@ const fixture = process.env.ELI_FIXTURE_SITE;
 assert.ok(fixture, 'Set ELI_FIXTURE_SITE to the disposable fixture installation.');
 const requirement = async (fields = {}) => {
     const {name = title, ...overrides} = fields;
-    const row = await api('RealEstateRequest', {...team, type: 'Rent',
+    const row = await api('RealEstateRequest', {...team, name, type: 'Rent',
         eliCompanyId: company.id, eliTransaction: 'Lease', eliTowns: 'Edison',
         eliMinSf: 55000, eliMaxSf: 75000, eliClearHeight: 24, ...overrides});
     execFileSync(process.env.ELI_TEST_PHP || 'php', [
@@ -42,6 +42,7 @@ const request = await requirement();
 const property = (label, fields) => api('RealEstateProperty', {...team, name: `FAKE ${label} ${suffix}`,
     type: 'Warehouse', addressStreet: '1 Buckingham Test Road ' + suffix, addressCity: 'Edison',
     status: 'Available', eliOffering: 'Lease', eliDivisibility: 'Whole', ...fields});
+const shell = await property('No Specs', {});
 const fail = await property('Buckingham', {eliAvailableSf: 150000, eliClearHeight: 30});
 const ask = async (row, query, fields = {}) => {
     const result = await api('EliWorkspace/assistant-ai', {
@@ -68,6 +69,14 @@ function verdict(answer, row, startsWith, evidence, expected = request) {
 }
 verdict(missed, fail, 'Fails:', /150000 SF.*55000 to 75000 SF/);
 check(/60,000.*80,000.*55,000.*75,000/.test(missed.message), 'Flags disagreement and uses saved fields.');
+const shortQuestion = "Why didn't 1 Buckingham match Lee?";
+const short = await api('EliWorkspace/assistant-ai', {question: shortQuestion});
+check(short.available, 'Short why-question works with the provider disabled.');
+verdict(short.answer, fail, 'Fails:', /150000 SF.*55000 to 75000 SF/);
+check(/2 property records.*only one.*recorded specs/i.test(short.answer.message), 'Discloses why this duplicate was used.');
+check(/60,000.*80,000.*55,000.*75,000/.test(short.answer.message), 'Duplicate notice keeps the saved-size warning.');
+const selectedShell = await api('EliWorkspace/assistant-ai', {question: shortQuestion, propertyId: shell.id});
+verdict(selectedShell.answer, shell, 'Cannot pass:', /Clear height: Missing/);
 const shorthand = await api('EliWorkspace/assistant-ai', {
     question: `Why 1 Buckingham ${suffix} vs ${companyName} requirement?`,
 });
@@ -75,6 +84,14 @@ check(shorthand.available, 'Address-versus-company shorthand routes without the 
 verdict(shorthand.answer, fail, 'Fails:', /150000 SF.*55000 to 75000 SF/);
 const pass = await property('Ready', {eliAvailableSf: 65000, eliClearHeight: 30});
 verdict(await ask(pass, title), pass, 'Passes:', /65000 SF/);
+const bothWithSpecs = await api('EliWorkspace/assistant-ai', {question: shortQuestion});
+check(bothWithSpecs.answer.kind === 'clarify' && !bothWithSpecs.answer.verdict, 'Two populated duplicates require a choice.');
+check(bothWithSpecs.answer.records.some(row => row.id === pass.id) && bothWithSpecs.answer.records.some(row => row.id === fail.id));
+await property('Separate Street', {addressStreet: '1 Westview Road ' + suffix, eliAvailableSf: 65000});
+await property('Separate Place', {addressStreet: '1 Westview Place ' + suffix});
+const distinctAddresses = await api('EliWorkspace/assistant-ai', {question: "Why didn’t 1 Westview match Lee?"});
+check(distinctAddresses.answer.kind === 'clarify' && distinctAddresses.answer.records.length === 2,
+    'Similar names at different addresses remain ambiguous.');
 const blank = await property('Blank Specs', {eliAvailableSf: 65000});
 verdict(await ask(blank, `the ${companyName.replace('&', 'and')}’s requirement`), blank,
     'Cannot pass:', /Clear height: Missing/);
@@ -94,4 +111,4 @@ check(duplicate.records.some(row => row.id === request.id) && duplicate.records.
 check((await api('RealEstateRequest/' + request.id)).eliMinSf === 55000, 'Saved minimum unchanged.');
 check((await api('RealEstateRequest/' + request.id)).eliMaxSf === 75000, 'Saved maximum unchanged.');
 check((await api('EliWorkspace/queue')).every(row => row.status !== 'Sent'), 'No sent drafts.');
-console.log(`PASS: ${checks} checks for company, partial/exact title, duplicate choice, size discrepancy, and deterministic verdicts.`);
+console.log(`PASS: ${checks} checks for company, partial/exact title, short phrasing, property and requirement duplicates, size discrepancy, and deterministic verdicts.`);
