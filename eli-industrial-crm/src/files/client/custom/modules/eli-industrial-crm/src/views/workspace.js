@@ -1476,7 +1476,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 rail.append(element('p', result.hasMissing ? 'Some specifications are not entered. Verify them before sharing the sheet.' :
                     'Check the preview before printing or downloading.'));
                 if (kind.value === 'property') {
-                    rail.append(element('p', 'Client-safe preview. Commission, ownership, and broker details are excluded.'));
+                    rail.append(element('p', 'Client-safe preview. Commission, ownership, and internal fields are excluded. The PDF includes client-facing broker contact details when available.'));
                 }
                 output.replaceChildren(sheet, rail);
             }, true, output);
@@ -1502,6 +1502,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             link.download = title.toLowerCase().replaceAll(' ', '-') + '.' + extension;
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
+            if (extension === 'pdf') Espo.Ui.notify(`${title} PDF download started.`, 'success');
         }
     };
 });
