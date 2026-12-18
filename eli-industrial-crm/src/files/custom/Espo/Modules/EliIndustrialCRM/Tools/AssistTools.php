@@ -118,14 +118,15 @@ final class AssistTools
         $requirement = $this->resolve('requirement', $query, $selected);
         if (is_array($requirement)) return $requirement;
         $id = $requirement->getId();
-        $answer = $this->assistant->ask(['kind' => 'matches', 'requirementId' => $id]);
         $propertyName = trim($args['property'] ?? '');
         if ($propertyName !== '' || !empty($context['propertyId']) && !empty($context['explain'])) {
             $property = $this->resolve('property', $propertyName, $context['propertyId'] ?? '');
             if (is_array($property)) return $property;
-            foreach (['matches', 'rejected'] as $key) {
-                $answer[$key] = array_values(array_filter($answer[$key], static fn ($row) => $row['id'] === $property->getId()));
-            }
+            $answer = $this->assistant->ask(['kind' => 'explain', 'requirementId' => $id,
+                'propertyId' => $property->getId()]);
+            $answer['kind'] = 'matches';
+        } else {
+            $answer = $this->assistant->ask(['kind' => 'matches', 'requirementId' => $id]);
         }
         $answer['source'] = ['id' => $id, 'name' => $requirement->get('name'), 'scope' => 'RealEstateRequest'];
         $answer['total'] = count($answer['matches']);
@@ -157,9 +158,10 @@ final class AssistTools
         if (preg_match('/^why (?:is|was) (.+?) (?:not (?:geocoded|on the map)|missing (?:a )?(?:map )?pin)[?.]*$/iu', $question, $parts)) {
             return $this->geocode(trim($parts[1]), $input['geocodePropertyId'] ?? '');
         }
-        if (!preg_match("/^why (?:didn['’]t|did) (.+?) (?:not )?match(?: (?:for|against|with) (.+?))?[?.]*$/iu", $question, $parts)) {
-            return null;
-        }
+        $matchQuestion = preg_match("/^(?:explain )?why (?:didn['’]t|doesn['’]t|did|does) (.+?) (?:not )?(?:match|fit)(?: (?:(?:for|against|with) )?(.+?))?[?.]*$/iu",
+            $question, $parts) || preg_match('/^(?:explain )?why (?:is|was) (.+?) not (?:a )?(?:match|fit)(?: (?:for|against|with) (.+?))?[?.]*$/iu',
+            $question, $parts);
+        if (!$matchQuestion) return null;
         if (empty($input['requirementId']) && empty($parts[2])) {
             return ['kind' => 'clarify', 'message' => 'Which requirement should I compare this property against?',
                 'needsRequirement' => true, 'records' => []];

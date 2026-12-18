@@ -131,11 +131,11 @@ final class Matcher
             if (in_array($field, $preferences, true)) {
                 if ($passes) {
                     $result['score']++;
-                    $result['passed'][] = "$label: {$actual}{$unit} satisfies preference.";
+                    $result['passed'][] = "$label: {$actual}{$unit} satisfies preference ({$condition}{$target}{$unit}).";
                 } else {
                     $result['warnings'][] = $this->known($actual)
                         ? "$label: {$actual}{$unit} misses preference ({$condition}{$target}{$unit})."
-                        : "$label is unknown; no preference credit.";
+                        : "$label is unknown; no preference credit ({$condition}{$target}{$unit}).";
                 }
                 continue;
             }

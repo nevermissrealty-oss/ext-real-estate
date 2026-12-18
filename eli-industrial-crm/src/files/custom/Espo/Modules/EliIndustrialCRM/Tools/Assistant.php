@@ -57,7 +57,18 @@ final class Assistant
             $result = array_map(static fn ($items) => array_values(array_filter($items, static fn ($item) => $item['id'] === $id)),
                 array_intersect_key($result, ['matches' => true, 'rejected' => true])) + ['missingCriteria' => $result['missingCriteria']];
         }
-        return ['kind' => $kind, 'total' => count($result['matches']),
+        $row = $result['matches'][0] ?? $result['rejected'][0] ?? null;
+        $verdict = null;
+        if ($kind === 'explain') {
+            $verdict = match (true) {
+                (bool) $result['missingCriteria'] => 'Cannot compare: ' . implode(' ', $result['missingCriteria']),
+                !$row => 'No readable matcher evidence is available for this property.',
+                $row['eligible'] => 'Passes: ' . $row['name'] . ' meets the recorded requirements.',
+                (bool) $row['failed'] => 'Fails: ' . implode(' ', $row['failed']),
+                default => 'Cannot pass: ' . implode(' ', $row['missing']),
+            };
+        }
+        return ['kind' => $kind, 'verdict' => $verdict, 'total' => count($result['matches']),
             'matches' => $result['matches'],
             'rejected' => $result['rejected'], 'missingCriteria' => $result['missingCriteria']];
     }
