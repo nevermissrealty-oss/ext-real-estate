@@ -14,7 +14,7 @@ final class EmailIntakeFetch
 
     public function poll(User $approver, string $now): int
     {
-        $senders = array_unique(array_filter(preg_split('/[\s,]+/', strtolower((string) getenv('ELI_INTAKE_COSTAR_SENDERS'))) ?: []));
+        $senders = self::allowedSenders();
         if (!$senders || !$this->client->configured() || $this->client->fixture()) return 0;
         foreach ($senders as $sender) {
             if (strlen($sender) > 254 || !filter_var($sender, FILTER_VALIDATE_EMAIL)) {
@@ -59,5 +59,12 @@ final class EmailIntakeFetch
             $cursor = $batch['cursor'];
         }
         throw new RuntimeException('Inbox intake exceeded its bounded polling window.');
+    }
+
+    public static function allowedSenders(): array
+    {
+        return array_values(array_unique(array_filter(
+            preg_split('/[\s,]+/', strtolower((string) getenv('ELI_INTAKE_COSTAR_SENDERS'))) ?: []
+        )));
     }
 }

@@ -19,6 +19,9 @@ namespace Espo\Modules\EliIndustrialCRM\Tools {
 namespace {
     use Espo\Core\Application;
     use Espo\Core\InjectableFactory;
+    use Espo\Modules\EliIndustrialCRM\Tools\AssistMode;
+    use Espo\Modules\EliIndustrialCRM\Tools\GeminiProvider;
+    use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeExtraction;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeFetch;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeStore;
 
@@ -73,7 +76,11 @@ namespace {
         'from' => ['emailAddress' => ['address' => $sender]], 'subject' => 'FAKE Bill Bloom saved search',
         'body' => ['content' => $body], 'hasAttachments' => $attachments,
     ];
-    $mail = $makeMail('costar', 'costar-search@example.invalid', 'FAKE CoStar listing results', true);
+    $first = 'FAKE first: 10 Synthetic Way, Edison NJ 08817. ID FAKE-101. 25,000 SF. 4 docks. 28 ft clear. $14/SF/year NNN. Broker: FAKE Jamie.';
+    $second = 'FAKE second: 20 Synthetic Way, Edison NJ 08817. ID FAKE-102. 32,000 SF. 0 docks.';
+    $third = 'FAKE third: ID FAKE-103. Call for details.';
+    $mail = $makeMail('costar', 'costar-search@example.invalid',
+        "<p>$first</p><p>$second</p><p>$third</p><a href=\"https://tracking.example.invalid/key\">Details</a>", true);
     $ignored = $makeMail('zillow', 'zillow-search@example.invalid', 'FAKE Zillow listing');
     $inbox = $fake('POST', 'tools/execute/OUTLOOK_QUERY_EMAILS',
         ['successful' => true, 'data' => ['response_data' => ['value' => [$mail, $ignored]]]],
@@ -100,5 +107,31 @@ namespace {
     $check(!$store->find('outlook:' . $owner, $ignored['internetMessageId']), 'Zillow ignored before storage.');
     $GLOBALS['intakeWire'] = [$accounts('ACTIVE'), $scopes, $inbox];
     $check($fetch->poll($user, $now) === 0 && !$GLOBALS['intakeWire'], 'Refetch makes no second copy or attachment call.');
+
+    [$subject, $plain] = EmailIntakeExtraction::prepare($message->get('subject'), $message->get('body'));
+    putenv('GEMINI_API_KEY=fake-intake-ai-key');
+    $GLOBALS['intakeWire'] = [static function (stdClass $handle) use ($check, $first, $second, $third): array {
+        $request = json_decode($handle->options[CURLOPT_POSTFIELDS], true, flags: JSON_THROW_ON_ERROR);
+        $check(str_ends_with($handle->url, 'gemini-4-hydrogen:generateContent') &&
+            $handle->options[CURLOPT_TIMEOUT] === 45, 'Hydrogen with the existing hard timeout.');
+        $check($request['generationConfig']['thinkingConfig']['thinkingLevel'] === 'MEDIUM' &&
+            $request['tools'][0]['functionDeclarations'][0]['name'] === 'extract_listings', 'Native extraction tool and medium thinking.');
+        $check(!str_contains($handle->options[CURLOPT_POSTFIELDS], 'tracking.example.invalid'), 'Tracking URLs never reach the parser.');
+        return ['candidates' => [['content' => ['parts' => [['functionCall' => ['name' => 'extract_listings',
+            'args' => ['listings' => [
+                ['evidence' => $first, 'address' => '10 Synthetic Way', 'city' => 'Edison', 'state' => 'NJ',
+                    'postalCode' => '08817', 'listingId' => 'FAKE-101', 'sf' => '25,000 SF', 'docks' => '4 docks',
+                    'ceiling' => '28 ft clear', 'rent' => '$14/SF/year NNN', 'brokerContact' => 'FAKE Jamie'],
+                ['evidence' => $second, 'address' => '20 Synthetic Way', 'listingId' => 'FAKE-102', 'sf' => '32,000 SF', 'docks' => '0'],
+                ['evidence' => $third, 'listingId' => 'FAKE-103', 'address' => 'invented address', 'sf' => '50,000 SF'],
+            ]]]]]]]], 'usageMetadata' => ['promptTokenCount' => 100, 'candidatesTokenCount' => 50, 'thoughtsTokenCount' => 80]];
+    }];
+    $result = (new GeminiProvider())->choose(AssistMode::HYDROGEN, EmailIntakeExtraction::PROMPT,
+        json_encode(compact('subject') + ['body' => $plain], JSON_THROW_ON_ERROR), EmailIntakeExtraction::tools());
+    $items = EmailIntakeExtraction::validate($result, $plain);
+    $check(count($items) === 3 && $result['output'] === 130 && !$GLOBALS['intakeWire'], 'Three candidates and thinking counted.');
+    $check($items[1]['fields']->docks === '0', 'Explicit zero is preserved.');
+    $check($items[2]['fields']->address === null && $items[2]['fields']->sf === null &&
+        in_array('sf unverified', $items[2]['ambiguities'], true), 'Unsupported fields remain null with ambiguity.');
     echo "PASS: $checks synthetic email intake checks.\n";
 }

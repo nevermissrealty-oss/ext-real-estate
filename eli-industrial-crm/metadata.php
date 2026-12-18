@@ -193,7 +193,7 @@ $internal = [
     'EliIntakeMessage' => [
         'sourceKey' => $string, 'messageId' => $text, 'sender' => $string, 'subject' => $string,
         'body' => $text + ['dbType' => 'mediumtext'], 'attachments' => ['type' => 'jsonArray'],
-        'fetchedAt' => $dateTime, 'parsedAt' => $dateTime,
+        'fetchedAt' => $dateTime, 'parsedAt' => $dateTime, 'parseAttemptAt' => $dateTime,
     ],
     'EliIntakeItem' => [
         'itemKey' => $string, 'source' => $link('EliIntakeMessage'), 'sourceMessageId' => $text, 'sender' => $string,
@@ -310,6 +310,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'EliIntakeItem') {
         $definition['indexes']['eliIntakeExpiry'] = ['columns' => ['status', 'expiresAt']];
+    }
+    if ($scope === 'EliIntakeMessage') {
+        $definition['indexes']['eliIntakeParse'] = ['columns' => ['parsedAt', 'fetchedAt']];
     }
     if ($scope === 'EliLease') {
         $definition['collection'] = ['orderBy' => 'endsOn', 'order' => 'asc'];
