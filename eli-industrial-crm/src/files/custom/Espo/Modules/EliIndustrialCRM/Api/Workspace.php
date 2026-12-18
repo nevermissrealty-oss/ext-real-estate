@@ -53,6 +53,9 @@ final class Workspace implements Action
         private Inventory $inventory,
         private QuickLog $quickLog,
         private NaturalQuickLog $naturalQuickLog,
+        private \Espo\Modules\EliIndustrialCRM\Tools\OperationsAccess $operationsAccess,
+        private \Espo\Modules\EliIndustrialCRM\Tools\AlertAcknowledgements $acknowledgements,
+        private \Espo\Core\Select\Helpers\UserTimeZoneProvider $timeZone,
     ) {}
 
     public function process(Request $request): Response
@@ -62,6 +65,9 @@ final class Workspace implements Action
         }
         $operation = $request->getRouteParam('operation');
         $id = $request->getQueryParam('id') ?? '';
+        if (in_array($operation, ['report', 'report-pdf', 'report-packet', 'today', 'acknowledge-task'], true)) {
+            $this->operationsAccess->requireAccess();
+        }
         if (in_array($operation, ['lease-missing-recipients', 'lease-preview'], true) &&
             !$this->acl->checkAdmin() && !$this->approvals->canApprove()) {
             throw new Forbidden();
@@ -115,6 +121,7 @@ final class Workspace implements Action
                 'assistant-ai' => $this->busselAi->reply($input),
                 'assistant-preview' => $this->assistant->preview($input),
                 'assistant-apply' => $this->assistant->apply($input),
+                'acknowledge-task' => $this->acknowledgeTask($input['id'] ?? null),
                 'report-packet' => $this->reportPacket($input),
                 default => throw new BadRequest('Unknown workspace action.'),
             };
@@ -129,6 +136,7 @@ final class Workspace implements Action
         return [
             'assistantProduction' => $this->busselAi->production(), 'dryRun' => true, 'sms' => false, 'approver' => $this->approvals->canApprove(),
             'assistantAiAvailable' => $this->busselAi->available(),
+            'canViewOperations' => $this->operationsAccess->allowed(),
             'approverName' => $this->approvals->approverName(),
             'fixtureCount' => $this->acl->checkAdmin() ? $this->fixtures->count() : null,
             'fixtureControls' => getenv('ELI_PRIVATE_FIXTURE') === '1' && $this->acl->checkAdmin(),
@@ -205,35 +213,7 @@ final class Workspace implements Action
         $from = (new DateTimeImmutable($start))->format('Y-m-d H:i:s');
         $until = (new DateTimeImmutable($end))->format('Y-m-d H:i:s');
         $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => []];
-        if ($this->acl->checkScope('Task', 'read')) {
-            $this->records->requireFields('Task', ['name', 'status', 'dateEnd', 'dateEndDate', 'assignedUser']);
-            $teamIds = $this->acl->checkAdmin() ? $this->user->getLinkMultipleIdList('teams') : [];
-            foreach ($this->records->visible('Task') as $task) {
-                $due = $task->get('dateEndDate') ?: $task->get('dateEnd');
-                if (!$due || in_array($task->get('status'), ['Completed', 'Canceled', 'Deferred'], true)) {
-                    continue;
-                }
-                $dateOnly = strlen($due) === 10;
-                $overdue = $due < ($dateOnly ? $day : $from);
-                $row = ['id' => $task->getId(), 'name' => $task->get('name'), 'due' => $due, 'overdue' => $overdue,
-                    'editable' => $this->acl->checkEntityEdit($task)];
-                if ($task->get('assignedUserId') === $this->user->getId()) {
-                    if ($dateOnly ? $due <= $day : $due < $until) $result['tasks'][] = $row;
-                } elseif ($overdue && $teamIds) {
-                    $assignee = $task->get('assignedUserId');
-                    $user = $assignee ? $this->entities->getEntityById('User', $assignee) : null;
-                    $assigneeOnTeam = $user && array_intersect($teamIds, $user->getTeamIdList());
-                    if (!$assigneeOnTeam && !$this->entities->getRDBRepository('Task')->getRelation($task, 'teams')
-                        ->where(['id' => $teamIds])->findOne()) {
-                        continue;
-                    }
-                    $result['teamTasks'][] = $row + ['assignee' => $user?->get('name')];
-                }
-            }
-            foreach (['tasks', 'teamTasks'] as $group) {
-                usort($result[$group], static fn ($a, $b) => strcmp($a['due'], $b['due']));
-            }
-        }
+        $result = array_replace($result, $this->taskAlerts($day, $from, $until));
         if ($this->acl->checkScope('Meeting', 'read')) {
             $this->records->requireFields('Meeting', ['name', 'dateStart', 'dateEnd', 'status', 'eliShowing']);
             foreach ($this->records->visible('Meeting') as $meeting) {
@@ -275,6 +255,53 @@ final class Workspace implements Action
             }
         }
         return $result;
+    }
+
+    private function taskAlerts(string $day, string $from, string $until): array
+    {
+        $result = ['tasks' => [], 'teamTasks' => []];
+        if ($this->acl->checkScope('Task', 'read')) {
+            $this->records->requireFields('Task', ['name', 'status', 'dateEnd', 'dateEndDate', 'assignedUser']);
+            $teamIds = $this->acl->checkAdmin() ? $this->user->getLinkMultipleIdList('teams') : [];
+            foreach ($this->records->visible('Task') as $task) {
+                $due = $task->get('dateEndDate') ?: $task->get('dateEnd');
+                if (!$due || in_array($task->get('status'), ['Completed', 'Canceled', 'Deferred'], true)) {
+                    continue;
+                }
+                $dateOnly = strlen($due) === 10;
+                $overdue = $due < ($dateOnly ? $day : $from);
+                $row = ['id' => $task->getId(), 'name' => $task->get('name'), 'due' => $due, 'overdue' => $overdue,
+                    'editable' => $this->acl->checkEntityEdit($task)];
+                if ($task->get('assignedUserId') === $this->user->getId()) {
+                    if ($dateOnly ? $due <= $day : $due < $until) $result['tasks'][] = $row;
+                } elseif ($overdue && $teamIds) {
+                    $assignee = $task->get('assignedUserId');
+                    $user = $assignee ? $this->entities->getEntityById('User', $assignee) : null;
+                    $assigneeOnTeam = $user && array_intersect($teamIds, $user->getTeamIdList());
+                    if (!$assigneeOnTeam && !$this->entities->getRDBRepository('Task')->getRelation($task, 'teams')
+                        ->where(['id' => $teamIds])->findOne()) {
+                        continue;
+                    }
+                    $result['teamTasks'][] = $row + ['assignee' => $user?->get('name')];
+                }
+            }
+            foreach (['tasks', 'teamTasks'] as $group) {
+                usort($result[$group], static fn ($a, $b) => strcmp($a['due'], $b['due']));
+            }
+        }
+        foreach ($result as $group => $rows) {
+            $result[$group] = $this->acknowledgements->annotate($rows, 'task', 'id', 'due');
+        }
+        return $result;
+    }
+
+    private function acknowledgeTask(mixed $id): array
+    {
+        $start = new DateTimeImmutable('today', new \DateTimeZone($this->timeZone->get()));
+        $utc = new \DateTimeZone('UTC');
+        $groups = $this->taskAlerts($start->format('Y-m-d'), $start->setTimezone($utc)->format('Y-m-d H:i:s'),
+            $start->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s'));
+        return $this->acknowledgements->acknowledge([...$groups['tasks'], ...$groups['teamTasks']], 'task', 'id', 'due', $id);
     }
 
     private function id(array $data, string $field): string

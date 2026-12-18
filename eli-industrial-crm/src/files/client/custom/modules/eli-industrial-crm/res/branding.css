@@ -600,3 +600,50 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
 /* Do not offer the importer until its existing server-side access check succeeds. */
 #navbar a[href="#EliSpreadsheetImport"] { display: none !important; }
 #navbar.eli-import-allowed a[href="#EliSpreadsheetImport"] { display: flex !important; }
+
+#navbar:not(.eli-operations-allowed) a[href="#EliReports"],
+.eli-workspace:not(.eli-operations-allowed) [data-panel="reports"],
+.eli-workspace:not(.eli-lease-follow-up-allowed) [data-panel="leaseFollowUp"] {
+    display: none !important;
+}
+
+#main .list[data-scope="RealEstateRequest"] :is(th, td),
+#main .list[data-scope="RealEstateRequest"] td[data-name="name"] a {
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#main .list[data-scope="RealEstateRequest"] td[data-name="name"] a {
+    display: block;
+}
+@media (max-width: 600px) {
+    #main .list[data-scope="RealEstateRequest"] :is(th, td):is(
+        [data-name="eliMinSf"], [data-name="eliMaxSf"], [data-name="eliTowns"], [data-name="eliMatchCount"]
+    ) {
+        display: none;
+    }
+    #main .list[data-scope="RealEstateRequest"] :is(th, td)[data-name="name"] {
+        width: 45% !important;
+    }
+}
+
+@media (max-width: 600px) {
+    #main .list[data-scope="RealEstateRequest"] table {
+        min-width: 0 !important;
+    }
+    #main .list[data-scope="RealEstateRequest"] :is(th, td)[data-name="name"] {
+        min-width: 0 !important;
+    }
+}
+
+.eli-workspace:not(.eli-operations-allowed) :is(.eli-report-action, .eli-packet-choice),
+.eli-property-report-controls:not(.eli-operations-allowed) [data-action="downloadSpecSheet"] {
+    display: none !important;
+}
+
+@media (max-width: 600px) {
+    #main .list[data-scope="RealEstateRequest"] .show-more {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+}

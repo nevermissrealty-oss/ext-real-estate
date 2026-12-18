@@ -18,6 +18,12 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
 
         afterRender() {
             super.afterRender();
+            if (this.model.entityType === 'RealEstateProperty') {
+                this.el.classList.add('eli-property-report-controls');
+                Espo.Ajax.getRequest('EliWorkspace/summary').then(summary => {
+                    if (summary.canViewOperations) this.el?.classList.add('eli-operations-allowed');
+                }).catch(() => {});
+            }
             this.renderMetrics();
             this.missingObserver?.disconnect();
             if (this.model.entityType === 'RealEstateProperty') {

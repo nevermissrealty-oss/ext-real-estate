@@ -17,7 +17,7 @@ final class LeaseExpirationBoard
 {
     public function __construct(
         private Records $records, private Acl $acl, private EntityManager $entities,
-        private LeaseExpiry $expiry, private User $user, private Config $config,
+        private LeaseExpiry $expiry, private User $user, private Config $config, private OperationsAccess $access, private AlertAcknowledgements $acknowledgements,
     ) {}
 
     public function canRun(): bool
@@ -35,6 +35,7 @@ final class LeaseExpirationBoard
 
     public function list(): array
     {
+        $this->access->requireAccess();
         if (!$this->acl->checkScope('RealEstateProperty', 'read') || !$this->acl->checkScope('EliLease', 'read')) {
             throw new Forbidden();
         }
@@ -92,7 +93,27 @@ final class LeaseExpirationBoard
         usort($rows, static fn ($a, $b) => ($a['endsOn'] ?: '9999') <=> ($b['endsOn'] ?: '9999') ?: strcasecmp($a['property'], $b['property']));
         $counts = array_fill_keys(['within8', 'within12', 'over12', 'expired', 'missingDate', 'missingEmail'], 0);
         foreach ($rows as $row) foreach ($row['buckets'] as $bucket) ++$counts[$bucket];
+        $alerts = $this->alertRows($rows);
+        $acknowledged = array_column($this->acknowledgements->annotate($alerts, 'lease', 'leaseId', 'endsOn'), null, 'leaseId');
+        foreach ($rows as &$row) {
+            $alert = $acknowledged[$row['leaseId'] ?? ''] ?? null;
+            $row['canAcknowledge'] = $alert !== null;
+            $row['acknowledgement'] = $alert['acknowledgement'] ?? null;
+        }
+        unset($row);
         return ['rows' => $rows, 'counts' => $counts, 'canRun' => $this->canRun()];
+    }
+
+    public function acknowledge(mixed $id): array
+    {
+        return $this->acknowledgements->acknowledge($this->alertRows($this->list()['rows']),
+            'lease', 'leaseId', 'endsOn', $id);
+    }
+
+    private function alertRows(array $rows): array
+    {
+        return array_values(array_filter($rows, static fn ($row) =>
+            $row['leaseId'] && in_array('within8', $row['buckets'], true)));
     }
 
     private function value(?Entity $row, string $field): mixed

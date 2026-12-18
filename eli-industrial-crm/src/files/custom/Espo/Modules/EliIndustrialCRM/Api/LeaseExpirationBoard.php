@@ -25,6 +25,7 @@ final class LeaseExpirationBoard implements Action
         $result = strtoupper($request->getMethod()) === 'GET'
             ? $this->board->list() + ['canImport' => $this->import->allowed(), 'batches' => $this->import->batches()]
             : match ($input['action'] ?? '') {
+                'acknowledge' => $this->board->acknowledge($input['id'] ?? null),
                 'run' => $this->board->run(),
                 'preview' => $this->import->preview($input),
                 'apply' => $this->import->apply($input),

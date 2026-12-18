@@ -26,6 +26,7 @@ if (!preg_match('/^eli_fixture(?:_[a-z0-9]+)?$/D', $settings->get('database.dbna
 $users = [
     'eli.fixture' => getenv('ELI_APPROVER_PASSWORD'),
     'broker.fixture' => getenv('ELI_BROKER_PASSWORD'),
+    'reviewer.fixture' => getenv('ELI_BROKER_PASSWORD'),
 ];
 foreach ($users as $password) {
     if (!$password || strlen($password) < 16) {
@@ -63,7 +64,8 @@ $setTimeZone = static function (string $id) use ($em): void {
 $hasher = $factory->create(PasswordHash::class);
 foreach ($users as $username => $password) {
     $isEli = $username === 'eli.fixture';
-    $roleName = $isEli ? 'FAKE CRE Approver' : 'FAKE CRE Broker';
+    $isReviewer = $username === 'reviewer.fixture';
+    $roleName = $isEli ? 'FAKE CRE Approver' : ($isReviewer ? 'FAKE CRE Reviewer' : 'FAKE CRE Broker');
     $role = $em->getRDBRepository('Role')->where(['name' => $roleName])->findOne() ?? $em->getNewEntity('Role');
     $fieldData = [];
     if (!$isEli) {
@@ -87,6 +89,9 @@ foreach ($users as $username => $password) {
     $repo = $em->getRDBRepository('User');
     $repo->getRelation($user, 'teams')->relateById($team->getId());
     $repo->getRelation($user, 'roles')->relateById($role->getId());
+    if ($isReviewer) {
+        $writer->set('eliOperationsReviewerRoleId', $role->getId());
+    }
     if ($isEli) {
         $writer->set('eliApproverId', $user->getId());
     }
