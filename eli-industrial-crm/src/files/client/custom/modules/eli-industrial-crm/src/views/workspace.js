@@ -441,7 +441,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 respond: async (text, topic, reply) => {
                     output.replaceChildren();
                     let response = null;
-                    if (!topic && (aiAvailable || /^(?:explain )?why\b/i.test(text))) {
+                    const ranked = /^(?:(?:show(?: me)?|list|find|give me|what are) )?(?:the )?(?:top|best)(?: \d+)? matches\b/i.test(text);
+                    if (!topic && (aiAvailable || ranked || /^(?:explain )?why\b/i.test(text))) {
                         try {
                             response = await this.post('assistant-ai', {
                                 question: text, propertyId: property.value,
@@ -456,7 +457,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                         this.renderAiEvidence(reply, response.answer);
                         if (response.answer.needsRequirement) {
                             requirement.parentElement.hidden = false;
-                            reply.append(requirement.parentElement, this.button('Compare property', async () => {
+                            reply.append(requirement.parentElement, this.button(ranked ? 'Show matches' : 'Compare property', async () => {
                                 if (!requirement.value) throw new Error('Choose a requirement.');
                                 const compared = await this.post('assistant-ai', {question: text, requirementId: requirement.value});
                                 const picker = requirement.parentElement;
@@ -621,6 +622,32 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             if (answer.source) output.append(link(answer.source));
             if (answer.message) output.append(element('p', answer.message));
             if (answer.verdict) output.append(element('p', answer.verdict, 'eli-match-verdict'));
+            if (answer.kind === 'rankedMatches') {
+                output.append(element('h3', 'CRM matcher results'));
+                if (answer.missingCriteria.length) {
+                    output.append(element('p', 'Cannot rank matches: ' + answer.missingCriteria.join(' ')));
+                } else if (!answer.matches.length) {
+                    output.append(element('p', 'The CRM matcher found no eligible properties for this requirement.'));
+                } else {
+                    output.append(element('p', `Showing ${answer.matches.length} of ${answer.total} eligible properties in matcher order.`));
+                }
+                if (answer.missingSpecCount) {
+                    output.append(element('p', `${answer.missingSpecCount} excluded with unverified required criteria.`));
+                }
+                const list = element('ol');
+                for (const row of answer.matches) {
+                    const item = element('li');
+                    item.append(link({...row, scope: 'RealEstateProperty'}));
+                    const reasons = element('ul');
+                    for (const reason of row.passed) reasons.append(element('li', reason));
+                    for (const warning of row.warnings) reasons.append(element('li', 'Review: ' + warning));
+                    if (row.unverified?.length) reasons.append(element('li', 'Unverified: ' + row.unverified.join(', ')));
+                    item.append(reasons);
+                    list.append(item);
+                }
+                if (list.childElementCount) output.append(list);
+                return;
+            }
             if (answer.kind === 'matches' || answer.kind === 'explain') {
                 output.append(element('h3', 'CRM matcher results'));
                 if (answer.missingCriteria.length) output.append(element('p', answer.missingCriteria.join(' ')));
