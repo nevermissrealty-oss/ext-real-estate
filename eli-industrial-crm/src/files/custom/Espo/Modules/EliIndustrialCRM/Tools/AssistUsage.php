@@ -25,16 +25,22 @@ final class AssistUsage
                 }
             }
             $result[$period] = $totals + [
-                'requestCap' => $this->limit('ELI_AI_' . strtoupper($period) . '_REQUEST_CAP', $period === 'daily' ? 50 : 500),
+                'requestCap' => $this->cap('ELI_AI_' . strtoupper($period) . '_REQUEST_CAP', $period === 'daily' ? 50 : 500),
                 'spendCap' => $period === 'monthly' ? min(2.0, $this->limit('ELI_AI_MONTHLY_SPEND_CAP', 2)) :
-                    $this->limit('ELI_AI_DAILY_SPEND_CAP', 2),
+                    $this->cap('ELI_AI_DAILY_SPEND_CAP', 0.50),
             ];
         }
-        return $result + ['perUserDailyCap' => $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)];
+        return $result + ['perUserDailyCap' => $this->cap('ELI_AI_USER_DAILY_REQUEST_CAP', 25)];
     }
 
     public function reserve(string $provider, string $model, ?string &$denial = null): ?Entity
     {
+        if ($provider !== 'gemini-stub' && $model === AssistMode::HYDROGEN &&
+            ($this->limit('ELI_AI_HYDROGEN_INPUT_PER_MILLION', 0) <= 0 ||
+                $this->limit('ELI_AI_HYDROGEN_OUTPUT_PER_MILLION', 0) <= 0)) {
+            $denial = 'Hydrogen pricing is not configured; AI could not safely reserve this review.';
+            return null;
+        }
         $pdo = $this->entities->getPDO();
         $lock = "CONCAT('eli-ai:', DATABASE())";
         if ((int) $pdo->query("SELECT GET_LOCK($lock, 3)")->fetchColumn() !== 1) {
@@ -45,14 +51,13 @@ final class AssistUsage
             $repo = $this->entities->getRDBRepository('EliAssistUsage');
             $daily = $repo->where(['startedAt>=' => gmdate('Y-m-d') . ' 00:00:00',
                 'assignedUserId' => $this->user->getId()])->count();
-            if ($daily >= $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)) {
+            if ($daily >= $this->cap('ELI_AI_USER_DAILY_REQUEST_CAP', 25)) {
                 $denial = 'Your daily AI request limit has been reached.';
                 return null;
             }
-            $attempts = AssistMode::retries() + 1;
-            $reservation = $this->estimate(32000 * $attempts, 2048 * $attempts);
+            $reservation = $this->estimate($provider, $model, 32000, $model === AssistMode::HYDROGEN ? 4096 : 2048);
             foreach ([
-                ['Y-m-d', 'ELI_AI_DAILY_REQUEST_CAP', 50, 'ELI_AI_DAILY_SPEND_CAP', 2],
+                ['Y-m-d', 'ELI_AI_DAILY_REQUEST_CAP', 50, 'ELI_AI_DAILY_SPEND_CAP', 0.50],
                 ['Y-m-01', 'ELI_AI_MONTHLY_REQUEST_CAP', 500, 'ELI_AI_MONTHLY_SPEND_CAP', 2],
             ] as [$date, $countVar, $count, $spendVar, $spend]) {
                 $rows = $repo->where(['startedAt>=' => gmdate($date) . ' 00:00:00'])->find();
@@ -61,10 +66,9 @@ final class AssistUsage
                     $requests++;
                     $total += $row->get('estimatedCost');
                 }
-                $spendLimit = $this->limit($spendVar, $spend);
-                if ($spendVar === 'ELI_AI_MONTHLY_SPEND_CAP') $spendLimit = min(2.0, $spendLimit);
+                $spendLimit = $this->cap($spendVar, $spend);
                 $period = $date === 'Y-m-d' ? 'daily' : 'monthly';
-                if ($requests >= $this->limit($countVar, $count)) {
+                if ($requests >= $this->cap($countVar, $count)) {
                     $denial = "The CRM $period AI request limit has been reached.";
                     return null;
                 }
@@ -89,15 +93,22 @@ final class AssistUsage
         $input = max(0, (int) ($result['input'] ?? 0));
         $output = max(0, (int) ($result['output'] ?? 0));
         $row->set(['inputTokens' => $input, 'outputTokens' => $output, 'latencyMs' => $latency,
-            'estimatedCost' => $input || $output ? $this->estimate($input, $output) : $row->get('estimatedCost'),
+            'estimatedCost' => $input || $output ?
+                $this->estimate($row->get('provider'), $row->get('model'), $input, $output) : $row->get('estimatedCost'),
             'outcome' => $success ? 'Success' : 'Failure']);
         $this->entities->saveEntity($row);
     }
 
-    private function estimate(int $input, int $output): float
+    private function estimate(string $provider, string $model, int $input, int $output): float
     {
-        return ($input * $this->limit('ELI_AI_INPUT_PER_MILLION', 0.25)
-            + $output * $this->limit('ELI_AI_OUTPUT_PER_MILLION', 1.50)) / 1_000_000;
+        $prefix = $model === AssistMode::HYDROGEN && $provider !== 'gemini-stub' ? 'ELI_AI_HYDROGEN_' : 'ELI_AI_';
+        return ($input * $this->limit($prefix . 'INPUT_PER_MILLION', 0.25)
+            + $output * $this->limit($prefix . 'OUTPUT_PER_MILLION', 1.50)) / 1_000_000;
+    }
+
+    private function cap(string $name, float $maximum): float
+    {
+        return min($maximum, $this->limit($name, $maximum));
     }
 
     private function limit(string $name, float $default): float

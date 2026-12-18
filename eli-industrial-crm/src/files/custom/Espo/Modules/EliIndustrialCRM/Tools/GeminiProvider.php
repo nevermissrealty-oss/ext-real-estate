@@ -15,29 +15,27 @@ final class GeminiProvider implements AssistProvider
         if ($key === '' || preg_match('/[\r\n]/', $key) || !function_exists('curl_init')) {
             throw new RuntimeException('AI is offline.');
         }
+        if (strlen($prompt) + strlen($question) + strlen(json_encode($tools, JSON_THROW_ON_ERROR)) > 24000) {
+            throw new RuntimeException('The review exceeds the reserved provider input size.');
+        }
         $curl = curl_init('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent');
         curl_setopt_array($curl, [
             CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => AssistMode::timeout(),
+            CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => AssistMode::timeout($model),
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key],
             CURLOPT_POSTFIELDS => json_encode([
                 'systemInstruction' => ['parts' => [['text' => $prompt]]],
                 'contents' => [['role' => 'user', 'parts' => [['text' => $question]]]],
                 'tools' => [['functionDeclarations' => $tools]],
                 'toolConfig' => ['functionCallingConfig' => ['mode' => 'ANY']],
-                'generationConfig' => ['maxOutputTokens' => 512] + (str_starts_with($model, 'gemini-3') ?
-                    ['thinkingConfig' => ['thinkingLevel' => 'MINIMAL']] : []),
+                'generationConfig' => [
+                    'maxOutputTokens' => $model === AssistMode::HYDROGEN ? 4096 : 512,
+                    'thinkingConfig' => ['thinkingLevel' => $model === AssistMode::HYDROGEN ? 'MEDIUM' : 'MINIMAL'],
+                ],
             ], JSON_THROW_ON_ERROR),
         ]);
-        $deadline = hrtime(true) + min(10000, AssistMode::timeout() * 1000) * 1_000_000;
-        for ($attempt = 0; ; $attempt++) {
-            $remaining = (int) (($deadline - hrtime(true)) / 1_000_000);
-            if ($remaining <= 0) throw new RuntimeException('AI request timed out.', 28);
-            curl_setopt($curl, CURLOPT_TIMEOUT_MS, $remaining);
-            $body = curl_exec($curl);
-            $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-            if ($attempt >= AssistMode::retries() || !in_array($status, [502, 503, 504], true)) break;
-        }
+        $body = curl_exec($curl);
+        $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         if ($status !== 200 || !is_string($body)) {
             throw new RuntimeException('AI provider request failed.', curl_errno($curl) ?: $status);
         }

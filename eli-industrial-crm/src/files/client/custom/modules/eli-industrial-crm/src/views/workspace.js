@@ -91,7 +91,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
         }
 
         post(path, body) {
-            return this.workspaceRequest(Espo.Ajax.postRequest('EliWorkspace/' + path, body, {timeout: 12000}));
+            return this.workspaceRequest(Espo.Ajax.postRequest('EliWorkspace/' + path, body,
+                {timeout: path === 'assistant-ai' || path === 'assistant-preview' ? 50000 : 12000}));
         }
 
         async workspaceRequest(request) {
@@ -449,10 +450,15 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                                 explain: /\b(why|failed|explain)\b/i.test(text),
                             });
                         } catch {
-                            showOffline();
+                            reply.replaceChildren(element('p', 'The CRM could not complete the review. Your question is still here.'));
+                            return false;
                         }
                     }
                     reply.replaceChildren();
+                    if (response?.reviewFailed) {
+                        reply.append(element('p', response.message));
+                        return false;
+                    }
                     if (response?.available) {
                         this.renderAiEvidence(reply, response.answer);
                         if (response.answer.needsRequirement) {

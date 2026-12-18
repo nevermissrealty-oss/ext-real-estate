@@ -10,6 +10,9 @@ use Espo\Entities\User;
 
 final class AssistMode
 {
+    public const LITE = 'gemini-3.1-flash-lite';
+    public const HYDROGEN = 'gemini-4-hydrogen';
+
     public function __construct(private Config $config, private User $user) {}
 
     public function state(): array
@@ -19,7 +22,7 @@ final class AssistMode
         $fixture = $fixtureDatabase && getenv('ELI_PRIVATE_FIXTURE') === '1' &&
             PHP_SAPI === 'cli-server' && ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1';
         $provider = getenv('ELI_AI_PROVIDER') ?: ($fixture ? 'gemini' : '');
-        $model = getenv('ELI_AI_MODEL') ?: 'gemini-3.1-flash-lite';
+        $configuredModel = getenv('ELI_AI_MODEL') ?: self::LITE;
         $stub = getenv('ELI_AI_STUB') === '1';
         $enabled = getenv('ELI_AI_ENABLED') === '1';
         $site = (string) $this->config->get('siteUrl');
@@ -33,14 +36,15 @@ final class AssistMode
             $stub && !$fixture => 'Synthetic adapter requires a loopback fixture',
             !$fixture && !$production => 'Private HTTPS site and production database required',
             $provider !== 'gemini' => 'Unsupported or missing provider',
-            !preg_match('/^gemini-[a-zA-Z0-9._-]{1,72}$/D', $model) => 'Invalid model',
+            !preg_match('/^gemini-[a-zA-Z0-9._-]{1,72}$/D', $configuredModel) => 'Invalid model',
             !$stub && !trim((string) getenv('GEMINI_API_KEY')) => 'Server key missing',
             default => null,
         };
         return [
             'enabled' => $enabled, 'available' => $reason === null, 'reason' => $reason,
             'provider' => $provider === 'gemini' ? 'gemini' : 'Unsupported or unset',
-            'model' => preg_match('/^gemini-[a-zA-Z0-9._-]{1,72}$/D', $model) ? $model : 'Invalid',
+            'model' => $reason === 'Invalid model' ? 'Invalid' : self::LITE,
+            'diagnosticModel' => self::HYDROGEN,
             'fixture' => $fixture, 'stub' => $stub && $fixture,
             'production' => $authenticated && (bool) $production,
             'dataTier' => getenv('ELI_AI_DATA_TIER') === 'paid' ? 'paid' : 'free',
@@ -58,14 +62,14 @@ final class AssistMode
         return !$synthetic;
     }
 
-    public static function timeout(): int
+    public static function timeout(string $model = self::LITE): int
     {
-        return self::boundedInt('ELI_AI_TIMEOUT_SECONDS', 9, 2, 25);
+        return $model === self::HYDROGEN ? 45 : self::boundedInt('ELI_AI_TIMEOUT_SECONDS', 9, 2, 25);
     }
 
     public static function retries(): int
     {
-        return self::boundedInt('ELI_AI_RETRIES', 1, 0, 2);
+        return 0;
     }
 
     private static function boundedInt(string $name, int $default, int $min, int $max): int

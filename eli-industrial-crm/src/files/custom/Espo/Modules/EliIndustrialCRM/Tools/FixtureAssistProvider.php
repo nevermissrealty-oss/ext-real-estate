@@ -16,7 +16,13 @@ final class FixtureAssistProvider implements AssistProvider
             throw new RuntimeException('Synthetic provider failure.');
         }
         if (count($tools) === 1 && $tools[0]['name'] === 'extract_quick_log') {
-            return ['name' => 'extract_quick_log', 'args' => $this->quickLog($question), 'input' => 110, 'output' => 30];
+            $args = $this->quickLog($question);
+            if (preg_match('/^called Eric about Nicholas\b/i', $question)) {
+                $args += $model === AssistMode::HYDROGEN ?
+                    ['contact' => 'Eric', 'property' => 'Nicholas'] : ['ambiguous' => true];
+            }
+            return ['name' => 'extract_quick_log', 'args' => $args, 'input' => 110,
+                'output' => $model === AssistMode::HYDROGEN ? 180 : 30];
         }
         if (count($tools) === 1 && $tools[0]['name'] === 'draft_email') {
             return ['name' => 'draft_email', 'args' => ['subject' => 'Industrial property follow-up',

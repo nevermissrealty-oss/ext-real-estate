@@ -32,7 +32,8 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
     }
 
     const options = (items, blank = '—') => [['', blank], ...items.map(item => [item, item])];
-    const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data, {timeout: 12000});
+    const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data,
+        {timeout: operation === 'preview' ? 75000 : 12000});
     function quantity(text) {
         const match = /^([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text);
         return match ? String(Number(match[1].replaceAll(',', '')) * (match[2] ? 1000 : 1)) : '';
