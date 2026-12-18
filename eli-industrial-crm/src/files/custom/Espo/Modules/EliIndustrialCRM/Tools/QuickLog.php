@@ -39,15 +39,20 @@ final class QuickLog
             return [];
         }
 
+        $attributes = match ($scope) {
+            'RealEstateProperty' => ['addressStreet', 'addressCity'],
+            'Contact' => ['firstName', 'lastName', 'accountId'],
+            default => [],
+        };
         $companies = [];
         if ($scope === 'Contact' && $this->acl->checkField('Contact', 'account') &&
             $this->acl->checkScope('Account', 'read') && $this->acl->checkField('Account', 'name')) {
-            foreach ($this->records->visible('Account') as $company) {
+            foreach ($this->records->visible('Account', []) as $company) {
                 $companies[$company->getId()] = $company->get('name');
             }
         }
         $matches = [];
-        foreach ($this->records->visible($scope) as $record) {
+        foreach ($this->records->visible($scope, $attributes) as $record) {
             $item = $this->choice($record, $companies[$record->get('accountId') ?? ''] ?? null);
             $haystack = mb_strtolower($item['name'] . ' ' . ($item['company'] ?? '') . ' ' . ($item['address'] ?? ''));
             foreach ($terms as $term) {

@@ -116,7 +116,7 @@ const propertyName = (await call('RealEstateProperty/' + property.id)).name;
 const linkedKinds = [
     ['requirements', 'Requirement Name,Company Name,Transaction Type,Towns\nFAKE Linked Requirement,FAKE Base Company,Lease,Edison\n'],
     ['listings', `Listing Name,Property Name\nFAKE Linked Listing,${propertyName}\n`],
-    ['opportunities', 'Opportunity Name,Company Name,Pipeline,Stage,Close Date\nFAKE Linked Opportunity,FAKE Base Company,Tenant & Buyer Representation,New Leads,12/17/2026\n'],
+    ['opportunities', 'Opportunity Name,Company Name,Pipeline,Stage,Close Date,Opportunity Value\nFAKE Linked Opportunity,FAKE Base Company,Tenant & Buyer Representation,New Leads,12/17/2026,12345\nFAKE Amount Unrecorded,FAKE Base Company,Tenant & Buyer Representation,New Leads,12/17/2026,\n'],
     ['tasks', `Task Name,Property Name,Due Date\nFAKE Linked Task,${propertyName},2026-12-21\nFAKE Ambiguous Date,${propertyName},03/04/2027\n`],
     ['notes', `Title,Property Name,Body\nFAKE Working Note,${propertyName},Synthetic note only\n`],
 ];
@@ -127,7 +127,12 @@ for (const [kind, contents] of linkedKinds) {
     check(Object.keys(plan.rows[0].linkedNames).length > 0, kind + ' named linking');
     if (kind === 'tasks') check(plan.rows[1].errors.some(error => error.includes('date')), 'Ambiguous numeric date is a row error');
     const result = await apply(input, plan);
-    equal(result.counts.created, 1, kind + ' creates one row');
+    equal(result.counts.created, kind === 'opportunities' ? 2 : 1, kind + ' creates approved rows');
+    if (kind === 'opportunities') {
+        const board = await call('EliOpportunityPipelines');
+        equal(board.deals.find(row => row.name === 'FAKE Linked Opportunity')?.amount, 12345, 'Mapped opportunity value appears on board');
+        equal(board.deals.find(row => row.name === 'FAKE Amount Unrecorded')?.amount, null, 'Blank opportunity value remains unknown');
+    }
     await undo(result.id);
 }
 const excelDates = {kind: 'tasks', file: 'task-dates.xlsx', contents:

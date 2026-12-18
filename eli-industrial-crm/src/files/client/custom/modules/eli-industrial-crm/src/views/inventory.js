@@ -2,6 +2,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
     'eli-industrial-crm:views/inventory-map', 'eli-industrial-crm:views/lease-expiration'], (View, rules, InventoryMap, LeaseExpiration) => {
     const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
     const number = new Intl.NumberFormat('en-US');
+    const numericAddress = new Intl.Collator(undefined, {numeric: true});
     const area = 'New Jersey Industrial Inventory';
     const asset = 'client/custom/modules/eli-industrial-crm/res/';
 
@@ -311,7 +312,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 }
                 const left = rules.size(a), right = rules.size(b);
                 if (left < 0 || right < 0) return right - left;
-                return (this.sort === 'sizeAscending' ? left - right : right - left) || address(a).localeCompare(address(b), undefined, {numeric: true});
+                return (this.sort === 'sizeAscending' ? left - right : right - left) || numericAddress.compare(address(a), address(b));
             });
             this.count.textContent = this.visible.length + ' Properties Found · ' + this.areaLabel();
             if (!this.visible.some(row => row.id === this.selected)) this.selected = null;

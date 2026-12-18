@@ -43,15 +43,23 @@ define('eli-industrial-crm:views/inventory-filters', [], () => {
         }
         return date <= end.toISOString().slice(0, 10);
     }
+    const searchText = new WeakMap();
+    function matchesSearch(row, terms) {
+        if (!terms.length) return true;
+        if (!searchText.has(row)) {
+            searchText.set(row, [row.name, row.addressStreet, row.addressCity, row.addressState, row.addressPostalCode,
+                row.eliCounty, row.description].filter(Boolean).join(' ').toLowerCase());
+        }
+        return terms.every(term => searchText.get(row).includes(term));
+    }
+
     function filtered(rows, filter, query, tab, now = new Date()) {
         const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
         return rows.filter(row => {
             if (!matchesTab(row, tab)) return false;
             if (tab === 'leased' && filter.leasedDeal && filter.leasedDeal !== 'both' &&
                 row.eliOffering !== (filter.leasedDeal === 'sale' ? 'Sale' : 'Lease')) return false;
-            const search = [row.name, row.addressStreet, row.addressCity, row.addressState, row.addressPostalCode,
-                row.eliCounty, row.description].filter(Boolean).join(' ').toLowerCase();
-            if (!terms.every(term => search.includes(term))) return false;
+            if (!matchesSearch(row, terms)) return false;
             return (row.eliOffering === 'Sale' || inRange(leaseRate(row), filter.rentMin, filter.rentMax)) &&
                 (row.eliOffering === 'Lease' || inRange(salePrice(row), filter.priceMin, filter.priceMax)) &&
                 withinDate(row.eliAvailableOn, filter.date, now) &&

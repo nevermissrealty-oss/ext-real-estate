@@ -151,10 +151,20 @@ final class Workspace implements Action
             throw new BadRequest('Unknown record picker.');
         }
         $this->records->requireFields($scope, ['name']);
-        $list = [];
-        foreach ($this->records->visible($scope) as $entity) {
+        $canReadAddress = $scope === 'RealEstateProperty' && $this->acl->checkField($scope, 'address');
+        $canReadCompany = $scope === 'Contact' && $this->acl->checkField('Contact', 'account') &&
+            $this->acl->checkScope('Account', 'read') && $this->acl->checkField('Account', 'name');
+        $attributes = $canReadAddress ? ['addressStreet', 'addressCity'] : ($canReadCompany ? ['accountId'] :
+            ($scope === 'RealEstateRequest' ? ['eliTransaction', 'eliTowns', 'eliMinSf', 'eliMaxSf'] : []));
+        $list = $companies = [];
+        if ($canReadCompany) {
+            foreach ($this->records->visible('Account', []) as $company) {
+                $companies[$company->getId()] = $company->get('name');
+            }
+        }
+        foreach ($this->records->visible($scope, $attributes) as $entity) {
             $row = ['id' => $entity->getId(), 'name' => $entity->get('name')];
-            if ($scope === 'RealEstateProperty' && $this->acl->checkField($scope, 'address')) {
+            if ($canReadAddress) {
                 $row['address'] = trim(implode(', ', array_filter([$entity->get('addressStreet'), $entity->get('addressCity')])));
             }
             if ($scope === 'RealEstateRequest') {
@@ -171,11 +181,8 @@ final class Workspace implements Action
                 }
                 $row['context'] = implode(' · ', $context);
             }
-            if ($scope === 'Contact' && $this->acl->checkField('Contact', 'account') &&
-                $this->acl->checkScope('Account', 'read') && $this->acl->checkField('Account', 'name')) {
-                $accountId = $entity->get('accountId');
-                $account = $accountId ? $this->entities->getEntityById('Account', $accountId) : null;
-                if ($account && $this->acl->checkEntityRead($account)) $row['company'] = $account->get('name');
+            if ($canReadCompany && isset($companies[$entity->get('accountId')])) {
+                $row['company'] = $companies[$entity->get('accountId')];
             }
             $list[] = $row;
         }
@@ -198,7 +205,7 @@ final class Workspace implements Action
             throw new Forbidden();
         }
         $counts = [];
-        foreach ($this->records->visible('Account') as $account) {
+        foreach ($this->records->visible('Account', []) as $account) {
             $counts[$account->getId()] = ['eliPropertyCount' => null, 'eliPrimaryContactCount' => null];
         }
         foreach (['RealEstateProperty' => 'eliPropertyCount', 'Contact' => 'eliPrimaryContactCount'] as $scope => $field) {
@@ -209,7 +216,7 @@ final class Workspace implements Action
                 $row[$field] = 0;
             }
             unset($row);
-            foreach ($this->records->visible($scope) as $record) {
+            foreach ($this->records->visible($scope, ['accountId']) as $record) {
                 $accountId = $record->get('accountId');
                 if (isset($counts[$accountId])) {
                     ++$counts[$accountId][$field];
@@ -246,29 +253,7 @@ final class Workspace implements Action
         }
         if ($this->acl->checkScope('RealEstateRequest', 'read') && $this->acl->checkScope('RealEstateProperty', 'read')) {
             $this->records->requireFields('RealEstateRequest', ['name', 'createdAt']);
-            $newProperties = [];
-            if ($this->acl->checkField('RealEstateProperty', 'createdAt')) {
-                foreach ($this->records->visible('RealEstateProperty') as $property) {
-                    $created = $property->get('createdAt');
-                    if ($created && $created >= $from && $created < $until) {
-                        $newProperties[$property->getId()] = true;
-                    }
-                }
-            }
-            foreach ($this->records->visible('RealEstateRequest') as $requirement) {
-                $created = $requirement->get('createdAt');
-                $newRequirement = $created && $created >= $from && $created < $until;
-                if (!$newRequirement && !$newProperties) {
-                    continue;
-                }
-                $matches = $this->matching->find($requirement->getId())['matches'];
-                if (!$newRequirement) {
-                    $matches = array_filter($matches, static fn ($match) => isset($newProperties[$match['id']]));
-                }
-                if ($matches) {
-                    $result['matches'][] = ['id' => $requirement->getId(), 'name' => $requirement->get('name'), 'total' => count($matches)];
-                }
-            }
+            $result['matches'] = $this->matching->todayCounts($from, $until);
         }
         return $result;
     }
