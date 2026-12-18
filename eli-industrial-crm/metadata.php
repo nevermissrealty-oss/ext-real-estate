@@ -19,6 +19,8 @@ $enum = static fn (string ...$options): array => ['type' => 'enum', 'options' =>
     'view' => 'eli-industrial-crm:views/fields/nullable-enum'];
 $number = static fn (string $type = 'int'): array => ['type' => $type, 'min' => 0, 'notNull' => false,
     'view' => "eli-industrial-crm:views/fields/nullable-$type"];
+$coordinate = ['layoutDetailDisabled' => true, 'layoutListDisabled' => true, 'layoutMassUpdateDisabled' => true,
+    'layoutFiltersDisabled' => true, 'view' => 'eli-industrial-crm:views/fields/map-coordinate'];
 $text = ['type' => 'text'];
 $string = ['type' => 'varchar', 'maxLength' => 255];
 $date = ['type' => 'date'];
@@ -58,8 +60,8 @@ $existing = [
         'eliDivisibleMax' => $number(),
         ...$specs,
         'eliAvailableOn' => $date,
-        'eliLatitude' => ['type' => 'float', 'min' => -90, 'max' => 90, 'notNull' => false],
-        'eliLongitude' => ['type' => 'float', 'min' => -180, 'max' => 180, 'notNull' => false],
+        'eliLatitude' => ['type' => 'float', 'min' => -90, 'max' => 90, 'notNull' => false, ...$coordinate],
+        'eliLongitude' => ['type' => 'float', 'min' => -180, 'max' => 180, 'notNull' => false, ...$coordinate],
         'eliLeaseTerms' => $enum('NNN', 'Gross', 'Modified Gross'),
         'eliGeocodeStatus' => $string + ['readOnly' => true, 'view' => 'eli-industrial-crm:views/fields/geocode-status'],
         'eliGeocodeSource' => $string + ['readOnly' => true],
@@ -355,7 +357,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         ] : ['entity' => true, 'module' => 'EliIndustrialCRM']);
     }
     if (!$isInternal) {
-        $names = array_values(array_diff(array_keys($fields), ['submissionKey']));
+        $names = array_values(array_diff(array_keys($fields), ['submissionKey', 'eliLatitude', 'eliLongitude']));
         if (!$isPublicRecord) {
             $base = match ($scope) {
                 'RealEstateProperty' => ['name', 'address', 'type', 'status', 'images', 'account', 'contacts', 'assignedUser', 'teams'],
