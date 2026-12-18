@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Tools;
+
+use Espo\ORM\Entity;
+use Espo\ORM\EntityManager;
+
+final class EmailIntakeStore
+{
+    private const RETENTION_SECONDS = 14 * 86400;
+
+    public function __construct(private EntityManager $entities) {}
+
+    // Call under the per-database intake worker lock; the database also enforces uniqueness.
+    public function capture(string $account, array $mail, string $now): Entity
+    {
+        $key = hash('sha256', $account . "\0" . $mail['id']);
+        $repository = $this->entities->getRDBRepository('EliIntakeMessage');
+        return $repository->where(['sourceKey' => $key])->findOne() ?? $this->entities->createEntity('EliIntakeMessage', [
+            'name' => 'Inbox message', 'sourceKey' => $key, 'messageId' => $mail['id'],
+            'sender' => $mail['sender'], 'subject' => $mail['subject'], 'body' => $mail['body'],
+            'attachments' => $mail['attachments'], 'fetchedAt' => $now,
+        ]);
+    }
+
+    public function stage(Entity $message, array $items, string $now): int
+    {
+        return $this->entities->getTransactionManager()->run(function () use ($message, $items, $now): int {
+            $current = $this->entities->getRDBRepository('EliIntakeMessage')
+                ->forUpdate()->where(['id' => $message->getId()])->findOne();
+            if (!$current || $current->get('parsedAt')) return 0;
+            $expires = gmdate('Y-m-d H:i:s', strtotime($now . ' UTC') + self::RETENTION_SECONDS);
+            foreach (array_values($items) as $index => $item) {
+                $this->entities->createEntity('EliIntakeItem', [
+                    'name' => 'Inbox property candidate', 'itemKey' => hash('sha256', $current->getId() . ':' . $index),
+                    'sourceId' => $current->getId(), 'sourceMessageId' => $current->get('messageId'),
+                    'sender' => $current->get('sender'), 'status' => 'Pending', 'expiresAt' => $expires,
+                ] + $item);
+            }
+            $current->set('parsedAt', $now);
+            $this->entities->saveEntity($current);
+            return count($items);
+        });
+    }
+}

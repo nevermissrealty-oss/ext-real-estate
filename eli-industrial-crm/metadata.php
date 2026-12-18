@@ -190,6 +190,18 @@ $internal = [
     ],
     'EliWorkflowRun' => ['inquiry' => $link('EliInquiry'), 'flow' => $string],
     'EliConnectorFixture' => ['connectionKey' => $string, 'active' => ['type' => 'bool']],
+    'EliIntakeMessage' => [
+        'sourceKey' => $string, 'messageId' => $text, 'sender' => $string, 'subject' => $string,
+        'body' => $text + ['dbType' => 'mediumtext'], 'attachments' => ['type' => 'jsonArray'],
+        'fetchedAt' => $dateTime, 'parsedAt' => $dateTime,
+    ],
+    'EliIntakeItem' => [
+        'itemKey' => $string, 'source' => $link('EliIntakeMessage'), 'sourceMessageId' => $text, 'sender' => $string,
+        'fields' => ['type' => 'jsonObject'], 'confidence' => $string, 'ambiguities' => ['type' => 'jsonArray'],
+        'matchedProperty' => $link('RealEstateProperty'), 'dedupeState' => $string,
+        'status' => ['type' => 'enum', 'options' => ['Pending', 'Expired'], 'default' => 'Pending'],
+        'expiresAt' => $dateTime,
+    ],
     'EliApprovalDraft' => [
         'connectorAction' => $string, 'connectorRequester' => $link('User'),
         'connectorRecordType' => $string, 'connectorRecordId' => $string, 'connectorReference' => $text,
@@ -232,6 +244,7 @@ $internal = [
 $unique = [
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
+    'EliIntakeMessage' => 'sourceKey', 'EliIntakeItem' => 'itemKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey', 'EliSpreadsheetBatch' => 'confirmationKey',
@@ -294,6 +307,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'EliApprovalDraft') {
         $definition['indexes']['eliLeaseUnique'] = ['columns' => ['leaseId'], 'unique' => true];
+    }
+    if ($scope === 'EliIntakeItem') {
+        $definition['indexes']['eliIntakeExpiry'] = ['columns' => ['status', 'expiresAt']];
     }
     if ($scope === 'EliLease') {
         $definition['collection'] = ['orderBy' => 'endsOn', 'order' => 'asc'];
