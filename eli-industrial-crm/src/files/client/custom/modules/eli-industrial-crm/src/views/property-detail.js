@@ -7,6 +7,11 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
         ['Activities', 'activities'], ['History', 'history'], ['Tasks', 'tasks'],
     ];
     const folded = new Set(['Map', 'Record Info', 'Stream', 'Listings', 'Leases', 'Documents', 'History', 'Tasks']);
+    const emptyPanels = {
+        'Quick Log': 'No activities logged yet.', Listings: 'No listings yet.', Leases: 'No leases yet.',
+        Opportunities: 'No opportunities yet.', Documents: 'No documents yet.', Activities: 'No activities yet.',
+        History: 'No activity history yet.', Tasks: 'No tasks yet.',
+    };
     return class extends Detail {
         afterRender() {
             super.afterRender();
@@ -64,6 +69,11 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                 const panel = [...this.el.querySelectorAll('.panel.headered')].find(p =>
                     p.dataset.name === key || p.querySelector(':scope > .panel-heading .panel-title')?.textContent.trim() === key);
                 if (!panel) continue;
+                if (emptyPanels[name]) {
+                    for (const empty of panel.querySelectorAll('.panel-body .no-data')) {
+                        if (empty.textContent.trim() !== emptyPanels[name]) empty.textContent = emptyPanels[name];
+                    }
+                }
                 if (panel.dataset.eliSection) {
                     if (folded.has(name) && !['Map', 'Record Info'].includes(name) && !panel.dataset.eliUserToggled && panel.querySelector(':scope > .panel-body')?.hidden &&
                         panel.querySelector('tbody tr[data-id], .stream-record')) this.setSectionOpen(panel, true);

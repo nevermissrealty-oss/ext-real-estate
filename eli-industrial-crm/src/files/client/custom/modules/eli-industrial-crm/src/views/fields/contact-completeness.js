@@ -11,7 +11,7 @@ define('eli-industrial-crm:views/fields/contact-completeness', ['views/fields/va
             const visible = checks.filter(([field]) => this.getAcl().checkField(scope, field, 'read'));
             if (!visible.length) return data;
             const missing = visible.filter(([, attribute]) => !this.model.get(attribute)).map(([, , label]) => label);
-            return {...data, isNotEmpty: true, value: missing.length ? `Missing: ${missing.join(', ')}` : 'Complete'};
+            return {...data, isNotEmpty: true, value: missing.length ? `${missing.join(', ')} not provided` : 'Complete'};
         }
     };
 });

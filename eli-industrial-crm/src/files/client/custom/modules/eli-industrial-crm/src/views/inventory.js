@@ -5,6 +5,8 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
     const numericAddress = new Intl.Collator(undefined, {numeric: true});
     const area = 'New Jersey Industrial Inventory';
     const asset = 'client/custom/modules/eli-industrial-crm/res/';
+    const filterUnits = {rentMin: ' $/SF/yr NNN', rentMax: ' $/SF/yr NNN', priceMin: ' USD', priceMax: ' USD',
+        sfMin: ' SF', sfMax: ' SF', height: ' ft', docks: ' docks', doors: ' doors'};
 
     function node(tag, text, className) {
         const element = document.createElement(tag);
@@ -295,7 +297,8 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             for (const [key, value] of Object.entries(this.filter)) {
                 if ((key === 'leasedDeal' && this.tab !== 'leased') || rules.empty(value) || value === false || (Array.isArray(value) && !value.length)) continue;
                 const formatted = key === 'date' ? rules.dateLabels[value] : Array.isArray(value) ? value.join(', ') :
-                    value === true ? '' : key === 'leasedDeal' ? (rules.tabs[value] || 'Both') : String(value);
+                    value === true ? '' : key === 'leasedDeal' ? (rules.tabs[value] || 'Both') :
+                        filterUnits[key] ? number.format(Number(value)) + filterUnits[key] : String(value);
                 const chip = button(rules.labels[key] + (formatted ? ': ' + formatted : '') + ' ×', () => {
                     delete this.filter[key];
                     this.updateInventory();

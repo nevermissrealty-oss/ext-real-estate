@@ -25,4 +25,4 @@
 {{/unless}}
 {{/if}}
 
-{{else}}<span class="none-value">Missing</span>{{/if}}
+{{else}}<span class="none-value">Phone not provided</span>{{/if}}
