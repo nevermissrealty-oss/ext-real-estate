@@ -19,7 +19,10 @@ namespace Espo\Modules\EliIndustrialCRM\Tools {
 namespace {
     use Espo\Core\Application;
     use Espo\Core\InjectableFactory;
+    use Espo\Modules\EliIndustrialCRM\Jobs\EliEmailIntake;
+    use Espo\Modules\EliIndustrialCRM\Jobs\EliEmailIntakeExpire;
     use Espo\Modules\EliIndustrialCRM\Tools\AssistMode;
+    use Espo\Modules\EliIndustrialCRM\Tools\AssistUsage;
     use Espo\Modules\EliIndustrialCRM\Tools\GeminiProvider;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeExtraction;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeFetch;
@@ -151,6 +154,9 @@ namespace {
     $check($match && $match->get('matchedPropertyId') === $existing->getId(), 'Normalized address plus listing ID links existing property.');
     $check($tray->where(['sourceId' => $message->getId(), 'dedupeState' => 'Incomplete'])->count() === 2,
         'Incomplete candidates are staged without guessed links.');
+    $sparse = $tray->where(['sourceId' => $message->getId(), 'confidence' => 'Low'])->findOne();
+    $check($sparse && $sparse->get('fields')->address === null && $sparse->get('fields')->sf === null &&
+        in_array('address unverified', $sparse->get('ambiguities'), true), 'Ambiguous evidence persists as null.');
     $check($store->stage($message, $items, $now) === 0 && $tray->where(['sourceId' => $message->getId()])->count() === 3,
         'A repeated parse does not add tray items.');
     $firstExpiry = '2027-01-01 13:00:00';
@@ -161,5 +167,24 @@ namespace {
     $check($tray->where(['sourceId' => $message->getId(), 'status' => 'Expired'])->count() === 3,
         'The expiry sweep transitions stale pending items.');
     $check($store->expire($firstExpiry) === 0, 'Repeating the same expiry sweep is safe.');
+
+    $sparse->set(['status' => 'Pending', 'expiresAt' => '2000-01-01 00:00:00']);
+    $entities->saveEntity($sparse);
+    $factory = $container->getByClass(InjectableFactory::class);
+    $factory->create(EliEmailIntakeExpire::class)->run();
+    $check($entities->getEntityById('EliIntakeItem', $sparse->getId())->get('status') === 'Expired',
+        'Scheduled expiry uses the real UTC clock and store.');
+    putenv('ELI_EMAIL_INTAKE_ENABLED=1');
+    $GLOBALS['intakeWire'] = [];
+    $factory->create(EliEmailIntake::class)->run();
+    $check(!$GLOBALS['intakeWire'], 'Scheduled inbox polling is blocked on a synthetic installation.');
+    putenv('ELI_AI_HYDROGEN_INPUT_PER_MILLION');
+    putenv('ELI_AI_HYDROGEN_OUTPUT_PER_MILLION');
+    $denial = null;
+    $check((new AssistUsage($entities, $user))->reserve('gemini', AssistMode::HYDROGEN, $denial) === null &&
+        str_contains($denial ?? '', 'pricing is not configured'), 'Unpriced Hydrogen calls are denied before dispatch.');
+    $check((int) $entities->getPDO()->query('SELECT COUNT(*) FROM email')->fetchColumn() === 0 &&
+        (int) $entities->getPDO()->query("SELECT COUNT(*) FROM eli_approval_draft WHERE status = 'Sent'")->fetchColumn() === 0,
+        'No native Email rows or Sent drafts.');
     echo "PASS: $checks synthetic email intake checks.\n";
 }

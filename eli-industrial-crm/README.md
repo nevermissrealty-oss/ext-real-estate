@@ -23,6 +23,25 @@ For the iPhone checkpoint use an existing private HTTPS endpoint with authentica
 
 ## Verify and demo
 
+### Email intake (backend only)
+
+The Outlook intake job is disabled by default. A hosted HTTPS installation would need the
+existing verified read-only Outlook connection for the configured approver, the `EliEmailIntake`
+scheduled job, `ELI_EMAIL_INTAKE_ENABLED=1`, and `ELI_INTAKE_COSTAR_SENDERS` set to the exact approved
+CoStar saved-search sender mailbox addresses (comma-separated; an empty list reads nothing).
+Parsing also requires the approved paid Gemini tier and configured Hydrogen rates; it uses
+the same usage caps as Assist. The job copies allowlisted messages from the Inbox without
+changing mailbox state. It stores the returned body and attachment metadata, not attachment bytes.
+
+Exact dedupe uses the existing Property's stored `eliIntakeListingId` and normalized street,
+city, and state. A missing listing ID/address or conflicting match is flagged for review.
+The scheduled expiry sweep marks unapproved items expired after 14 days. Intake adds no
+customer-facing endpoints for the stored messages or pending items.
+
+Run `php tests/email-intake-fixture.php /absolute/path/to/disposable/fixture` with
+`ELI_PRIVATE_FIXTURE=1` after syncing and rebuilding the extension. The harness intercepts
+all connector and Gemini cURL requests and uses fake email content only.
+
 ### Property PDF and selected packet
 
 On a Property record, **PDF spec sheet** downloads a client-facing one-page PDF. Reports offers the
