@@ -67,10 +67,10 @@
 .ei-tile-warning { top: 9px; left: 10px; margin-right: 53px; }
 .ei-legend { left: 10px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .ei-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ei-marker); margin-right: 4px; }
-.eli-inventory .lease { --ei-marker: #1a674b; --ei-marker-selected: #104b35; }
-.eli-inventory .sale { --ei-marker: #194277; --ei-marker-selected: #102f58; }
-.eli-inventory .leased { --ei-marker: #584c74; --ei-marker-selected: #403554; }
-.eli-inventory .mixed { --ei-marker: #425366; --ei-marker-selected: #2b3949; }
+:is(.eli-inventory, .eli-detail-map) .lease { --ei-marker: #1a674b; --ei-marker-selected: #104b35; }
+:is(.eli-inventory, .eli-detail-map) .sale { --ei-marker: #194277; --ei-marker-selected: #102f58; }
+:is(.eli-inventory, .eli-detail-map) .leased { --ei-marker: #584c74; --ei-marker-selected: #403554; }
+:is(.eli-inventory, .eli-detail-map) .mixed { --ei-marker: #425366; --ei-marker-selected: #2b3949; }
 /* Leaflet positions the zero-size anchor. The label centers its own measured width on it. */
 .ei-pin-label {
     position: absolute;

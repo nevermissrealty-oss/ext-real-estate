@@ -161,7 +161,12 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
             });
             const draw = () => {
                 const row = {...this.model.attributes, id: this.model.id};
-                map.render([row], row.id, true);
+                map.render([row], row.id);
+                requestAnimationFrame(() => {
+                    if (!target.isConnected || body.hidden) return;
+                    map.map.invalidateSize({pan: false});
+                    if (map.rows.length) map.map.setView(map.coords(row), 15, {animate: false});
+                });
                 status.textContent = map.rows.length ? 'On map' :
                     'Not on map yet. ' + (row.eliGeocodeStatus || 'No geocode result recorded.');
             };
@@ -217,7 +222,12 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
             if (open && panel.dataset.eliSection === 'Map' && !body.querySelector('.eli-detail-map')) {
                 this.showPropertyMap(body);
             } else if (open && panel.dataset.eliSection === 'Map') {
-                this.detailMap?.map.invalidateSize();
+                const map = this.detailMap;
+                requestAnimationFrame(() => {
+                    if (!map || !body.isConnected || body.hidden) return;
+                    map.map.invalidateSize({pan: false});
+                    if (map.rows.length) map.map.setView(map.coords(map.rows[0]), 15, {animate: false});
+                });
             }
             button.textContent = open ? '▾' : '▸';
             button.setAttribute('aria-expanded', String(open));

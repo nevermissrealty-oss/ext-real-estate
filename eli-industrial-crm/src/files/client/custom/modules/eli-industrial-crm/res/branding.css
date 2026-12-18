@@ -647,3 +647,6 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
         min-width: 0 !important;
     }
 }
+
+/* Cover older saved layouts that may still contain internal map fields. */
+#main :is([data-name="eliLatitude"], [data-name="eliLongitude"]) { display: none !important; }

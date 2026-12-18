@@ -35,6 +35,15 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                     showing.href = '#EliWorkspace/showing';
                     header.append(showing);
                 }
+                const pendingAlerts = [...result.tasks, ...result.teamTasks].filter(row => !row.acknowledgement).length;
+                const badge = element('a', `${pendingAlerts} new task alert${pendingAlerts === 1 ? '' : 's'}`, 'btn btn-default eli-home-alert-badge');
+                badge.setAttribute('aria-label', `${pendingAlerts} unacknowledged task alerts`);
+                badge.href = '#eli-home-task-alerts';
+                badge.onclick = event => {
+                    event.preventDefault();
+                    queue.querySelector('.eli-today-section')?.scrollIntoView({block: 'start'});
+                };
+                header.append(badge);
                 queue.append(header);
                 const groups = [
                     ['Due or overdue tasks', result.tasks, '#Task/view/', 'No assigned tasks are due today or overdue.'],
@@ -62,6 +71,7 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
 
                     const section = element('section', null, 'eli-surface eli-today-section');
                     section.append(element('h3', label));
+                    if (index === 0) section.id = 'eli-home-task-alerts';
                     sections.append(section);
                     if (!records.length) {
                         section.append(element('p', emptyText, 'text-muted'));

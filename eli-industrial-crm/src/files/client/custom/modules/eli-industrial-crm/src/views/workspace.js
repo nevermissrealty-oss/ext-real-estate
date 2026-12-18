@@ -312,6 +312,10 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     output.append(create);
                     return;
                 }
+                if (answer.kind === 'explain') {
+                    this.renderAiEvidence(output, answer);
+                    return;
+                }
                 if (answer.missingCriteria.length) {
                     output.append(element('p', answer.missingCriteria.join(' ')));
                     return;
@@ -428,7 +432,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 respond: async (text, topic, reply) => {
                     output.replaceChildren();
                     let response = null;
-                    if (!topic && (aiAvailable || /^why (?:is|was|did)/i.test(text))) {
+                    if (!topic && (aiAvailable || /^(?:explain )?why (?:is|was|did|does)/i.test(text))) {
                         try {
                             response = await this.post('assistant-ai', {
                                 question: text, requirementId: requirement.value, propertyId: property.value,
@@ -607,9 +611,20 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             };
             if (answer.source) output.append(link(answer.source));
             if (answer.message) output.append(element('p', answer.message));
-            if (answer.kind === 'matches') {
+            if (answer.verdict) output.append(element('p', answer.verdict, 'eli-match-verdict'));
+            if (answer.kind === 'matches' || answer.kind === 'explain') {
                 output.append(element('h3', 'CRM matcher results'));
                 if (answer.missingCriteria.length) output.append(element('p', answer.missingCriteria.join(' ')));
+                if (answer.verdict) {
+                    const row = answer.matches[0] || answer.rejected[0];
+                    if (!row) return;
+                    output.append(link({...row, scope: 'RealEstateProperty'}));
+                    for (const [title, reasons] of [['Pass', row.passed], ['Fail', row.failed],
+                        ['Missing', row.missing], ['Review', row.warnings]]) {
+                        for (const reason of reasons) output.append(element('p', title + ' · ' + reason));
+                    }
+                    return;
+                }
                 const missing = answer.rejected.filter(row => row.missing.length);
                 output.append(element('p', `${answer.total} eligible · ${answer.rejected.length - missing.length} failed · ${missing.length} missing specs`));
                 const sections = [

@@ -1,6 +1,5 @@
 define('eli-industrial-crm:views/quick-log-mic', [], () => (input, container) => {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (typeof Recognition !== 'function') return () => {};
+    const Recognition = typeof window.SpeechRecognition === 'function' ? window.SpeechRecognition : window.webkitSpeechRecognition;
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -10,6 +9,13 @@ define('eli-industrial-crm:views/quick-log-mic', [], () => (input, container) =>
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     container.append(button, status);
+    if (typeof Recognition !== 'function') {
+        const hint = 'Dictation needs a browser with speech recognition, such as Chrome.';
+        button.disabled = true;
+        container.title = hint;
+        status.textContent = hint;
+        return () => {};
+    }
     let active;
     let denied = false;
     const reset = () => {

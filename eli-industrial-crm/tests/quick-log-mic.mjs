@@ -25,7 +25,9 @@ function setup(supported = true, prefixed = false) {
     return {input, events, sessions, dispose, nodes, button: nodes[0], status: nodes[1]};
 }
 
-assert.equal(setup(false).nodes.length, 0);
+const unsupported = setup(false);
+assert.equal(unsupported.button.disabled, true);
+assert.match(unsupported.status.textContent, /Dictation needs/);
 const supported = setup(true, true);
 supported.button.onclick();
 assert.equal(supported.button.type, 'button');
