@@ -1,6 +1,5 @@
 define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views/quick-log-requirement', 'eli-industrial-crm:views/quick-log-mic'], (requirementSearch, mic) => {
     const endpoint = 'EliWorkspace/quick-log-language-';
-    const offline = 'AI is offline. Use the manual Quick Log below to save an activity.';
     const labels = {contact: 'Contact', company: 'Company', property: 'Property', opportunity: 'Opportunity'};
 
     function el(tag, text, className) {
@@ -61,14 +60,14 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             this.inputBox.hidden = true;
             container.append(this.inputBox, this.output);
             Espo.Ajax.getRequest(endpoint + 'status', {}, {timeout: 12000}).then(result => {
-                if (!result.available) return this.showOffline();
+                if (!result.available) return this.showOffline(result.message);
                 this.status.textContent = '';
                 this.inputBox.hidden = false;
             }).catch(() => this.showOffline());
         }
 
-        showOffline() {
-            this.status.textContent = offline;
+        showOffline(reason) {
+            this.status.textContent = (reason || 'The CRM did not return an AI review.') + ' Use manual Quick Log below.';
             // Hide the unavailable AI composer on initial load, but never hide text
             // already entered before a provider or network failure.
             this.inputBox.hidden = !this.input.value.trim();
@@ -96,11 +95,14 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 let preview;
                 try {
                     preview = await post('preview', {original, today: this.today()});
-                } catch {
-                    this.showOffline();
+                } catch (error) {
+                    const reason = error?.status === 403 ? 'Your role cannot review this activity.' :
+                        error?.status === 400 ? 'The CRM rejected the activity text. Check the input and try again.' :
+                            'The CRM could not finish the review. Try again or keep your text for manual entry.';
+                    this.showOffline(reason);
                     return;
                 }
-                if (!preview.available) return this.showOffline();
+                if (!preview.available) return this.showOffline(preview.message);
                 this.render({original, ...preview});
             });
         }

@@ -151,6 +151,14 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                     this.getRouter().navigate('#RealEstateProperty/addInventoryProperty/deal=' + deal, {trigger: true});
                 }, 'ei-primary'));
             }
+            if (this.canCreate) {
+                Espo.Ajax.getRequest('EliSpreadsheetImport', {}, {error: xhr => { xhr.errorIsHandled = true; }}).then(() => {
+                    if (!toolbar.isConnected) return;
+                    const link = node('a', 'Import', 'ei-button');
+                    link.href = '#EliSpreadsheetImport/spreadsheetImport/kind=properties';
+                    toolbar.append(link);
+                }).catch(() => {});
+            }
             if (this.canGeocode) {
                 const retry = button('Geocode missing', async () => {
                     if (!window.confirm('Look up addresses for properties without a map pin?')) return;

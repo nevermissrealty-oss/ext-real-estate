@@ -6,6 +6,7 @@ namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use DateTimeImmutable;
 use Throwable;
+use Espo\Core\Utils\Log;
 
 final class QuickLogLanguage
 {
@@ -13,24 +14,27 @@ final class QuickLogLanguage
         'driveIns', 'price', 'dealType', 'date', 'followUp', 'interest'];
 
     public function __construct(private AssistMode $mode, private AssistProvider $provider,
-        private FixtureAssistProvider $stub, private AssistUsage $usage) {}
+        private FixtureAssistProvider $stub, private AssistUsage $usage, private Log $log) {}
 
-    public function available(): bool
-    {
-        return $this->mode->state()['available'];
-    }
-
-    public function parse(string $sentence, string $today): ?array
+    public function availability(): array
     {
         $state = $this->mode->state();
-        if (!$state['available']) return null;
+        return $state['available'] ? ['available' => true] :
+            ['available' => false, 'message' => 'Quick Log AI: ' . $state['reason'] . '.'];
+    }
+
+    public function parse(string $sentence, string $today): array
+    {
+        $state = $this->mode->state();
+        if (!$state['available']) return $this->failure('configuration', $state['reason'] . '.');
         $row = null;
         $result = [];
         $success = false;
         $start = hrtime(true);
         try {
-            $row = $this->usage->reserve($state['stub'] ? 'gemini-stub' : $state['provider'], $state['model']);
-            if (!$row) return null;
+            $denial = null;
+            $row = $this->usage->reserve($state['stub'] ? 'gemini-stub' : $state['provider'], $state['model'], $denial);
+            if (!$row) return $this->failure('reservation', $denial ?? 'The CRM could not reserve AI usage.');
             $properties = array_fill_keys(self::FIELDS, ['type' => 'string']);
             $properties['type'] = ['type' => 'string', 'enum' => ['Call', 'Email', 'Showing', 'Text', 'Note']];
             $properties['change'] = ['type' => 'string', 'enum' => ['', 'status', 'requirement', 'listing']];
@@ -47,14 +51,14 @@ final class QuickLogLanguage
                 [['name' => 'extract_quick_log', 'description' => 'Extract literal activity evidence.',
                     'parameters' => ['type' => 'object', 'properties' => $properties, 'required' => ['type']]]],
             );
-            if (($result['name'] ?? null) !== 'extract_quick_log' || !is_array($result['args'] ?? null)) return null;
+            if (($result['name'] ?? null) !== 'extract_quick_log' || !is_array($result['args'] ?? null)) return $this->failure('invalid-output', 'The AI returned an invalid activity review.');
             $args = $result['args'];
             if (!in_array($args['type'] ?? null, $properties['type']['enum'], true) ||
-                !in_array($args['change'] ?? '', $properties['change']['enum'], true)) return null;
+                !in_array($args['change'] ?? '', $properties['change']['enum'], true)) return $this->failure('invalid-output', 'The AI returned an invalid activity review.');
             $parsed = array_fill_keys(self::FIELDS, '');
             foreach ($parsed as $field => $_) {
                 $value = $args[$field] ?? '';
-                if (!is_string($value) || mb_strlen($value) > 200) return null;
+                if (!is_string($value) || mb_strlen($value) > 200) return $this->failure('invalid-output', 'The AI returned an invalid activity review.');
                 if ($value !== '' && mb_stripos($sentence, $value) !== false) $parsed[$field] = trim($value);
             }
             $parsed['date'] = $parsed['date'] === '' ? $today : self::date($parsed['date'], $today);
@@ -67,9 +71,17 @@ final class QuickLogLanguage
                 $parsed['interest'] = '';
             }
             $success = true;
-            return ['type' => $args['type'], 'change' => $args['change'] ?? ''] + $parsed;
-        } catch (Throwable) {
-            return null;
+            return ['facts' => ['type' => $args['type'], 'change' => $args['change'] ?? ''] + $parsed];
+        } catch (Throwable $error) {
+            $code = $error instanceof \RuntimeException ? $error->getCode() : 0;
+            $reason = match ($code) {
+                401, 403 => 'The AI provider rejected server credentials or access.',
+                404 => 'The configured AI model is unavailable at the provider.',
+                429 => 'The AI provider rate limited this request.',
+                28 => 'The AI provider timed out.',
+                default => $row ? 'The AI provider could not complete the review.' : 'The CRM could not reserve AI usage.',
+            };
+            return $this->failure('review-error-' . ($code ?: 'unknown'), $reason);
         } finally {
             if ($row) {
                 try {
@@ -79,6 +91,12 @@ final class QuickLogLanguage
                 }
             }
         }
+    }
+
+    private function failure(string $category, string $message): array
+    {
+        $this->log->warning('Quick Log review failed [' . $category . ']: ' . $message);
+        return ['available' => false, 'message' => 'Quick Log AI: ' . $message];
     }
 
     public static function date(string $text, string $today): string

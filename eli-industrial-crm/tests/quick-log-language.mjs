@@ -29,7 +29,18 @@ const example = [
 ];
 assert.equal((await tool('status')).available, true);
 assert.equal((await tool('status', undefined, {server: offline})).available, false);
-assert.equal((await tool('preview', {original: 'Called landlord', today}, {server: offline})).available, false);
+const disabledReview = await tool('preview', {original: 'Called landlord', today}, {server: offline});
+assert.equal(disabledReview.available, false);
+assert.match(disabledReview.message, /Disabled by server configuration/);
+const providerError = await preview('FAKE provider error');
+assert.equal(providerError.available, false);
+assert.match(providerError.message, /provider could not complete/);
+if (process.env.ELI_AI_CAP_PORT) {
+    const limited = await tool('preview', {original: 'Called landlord', today},
+        {server: process.env.ELI_AI_CAP_PORT});
+    assert.equal(limited.available, false);
+    assert.match(limited.message, /daily AI request limit/);
+}
 await request(workspace + 'seed', {}, {user: 'admin'});
 for (const [original, type, change] of example) {
     const p = await preview(original);

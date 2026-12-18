@@ -38,6 +38,7 @@ define('eli-industrial-crm:views/spreadsheet-import', ['view'], View => {
             this.history = get('history');
             const file = get('file');
             const kind = get('kind');
+            if ([...kind.options].some(option => option.value === this.options.kind)) kind.value = this.options.kind;
             const sheet = get('sheet');
             const preview = get('preview');
             const invalidate = () => {

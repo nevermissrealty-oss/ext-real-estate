@@ -617,9 +617,6 @@ foreach (['EliReports' => 'fas fa-chart-bar', 'EliShowings' => 'fas fa-calendar-
 }
 foreach (['Lead', 'Meeting', 'Call', 'Case', 'KnowledgeBaseArticle', 'Email', 'EliListing', 'EliLease', 'EliNote'] as $scope) {
     $defs = ['viewSetupHandlers' => ['record/list' => ['__APPEND__', 'eli-industrial-crm:handlers/empty-list']]];
-    if ($scope === 'Lead') {
-        $defs['viewSetupHandlers']['list'] = ['__APPEND__', 'eli-industrial-crm:handlers/lead-import'];
-    }
     if (isset($custom[$scope])) {
         $defs['controller'] = 'controllers/record';
     }
@@ -688,6 +685,14 @@ foreach (['Account', 'Contact', 'Lead', 'RealEstateProperty', 'RealEstateRequest
     $write("metadata/selectDefs/$scope", ($files["$path/metadata/selectDefs/$scope.json"] ?? []) + ['additionalApplierClassNameList' => [
         '__APPEND__', 'Espo\Modules\EliIndustrialCRM\Tools\ExcludeFixtureRecords',
     ]]);
+}
+
+foreach (['Lead', 'Contact', 'Account', 'RealEstateRequest', 'EliListing', 'Opportunity', 'Task', 'EliNote'] as $scope) {
+    $key = "$path/metadata/clientDefs/$scope.json";
+    $defs = $files[$key] ?? [];
+    $handlers = $defs['viewSetupHandlers']['list'] ?? ['__APPEND__'];
+    $defs['viewSetupHandlers']['list'] = [...$handlers, 'eli-industrial-crm:handlers/lead-import'];
+    $files[$key] = $defs;
 }
 
 return $files;
