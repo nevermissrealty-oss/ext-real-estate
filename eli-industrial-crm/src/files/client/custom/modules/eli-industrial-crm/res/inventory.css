@@ -91,10 +91,30 @@
     white-space: nowrap;
     box-shadow: 0 1px 4px #101b2770;
 }
+.ei-pin.single .ei-pin-label {
+    transform: translate(-50%, calc(-100% - 5px));
+}
+.ei-pin.single .ei-pin-label::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid var(--ei-marker);
+}
+.ei-pin.cluster .ei-pin-label {
+    min-width: 32px;
+    min-height: 32px;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px var(--ei-marker-selected), 0 2px 6px #101b2770;
+}
 .ei-pin.selected .ei-pin-label {
     background: var(--ei-marker-selected);
     box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ei-marker-selected), 0 2px 6px #101b2770;
 }
+.ei-pin.single.selected .ei-pin-label::after { border-top-color: var(--ei-marker-selected); }
 .ei-pin:focus-visible .ei-pin-label { outline: 2px solid #fff; outline-offset: 1px; }
 .ei-popup p { margin: 6px 0 9px; }
 .ei-popup .ei-accent { display: flex; color: #fff; }

@@ -51,13 +51,13 @@ define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-indust
                     const clustered = group.length > 1;
                     const kind = group.every(item => statusColor(item) === status) ? status : 'mixed';
                     const selected = row.id === this.selected;
-                    const text = clustered ? '+' + group.length :
+                    const text = clustered ? String(group.length) :
                         rules.empty(row.eliAvailableSf) ? '•' : Math.round(row.eliAvailableSf / 1000) + 'k';
                     const label = document.createElement('span');
                     label.className = 'ei-pin-label';
                     label.textContent = text;
                     const marker = L.marker(this.coords(row), {
-                        icon: L.divIcon({className: ['ei-pin', kind, clustered && 'cluster', selected && 'selected']
+                        icon: L.divIcon({className: ['ei-pin', kind, clustered ? 'cluster' : 'single', selected && 'selected']
                             .filter(Boolean).join(' '), html: label, iconSize: [0, 0], iconAnchor: [0, 0]}),
                         zIndexOffset: selected ? 1000 : 0,
                         title: group.length > 1 ? group.length + ' properties' : row.name || 'Property',
