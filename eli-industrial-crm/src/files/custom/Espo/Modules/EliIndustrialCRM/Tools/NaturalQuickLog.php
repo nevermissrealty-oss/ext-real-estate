@@ -41,7 +41,35 @@ final class NaturalQuickLog
         $result = $this->language->parse($sentence, $today);
         if (!isset($result['facts'])) return $result;
         $facts = $result['facts'];
+        $links = $this->reviewLinks($facts);
+        $uncertain = array_keys(array_filter($links, static fn ($link) =>
+            in_array($link['state'], ['none', 'ambiguous'], true)));
+        $relativeDate = preg_match('/\b(?:today|yesterday|tomorrow|next\s+\w+|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i', $sentence);
+        $omittedName = ($facts['contact'] === '' && $facts['company'] === '' &&
+            preg_match('/\b(?i:called|spoke to|met with|emailed)\s+\p{Lu}[\p{L}-]+/u', $sentence)) ||
+            ($facts['property'] === '' && $facts['street'] === '' &&
+                preg_match('/\b(?i:about|showed|at)\s+(?:\p{Lu}[\p{L}-]+|\d+\s+\p{L}+)/u', $sentence));
+        if ($uncertain || $relativeDate || $omittedName || $result['ambiguous']) {
+            $result = $this->language->parse($sentence, $today, AssistMode::HYDROGEN);
+            if (!isset($result['facts'])) return $result;
+            $facts = $result['facts'];
+            $links = $this->reviewLinks($facts);
+            foreach ($links as $kind => &$link) {
+                if ($link['choices'] && ($result['ambiguous'] || in_array($kind, $uncertain, true))) {
+                    $link['selected'] = '';
+                    $link['state'] = 'ambiguous';
+                }
+            }
+            unset($link);
+        }
+        $key = bin2hex(random_bytes(16));
+        $unresolved = array_keys(array_filter($links, static fn ($link) => $link['state'] === 'ambiguous'));
+        return ['available' => true, 'facts' => $facts, 'links' => $links, 'key' => $key, 'model' => $result['model'],
+            'unresolved' => $unresolved, 'proof' => $this->proof($key, $sentence, $unresolved)];
+    }
 
+    private function reviewLinks(array $facts): array
+    {
         $links = [];
         foreach (self::SCOPES as $kind => $scope) {
             $query = $facts[$kind];
@@ -54,10 +82,7 @@ final class NaturalQuickLog
                 'state' => $certain ? 'certain' : ($choices ? 'ambiguous' : ($query !== '' ? 'none' : 'blank'))];
         }
 
-        $key = bin2hex(random_bytes(16));
-        $unresolved = array_keys(array_filter($links, static fn ($link) => $link['state'] === 'ambiguous'));
-        return ['available' => true, 'facts' => $facts, 'links' => $links, 'key' => $key,
-            'unresolved' => $unresolved, 'proof' => $this->proof($key, $sentence, $unresolved)];
+        return $links;
     }
 
     public function context(array $input): array

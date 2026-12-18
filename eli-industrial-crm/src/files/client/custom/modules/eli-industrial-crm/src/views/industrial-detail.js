@@ -107,7 +107,7 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
                 link.download = 'property-spec-sheet.pdf';
                 link.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
-                Espo.Ui.notify(false);
+                Espo.Ui.notify('Property spec sheet download started.', 'success');
             } catch {
                 Espo.Ui.notify('The spec sheet could not be prepared.', 'error');
             }

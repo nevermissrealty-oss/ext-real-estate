@@ -14,8 +14,8 @@ final class ProviderToolSchema
             throw new InvalidArgumentException('Provider tool enums must contain non-empty values.');
         }
         foreach ($schema as $value) {
-            if (is_array($value)) {
-                self::assertValid($value);
+            if (is_array($value) || $value instanceof \stdClass) {
+                self::assertValid((array) $value);
             }
         }
     }

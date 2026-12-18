@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/demo-calendar', ['crm:views/calendar/calendar'], Calendar => {
+define('eli-industrial-crm:views/demo-calendar', ['crm:views/calendar/calendar', 'moment'], (Calendar, moment) => {
     return class extends Calendar {
         data() {
             const data = super.data();
@@ -39,14 +39,28 @@ define('eli-industrial-crm:views/demo-calendar', ['crm:views/calendar/calendar']
                     const record = document.createElement('a');
                     record.href = '#EliWorkspace/showing';
                     record.textContent = 'Record a showing';
-                    guide.append(record, '. No invitation is sent.');
+                    const meeting = document.createElement('button');
+                    meeting.type = 'button';
+                    meeting.className = 'btn btn-default btn-xs';
+                    meeting.textContent = 'Create Meeting';
+                    meeting.onclick = () => this.createEvent();
+                    guide.append(record, '. No invitation is sent. ', meeting);
                 }
             });
         }
 
         createEvent(values = {}) {
-            const query = values.dateStart ? '/start=' + encodeURIComponent(values.dateStart) : '';
-            this.getRouter().navigate('#EliWorkspace/showing' + query, {trigger: true});
+            if (!values.allDay && values.dateStart) return super.createEvent(values);
+
+            const zone = 'America/New_York';
+            const day = values.dateStartDate || (this.mode === 'day' || this.mode === 'agendaDay' ? this.date : null) ||
+                moment.tz(zone).format('YYYY-MM-DD');
+            const start = moment.tz(`${day} 09:00`, 'YYYY-MM-DD HH:mm', zone).utc();
+            const format = this.getDateTime().internalDateTimeFormat;
+            return super.createEvent({
+                dateStart: start.format(format),
+                dateEnd: start.clone().add(1, 'hour').format(format),
+            });
         }
     };
 });

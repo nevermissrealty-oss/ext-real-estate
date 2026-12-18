@@ -107,13 +107,14 @@ The import helper sends only field names, CSV headers, and existing mapping choi
 | --- | --- |
 | `ELI_AI_ENABLED` | Disabled unless exactly `1` |
 | `ELI_AI_PROVIDER` | Set to `gemini` explicitly on a hosted CRM. A loopback fixture defaults to Gemini. |
-| `ELI_AI_MODEL` | `gemini-3.1-flash-lite`. An invalid model name falls back to direct CRM tools. |
+| `ELI_AI_MODEL` | Legacy model setting, validated if present. Routing selects `gemini-3.1-flash-lite` for simple requests and `gemini-4-hydrogen` for complex reviews. |
 | `GEMINI_API_KEY` | Set only in the PHP worker environment via the operator's secret manager. |
 | `ELI_AI_DATA_TIER` | `free`. Set to `paid` only after confirming the project tier and obtaining approval. |
 | `ELI_AI_STUB` | Off. `1` works only with `ELI_PRIVATE_FIXTURE=1`, loopback requests, the PHP CLI development server, and an `eli_fixture` database. |
 | `ELI_AI_DAILY_REQUEST_CAP`, `ELI_AI_MONTHLY_REQUEST_CAP` | 50 and 500 |
 | `ELI_AI_USER_DAILY_REQUEST_CAP` | 25 per CRM user |
-| `ELI_AI_DAILY_SPEND_CAP`, `ELI_AI_MONTHLY_SPEND_CAP` | Estimated $2 daily and at most $2 monthly, using UTC date boundaries; a lower configured monthly cap is honored. Provider billing can differ from estimates. |
+| `ELI_AI_DAILY_SPEND_CAP`, `ELI_AI_MONTHLY_SPEND_CAP` | Combined estimated limits of $0.50/day and $2/month (UTC). Lower configured limits are honored. |
+| `ELI_AI_HYDROGEN_INPUT_PER_MILLION`, `ELI_AI_HYDROGEN_OUTPUT_PER_MILLION` | Verified USD rates per million input and output tokens (including thinking). Without positive rates, live Hydrogen review is unavailable. |
 | `ELI_AI_INPUT_PER_MILLION`, `ELI_AI_OUTPUT_PER_MILLION` | Estimated $0.25 and $1.50 per million tokens. Verify current rates before using a paid tier. |
 | `ELI_AI_TIMEOUT_SECONDS`, `ELI_AI_RETRIES` | 9 seconds and 1 retry. Values are bounded to 2–25 seconds and 0–2 retries. Retries apply only to transient 502, 503, and 504 responses on provider calls. |
 

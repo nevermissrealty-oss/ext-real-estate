@@ -1,5 +1,6 @@
 // Disposable, synthetic loopback fixture only. This suite does not send messages.
 import assert from 'node:assert/strict';
+import {inflateSync} from 'node:zlib';
 
 assert.equal(process.env.ELI_PRIVATE_FIXTURE, '1', 'Use a disposable synthetic fixture.');
 const port = Number(process.env.ELI_FIXTURE_PORT ?? 8385);
@@ -35,6 +36,16 @@ check(!report.rows.some(row => row.some(value => /^(Missing|Not entered)$/i.test
     'Property preview omits missing-value placeholders.');
 const sheet = await api('EliWorkspace/report-pdf?kind=property&id=' + property.id);
 check(pdfPages(sheet.pdf) === 1, 'Single sheet occupies one PDF page.');
+// Dompdf emits these text runs as UTF-16BE literal strings in compressed page streams.
+const renderedText = Buffer.from(sheet.pdf, 'base64').toString('latin1')
+    .matchAll(/\/Filter\s*\/FlateDecode[^>]*>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/g);
+const text = [...renderedText].map(([, stream]) => inflateSync(Buffer.from(stream, 'latin1')).toString('latin1'))
+    .flatMap(stream => [...stream.matchAll(/\bBT\b[^\r\n]*?\[\((.*?)\)\]\s*TJ/g)].map(match => match[1].replaceAll('\0', '')))
+    .join('\n');
+check(text.includes(property.name) && text.includes('PROPERTY SPECIFICATIONS'), 'Expected client content is rendered in the PDF.');
+const internal = /\b(?:commission|ownership|owner|internal)\b/i;
+check(!internal.test(text) && !internal.test(report.rows.flat().join('\n')),
+    'Client PDF and preview omit commission, ownership, and internal fields.');
 const match = await api('EliWorkspace/matches?id=' + requirement.id);
 const selected = match.matches.slice(0, 2).map(row => row.id);
 check(selected.length === 2, 'At least two synthetic matches.');
