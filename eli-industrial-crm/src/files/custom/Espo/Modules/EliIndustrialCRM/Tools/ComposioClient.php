@@ -40,6 +40,56 @@ final class ComposioClient
         return $this->request('GET', '/auth_configs/' . rawurlencode($id));
     }
 
+    public function verifiedReadConfig(string $id, string $toolkit, array $allowedScopes): bool
+    {
+        $config = $this->authConfig($id);
+        $scopes = $config['credentials']['scopes'] ?? null;
+        $scopes = is_string($scopes) ? preg_split('/[\s,]+/', trim($scopes)) : $scopes;
+        if (is_array($scopes)) sort($scopes);
+        sort($allowedScopes);
+        return ($config['id'] ?? null) === $id && ($config['toolkit']['slug'] ?? null) === $toolkit &&
+            ($config['type'] ?? null) === 'custom' && ($config['is_composio_managed'] ?? null) === false &&
+            ($config['auth_scheme'] ?? null) === 'OAUTH2' && ($config['status'] ?? null) === 'ENABLED' &&
+            $scopes === $allowedScopes;
+    }
+
+    public function outlookInboxPage(string $owner, string $account, array $senders, string $since, ?string $cursor): array
+    {
+        $senderFilter = implode(' or ', array_map(static fn (string $address) =>
+            "from/emailAddress/address eq '" . str_replace("'", "''", $address) . "'", $senders));
+        $args = [
+            'folder' => 'inbox', 'top' => 25,
+            'filter' => "receivedDateTime ge $since and ($senderFilter)",
+            'select' => ['id', 'internetMessageId', 'from', 'subject', 'body', 'hasAttachments'],
+        ];
+        if ($cursor !== null) $args['page_token'] = $cursor;
+        return $this->readOutlookIntake('OUTLOOK_QUERY_EMAILS', $owner, $account, $args);
+    }
+
+    public function outlookAttachmentMetadata(string $owner, string $account, string $message): array
+    {
+        $data = $this->readOutlookIntake('OUTLOOK_LIST_OUTLOOK_ATTACHMENTS', $owner, $account,
+            ['message_id' => $message, 'response_detail' => 'minimal']);
+        return array_map(static fn (array $row): array => array_intersect_key($row, array_flip([
+            'id', 'name', 'size', 'contentType', 'isInline',
+        ])), $data['rows']);
+    }
+
+    private function readOutlookIntake(string $action, string $owner, string $account, array $arguments): array
+    {
+        $result = $this->request('POST', '/tools/execute/' . $action, [
+            'connected_account_id' => $account, 'user_id' => $owner, 'arguments' => $arguments,
+        ]);
+        $data = $result['data'] ?? null;
+        $rows = $data['response_data']['value'] ?? $data['value'] ?? $data['messages'] ?? null;
+        $cursor = $data['next_page_token'] ?? $data['response_data']['next_page_token'] ?? null;
+        if (($result['successful'] ?? false) !== true || !is_array($rows) || !array_is_list($rows) ||
+            ($cursor !== null && !is_string($cursor))) {
+            throw new RuntimeException('Outlook returned an unsupported inbox response.');
+        }
+        return ['rows' => $rows, 'cursor' => $cursor ?: null];
+    }
+
     public function accounts(string $owner, string $toolkit, string $authConfig): array
     {
         if ($this->fixture()) {

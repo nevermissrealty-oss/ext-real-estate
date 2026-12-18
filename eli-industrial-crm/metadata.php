@@ -669,6 +669,7 @@ $write('metadata/selectDefs/EliListing', ['primaryFilterClassNameMap' => [
 ]]);
 $write('metadata/app/scheduledJobs', [
     'EliLeaseExpiry' => ['scheduling' => '0 8 * * *', 'isDefault' => false],
+    'EliEmailIntake' => ['scheduling' => '*/15 * * * *', 'isDefault' => false],
 ]);
 $write('metadata/selectDefs/EliLease', ['primaryFilterClassNameMap' => ['current' => Current::class]]);
 $write('metadata/selectDefs/Task', ['primaryFilterClassNameMap' => ['eliMyDue' => MyDue::class]]);

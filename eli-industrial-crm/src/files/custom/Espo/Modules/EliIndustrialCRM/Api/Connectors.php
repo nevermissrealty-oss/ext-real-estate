@@ -102,18 +102,8 @@ final class Connectors implements Action
             if ($operation === 'connect' && $accounts) {
                 return $this->response(['message' => 'A connection already exists or is awaiting authorization. Refresh or disconnect it first.']);
             }
-            if (!$this->client->fixture()) {
-                $config = $this->client->authConfig($id);
-                $scopes = $config['credentials']['scopes'] ?? null;
-                $scopes = is_string($scopes) ? preg_split('/[\s,]+/', trim($scopes)) : $scopes;
-                if (is_array($scopes)) sort($scopes);
-                sort($allowedScopes);
-                if (($config['id'] ?? null) !== $id || ($config['toolkit']['slug'] ?? null) !== $toolkit ||
-                    ($config['type'] ?? null) !== 'custom' || ($config['is_composio_managed'] ?? null) !== false ||
-                    ($config['auth_scheme'] ?? null) !== 'OAUTH2' || ($config['status'] ?? null) !== 'ENABLED' ||
-                    $scopes !== $allowedScopes) {
-                    return $this->response(['message' => 'A verified read-only authorization configuration is required.']);
-                }
+            if (!$this->client->fixture() && !$this->client->verifiedReadConfig($id, $toolkit, $allowedScopes)) {
+                return $this->response(['message' => 'A verified read-only authorization configuration is required.']);
             }
             if ($operation === 'read') {
                 $kind = $input['kind'] ?? '';

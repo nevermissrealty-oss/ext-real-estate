@@ -13,12 +13,17 @@ final class EmailIntakeStore
 
     public function __construct(private EntityManager $entities) {}
 
+    public function find(string $inbox, string $messageId): ?Entity
+    {
+        return $this->entities->getRDBRepository('EliIntakeMessage')
+            ->where(['sourceKey' => hash('sha256', $inbox . "\0" . $messageId)])->findOne();
+    }
+
     // Call under the per-database intake worker lock; the database also enforces uniqueness.
     public function capture(string $account, array $mail, string $now): Entity
     {
         $key = hash('sha256', $account . "\0" . $mail['id']);
-        $repository = $this->entities->getRDBRepository('EliIntakeMessage');
-        return $repository->where(['sourceKey' => $key])->findOne() ?? $this->entities->createEntity('EliIntakeMessage', [
+        return $this->find($account, $mail['id']) ?? $this->entities->createEntity('EliIntakeMessage', [
             'name' => 'Inbox message', 'sourceKey' => $key, 'messageId' => $mail['id'],
             'sender' => $mail['sender'], 'subject' => $mail['subject'], 'body' => $mail['body'],
             'attachments' => $mail['attachments'], 'fetchedAt' => $now,
