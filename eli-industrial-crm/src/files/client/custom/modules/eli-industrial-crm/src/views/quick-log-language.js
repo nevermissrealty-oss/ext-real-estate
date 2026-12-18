@@ -63,17 +63,19 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 if (!result.available) return this.showOffline(result.message);
                 this.status.textContent = '';
                 this.inputBox.hidden = false;
-            }).catch(() => this.showOffline());
+                this.previewButton.hidden = false;
+            }).catch(() => this.showOffline(undefined, true));
         }
 
-        showOffline(reason) {
+        showOffline(reason, initial = false) {
             this.status.textContent = (reason || 'The CRM did not return an AI review.') + ' Use manual Quick Log below.';
             // Hide the unavailable AI composer on initial load, but never hide text
             // already entered before a provider or network failure.
-            this.inputBox.hidden = !this.input.value.trim();
+            this.inputBox.hidden = false;
+            this.previewButton.hidden = initial;
             const details = this.container.closest('.eli-quick-log')?.querySelector('.ql-manual');
             const manual = details?.querySelector('textarea[name=notes]');
-            if (manual && this.input.value.trim()) {
+            if (manual) {
                 const useManual = button('Use text in manual Quick Log', () => {
                     details.open = true;
                     manual.value = this.input.value;
