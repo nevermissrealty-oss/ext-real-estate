@@ -28,7 +28,8 @@ final class NaturalQuickLog
 
     public function available(): array
     {
-        return ['available' => $this->acl->checkScope(self::ACTIVITY, 'create') && $this->language->available()];
+        return $this->acl->checkScope(self::ACTIVITY, 'create') ? $this->language->availability() :
+            ['available' => false, 'message' => 'Your role cannot create Quick Log activity.'];
     }
 
     public function preview(array $input): array
@@ -37,8 +38,9 @@ final class NaturalQuickLog
         $sentence = $this->text($input, 'original', 1500);
         if (trim($sentence) === '') throw new BadRequest('Enter a short activity sentence.');
         $today = $this->date($input, 'today', true);
-        $facts = $this->language->parse($sentence, $today);
-        if ($facts === null) return ['available' => false];
+        $result = $this->language->parse($sentence, $today);
+        if (!isset($result['facts'])) return $result;
+        $facts = $result['facts'];
 
         $links = [];
         foreach (self::SCOPES as $kind => $scope) {

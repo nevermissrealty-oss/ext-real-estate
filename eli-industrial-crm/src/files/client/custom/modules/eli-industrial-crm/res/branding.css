@@ -598,8 +598,8 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
     }
 }
 /* Do not offer the importer until its existing server-side access check succeeds. */
-#navbar a[href="#EliSpreadsheetImport"] { display: none !important; }
-#navbar.eli-import-allowed a[href="#EliSpreadsheetImport"] { display: flex !important; }
+#navbar a[href^="#EliSpreadsheetImport"] { display: none !important; }
+#navbar.eli-import-allowed a[href^="#EliSpreadsheetImport"] { display: flex !important; }
 
 #navbar:not(.eli-operations-allowed) a[href="#EliReports"],
 .eli-workspace:not(.eli-operations-allowed) [data-panel="reports"],

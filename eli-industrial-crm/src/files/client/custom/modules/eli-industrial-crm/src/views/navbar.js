@@ -132,6 +132,12 @@ define(['views/site/navbar', 'eli-industrial-crm:views/not-found'], (Navbar, Not
 
         selectTab(name) {
             const page = window.location.hash.split('/')[1];
+            const imports = {Lead: 'leads', Contact: 'contacts', Account: 'companies', RealEstateProperty: 'properties',
+                RealEstateRequest: 'requirements', EliListing: 'listings', Opportunity: 'opportunities', Task: 'tasks', EliNote: 'notes'};
+            const type = Object.hasOwn(imports, name) ? imports[name] : null;
+            for (const link of this.element.querySelectorAll('a[href^="#EliSpreadsheetImport"]')) {
+                link.href = '#EliSpreadsheetImport' + (type ? '/spreadsheetImport/kind=' + type : '');
+            }
             const workspaceTab = {showing: 'EliShowings', showings: 'EliShowings', reports: 'EliReports', match: 'RealEstateRequest'};
             const propertyChild = ['EliListing', 'EliLease'].includes(name);
             super.selectTab(propertyChild ? 'RealEstateProperty' : name === 'EliWorkspace' ? workspaceTab[page] || name : name);

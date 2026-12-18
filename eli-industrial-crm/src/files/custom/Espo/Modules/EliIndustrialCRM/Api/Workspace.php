@@ -34,6 +34,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\NaturalQuickLog;
 final class Workspace implements Action
 {
     public function __construct(
+        private \Espo\Modules\EliIndustrialCRM\Tools\CalendarMeetings $calendarMeetings,
         private User $user,
         private EntityManager $entities,
         private Acl $acl,
@@ -82,6 +83,7 @@ final class Workspace implements Action
                 'quick-log-search' => $this->quickLog->search(
                     $request->getQueryParam('kind') ?? '', $request->getQueryParam('q') ?? '',
                 ),
+                'calendar-meetings' => $this->calendarMeetings->list($request->getQueryParam('from'), $request->getQueryParam('to')),
                 'inventory' => $this->inventory->list(),
                 'import-batches' => $this->migration->batches(),
                 'choices' => $this->choices($request->getQueryParam('scope')),

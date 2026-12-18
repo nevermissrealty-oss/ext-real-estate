@@ -33,18 +33,22 @@ final class AssistUsage
         return $result + ['perUserDailyCap' => $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)];
     }
 
-    public function reserve(string $provider, string $model): ?Entity
+    public function reserve(string $provider, string $model, ?string &$denial = null): ?Entity
     {
         $pdo = $this->entities->getPDO();
         $lock = "CONCAT('eli-ai:', DATABASE())";
         if ((int) $pdo->query("SELECT GET_LOCK($lock, 3)")->fetchColumn() !== 1) {
+            $denial = 'AI usage accounting is busy. Try again.';
             return null;
         }
         try {
             $repo = $this->entities->getRDBRepository('EliAssistUsage');
             $daily = $repo->where(['startedAt>=' => gmdate('Y-m-d') . ' 00:00:00',
                 'assignedUserId' => $this->user->getId()])->count();
-            if ($daily >= $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)) return null;
+            if ($daily >= $this->limit('ELI_AI_USER_DAILY_REQUEST_CAP', 25)) {
+                $denial = 'Your daily AI request limit has been reached.';
+                return null;
+            }
             $attempts = AssistMode::retries() + 1;
             $reservation = $this->estimate(32000 * $attempts, 2048 * $attempts);
             foreach ([
@@ -59,7 +63,13 @@ final class AssistUsage
                 }
                 $spendLimit = $this->limit($spendVar, $spend);
                 if ($spendVar === 'ELI_AI_MONTHLY_SPEND_CAP') $spendLimit = min(2.0, $spendLimit);
-                if ($requests >= $this->limit($countVar, $count) || $total + $reservation > $spendLimit) {
+                $period = $date === 'Y-m-d' ? 'daily' : 'monthly';
+                if ($requests >= $this->limit($countVar, $count)) {
+                    $denial = "The CRM $period AI request limit has been reached.";
+                    return null;
+                }
+                if ($total + $reservation > $spendLimit) {
+                    $denial = "This review would exceed the CRM $period AI spend cap.";
                     return null;
                 }
             }

@@ -31,14 +31,14 @@ final class GeminiProvider implements AssistProvider
         $deadline = hrtime(true) + min(10000, AssistMode::timeout() * 1000) * 1_000_000;
         for ($attempt = 0; ; $attempt++) {
             $remaining = (int) (($deadline - hrtime(true)) / 1_000_000);
-            if ($remaining <= 0) throw new RuntimeException('AI request timed out.');
+            if ($remaining <= 0) throw new RuntimeException('AI request timed out.', 28);
             curl_setopt($curl, CURLOPT_TIMEOUT_MS, $remaining);
             $body = curl_exec($curl);
             $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
             if ($attempt >= AssistMode::retries() || !in_array($status, [502, 503, 504], true)) break;
         }
         if ($status !== 200 || !is_string($body)) {
-            throw new RuntimeException('AI is offline.');
+            throw new RuntimeException('AI provider request failed.', curl_errno($curl) ?: $status);
         }
         $result = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
         $parts = $result['candidates'][0]['content']['parts'] ?? [];
