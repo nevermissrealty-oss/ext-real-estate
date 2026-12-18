@@ -6,6 +6,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
 use Espo\Modules\EliIndustrialCRM\Classes\Select\EliLease\PrimaryFilters\Current;
 use Espo\Modules\EliIndustrialCRM\Classes\Select\EliListing\PrimaryFilters\Lease;
 use Espo\Modules\EliIndustrialCRM\Classes\Select\EliListing\PrimaryFilters\Sale;
+use Espo\Modules\EliIndustrialCRM\Classes\Select\Task\PrimaryFilters\MyDue;
 
 require_once __DIR__ . '/src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/DealStage.php';
 
@@ -654,6 +655,9 @@ $write('metadata/app/scheduledJobs', [
     'EliLeaseExpiry' => ['scheduling' => '0 8 * * *', 'isDefault' => false],
 ]);
 $write('metadata/selectDefs/EliLease', ['primaryFilterClassNameMap' => ['current' => Current::class]]);
+$write('metadata/selectDefs/Task', ['primaryFilterClassNameMap' => ['eliMyDue' => MyDue::class]]);
+$write('metadata/clientDefs/Task', ['filterList' => ['__APPEND__', 'eliMyDue']]);
+$write('i18n/en_US/Task', ['presetFilters' => ['eliMyDue' => 'My tasks due or overdue']]);
 $write('metadata/clientDefs/Calendar', ['calendarView' => 'eli-industrial-crm:views/demo-calendar']);
 $write('i18n/en_US/Global', [
     'scopeNames' => ['EliWorkspace' => 'Workspace', 'EliAssistant' => 'Bussel Assist', 'EliAssistActionPage' => 'Let AI Do It', 'RealEstateRequest' => 'Requirement',
