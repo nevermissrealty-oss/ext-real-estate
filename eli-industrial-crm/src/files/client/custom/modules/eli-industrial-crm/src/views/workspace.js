@@ -432,10 +432,10 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 respond: async (text, topic, reply) => {
                     output.replaceChildren();
                     let response = null;
-                    if (!topic && (aiAvailable || /^(?:explain )?why (?:is|was|did|does)/i.test(text))) {
+                    if (!topic && (aiAvailable || /^(?:explain )?why\b/i.test(text))) {
                         try {
                             response = await this.post('assistant-ai', {
-                                question: text, requirementId: requirement.value, propertyId: property.value,
+                                question: text, propertyId: property.value,
                                 explain: /\b(why|failed|explain)\b/i.test(text),
                             });
                         } catch {

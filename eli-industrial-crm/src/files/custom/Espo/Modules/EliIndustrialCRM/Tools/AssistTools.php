@@ -94,28 +94,7 @@ final class AssistTools
 
     private function match(array $args, array $context): array
     {
-        $query = $args['query'] ?? '';
-        $selected = $context['requirementId'] ?? '';
-        if ($query !== '' && $selected === '' && !$this->find('requirement', $query)) {
-            $contacts = $this->find('contact', $query);
-            $companies = $this->find('company', $query);
-            if (count($contacts) + count($companies) > 1) {
-                return ['kind' => 'clarify', 'message' => 'Which customer do you mean? Select their exact requirement.',
-                    'records' => [...array_map(fn ($row) => $this->present('contact', $row), array_slice($contacts, 0, 10)),
-                        ...array_map(fn ($row) => $this->present('company', $row), array_slice($companies, 0, 10))]];
-            }
-            $customers = $contacts ?: $companies;
-            if ($customers) {
-                $field = $contacts ? 'contact' : 'eliCompany';
-                $id = $customers[0]->getId();
-                $linked = array_values(array_filter($this->find('requirement', ''), fn (Entity $row) =>
-                    $this->acl->checkField('RealEstateRequest', $field) && $row->get($field . 'Id') === $id));
-                if (count($linked) === 1) $selected = $linked[0]->getId();
-                else return ['kind' => 'clarify', 'message' => 'Select the exact requirement for this customer.',
-                    'records' => array_map(fn ($row) => $this->present('requirement', $row), array_slice($linked, 0, 10))];
-            }
-        }
-        $requirement = $this->resolve('requirement', $query, $selected);
+        $requirement = $this->resolveRequirement($args['query'] ?? '', $context['requirementId'] ?? '');
         if (is_array($requirement)) return $requirement;
         $id = $requirement->getId();
         $propertyName = trim($args['property'] ?? '');
@@ -130,7 +109,124 @@ final class AssistTools
         }
         $answer['source'] = ['id' => $id, 'name' => $requirement->get('name'), 'scope' => 'RealEstateRequest'];
         $answer['total'] = count($answer['matches']);
+        if ($propertyName !== '' || !empty($context['explain'])) {
+            $warning = $this->requirementSizeWarning($requirement);
+            if ($warning !== null) $answer['message'] = $warning;
+        }
         return $answer;
+    }
+
+    private function resolveRequirement(string $query, mixed $selected): Entity|array
+    {
+        if ($selected !== '') return $this->resolve('requirement', '', $selected);
+        if (trim($query) === '') return $this->requirementChoice([]);
+
+        $requirements = $this->find('requirement', '');
+        $exact = $this->exactNames($requirements, $query);
+        if ($exact) return $this->requirementChoice($exact);
+
+        $customerQuery = preg_replace('/^(?:the )?(?:tenant )?requirement (?:for|of)\s+|^the\s+|\s+(?:tenant )?requirements?$/iu',
+            '', trim($query));
+        $customerQuery = trim($customerQuery ?? $query, " \t\n\r\0\x0B\"");
+        $titleHits = $this->namedCandidates($requirements, $query);
+        if (!$titleHits && $customerQuery !== $query) $titleHits = $this->namedCandidates($requirements, $customerQuery);
+
+        $customers = ['eliCompany' => $this->namedCandidates($this->find('company', ''), $customerQuery)];
+        if (!$customers['eliCompany'] && !$titleHits) {
+            $customers['contact'] = $this->namedCandidates($this->find('contact', ''), $customerQuery);
+        }
+        $hits = [];
+        foreach ($titleHits as $row) $hits[$row->getId()] = $row;
+        $ambiguousCustomer = false;
+        foreach ($customers as $field => $rows) {
+            if (!$rows || !$this->acl->checkField(self::SCOPES['requirement'], $field)) continue;
+            $ids = array_map(static fn (Entity $row) => $row->getId(), $rows);
+            $ambiguousCustomer = $ambiguousCustomer || count($ids) > 1;
+            foreach ($requirements as $row) {
+                if (in_array($row->get($field . 'Id'), $ids, true)) $hits[$row->getId()] = $row;
+            }
+        }
+        if ($ambiguousCustomer) {
+            return ['kind' => 'clarify', 'message' => 'More than one customer matches. Choose the exact requirement.',
+                'records' => $this->requirementLinks($hits), 'needsRequirement' => true];
+        }
+        if ($hits) return $this->requirementChoice(array_values($hits));
+        if (array_filter($customers)) {
+            return ['kind' => 'clarify', 'message' => 'This customer has no readable linked requirement. Choose a requirement.',
+                'records' => [], 'needsRequirement' => true];
+        }
+        return ['kind' => 'clarify', 'message' => 'No readable requirement matches that title or customer. Choose a requirement.',
+            'records' => [], 'needsRequirement' => true];
+    }
+
+    /** @param Entity[] $rows */
+    private function requirementChoice(array $rows): Entity|array
+    {
+        if (count($rows) === 1) return $rows[0];
+        return ['kind' => 'clarify', 'message' => $rows ?
+            'More than one requirement matches. Choose the exact record.' : 'Choose the requirement to compare.',
+            'records' => $this->requirementLinks($rows), 'needsRequirement' => true];
+    }
+
+    /** @param Entity[] $rows */
+    private function requirementLinks(array $rows): array
+    {
+        return array_map(fn (Entity $row) => $this->present('requirement', $row), array_slice(array_values($rows), 0, 10));
+    }
+
+    /** @param Entity[] $rows */
+    private function exactNames(array $rows, string $query): array
+    {
+        $words = $this->nameWords($query);
+        if (!$words) return [];
+        return array_values(array_filter($rows, fn (Entity $row) => $this->nameWords((string) $row->get('name')) === $words));
+    }
+
+    /** @param Entity[] $rows */
+    private function namedCandidates(array $rows, string $query): array
+    {
+        $exact = $this->exactNames($rows, $query);
+        if ($exact) return $exact;
+        $words = $this->nameWords($query);
+        if (!$words) return [];
+
+        return array_values(array_filter($rows, function (Entity $row) use ($words): bool {
+            $name = $this->nameWords((string) $row->get('name'));
+            foreach ($words as $index => $word) {
+                if (in_array($word, $name, true)) continue;
+                if ($index !== array_key_last($words)) return false;
+                foreach ($name as $candidate) {
+                    if (ctype_digit($word) ? in_array($candidate, [$word . 'k', $word . 'sf'], true) :
+                        mb_strlen($word) >= 3 && str_starts_with($candidate, $word)) return true;
+                }
+                return false;
+            }
+            return true;
+        }));
+    }
+
+    private function nameWords(string $name): array
+    {
+        $name = preg_replace("/(?<=\p{L})['’]s\b/iu", '', mb_strtolower($name)) ?? '';
+        $words = preg_split('/[^\p{L}\p{N}]+/u', $name, flags: PREG_SPLIT_NO_EMPTY) ?: [];
+        return array_values(array_filter($words, static fn ($word) => $word !== 'and'));
+    }
+
+    private function requirementSizeWarning(Entity $requirement): ?string
+    {
+        // Only compare a title range with an explicit SF or thousands suffix.
+        if (!preg_match('/\b(\d[\d,]*)\s*(k)?\s*[-–—]\s*(\d[\d,]*)\s*(k|sf)\b/iu',
+            (string) $requirement->get('name'), $parts)) return null;
+        $min = $this->value('requirement', $requirement, 'eliMinSf');
+        $max = $this->value('requirement', $requirement, 'eliMaxSf');
+        if (!is_numeric($min) || !is_numeric($max)) return null;
+
+        $thousands = strtolower($parts[4]) === 'k';
+        $titleMin = (int) str_replace(',', '', $parts[1]) * ($parts[2] !== '' || $thousands ? 1000 : 1);
+        $titleMax = (int) str_replace(',', '', $parts[3]) * ($thousands ? 1000 : 1);
+        if ($titleMin === (int) $min && $titleMax === (int) $max) return null;
+        return sprintf('Size discrepancy: the title says %s–%s SF, but the saved size fields say %s–%s SF. The verdict uses the saved fields.',
+            number_format($titleMin), number_format($titleMax), number_format((float) $min), number_format((float) $max));
     }
 
     private function resolve(string $scope, string $query, mixed $id = ''): Entity|array
@@ -160,13 +256,14 @@ final class AssistTools
         }
         $matchQuestion = preg_match("/^(?:explain )?why (?:didn['’]t|doesn['’]t|did|does) (.+?) (?:not )?(?:match|fit)(?: (?:(?:for|against|with) )?(.+?))?[?.]*$/iu",
             $question, $parts) || preg_match('/^(?:explain )?why (?:is|was) (.+?) not (?:a )?(?:match|fit)(?: (?:for|against|with) (.+?))?[?.]*$/iu',
-            $question, $parts);
+            $question, $parts) || preg_match('/^(?:explain )?why (.+?) (?:vs\.?|versus) (.+?)[?.]*$/iu', $question, $parts);
         if (!$matchQuestion) return null;
         if (empty($input['requirementId']) && empty($parts[2])) {
             return ['kind' => 'clarify', 'message' => 'Which requirement should I compare this property against?',
                 'needsRequirement' => true, 'records' => []];
         }
-        return $this->match(['property' => $parts[1], 'query' => $parts[2] ?? ''], $input);
+        $query = trim($parts[2] ?? '');
+        return $this->match(['property' => $parts[1], 'query' => $query], $input);
     }
 
     private function geocode(string $query, mixed $id = ''): array
