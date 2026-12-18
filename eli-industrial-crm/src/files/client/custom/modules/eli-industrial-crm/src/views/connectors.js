@@ -198,7 +198,7 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
                         const query = search?.value.trim().toLowerCase() || '';
                         const filtered = result.rows.filter(row => !query || String(row.name || '').toLowerCase().includes(query));
                         rows.replaceChildren(...filtered.map(row => element('li', Object.values(row)
-                            .map(value => value == null || value === '' ? 'Missing' : value).join(' · '))));
+                            .map(value => value == null || value === '' ? '—' : value).join(' · '))));
                         if (!filtered.length) rows.append(element('li', 'No matching results.'));
                     };
                     if (search) search.oninput = render;
@@ -268,7 +268,7 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
                 results.append(element('p', 'Mapped columns: ' + Object.values(result.mapping).filter(Boolean).join(', ')));
                 const rows = element('ol');
                 for (const row of result.rows) {
-                    const values = Object.values(row.values).map(value => value == null || value === '' ? 'Missing' : value);
+                    const values = Object.values(row.values).map(value => value == null || value === '' ? '—' : value);
                     const issues = [...new Set(row.flags)];
                     if (row.duplicateOf !== null) issues.push('Duplicate of row ' + row.duplicateOf);
                     if (row.eligible !== undefined) issues.push(row.eligible ? 'Fits preview criteria' : 'Fails preview criteria');

@@ -142,7 +142,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
         }
 
         async picker(parent, label, scope, searchable = false, initialId = '') {
-            const searchLabel = scope === 'Contact' ? 'Search contacts by name or company' : 'Search by property name or address';
+            const searchLabel = scope === 'Contact' ? 'Search contacts by name or company' :
+                scope === 'RealEstateProperty' ? 'Search by property name or address' : 'Search by record name';
             const search = searchable ? this.field(parent, searchLabel) : null;
             const control = this.field(parent, label, 'select');
             const placeholder = new Option('Select a record', '');
@@ -150,21 +151,29 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             const records = await this.get('choices', {scope});
             const render = (query = '', selected = '') => {
                 const matches = records.filter(record =>
-                    [record.name, record.address, record.company].some(value => value?.toLowerCase().includes(query)));
+                    [record.name, record.address, record.company, record.context].some(value => value?.toLowerCase().includes(query)));
                 const options = searchable ? matches.slice(0, 20) : matches;
                 const prior = records.find(record => record.id === selected);
                 if (prior && !options.some(record => record.id === selected)) options.unshift(prior);
                 const optionLabel = record => (searchable || scope === 'RealEstateProperty') ?
-                    [record.name, record.address || record.company].filter(Boolean).join(' — ') : record.name;
+                    [record.name, record.address || record.company || record.context].filter(Boolean).join(' — ') : record.name;
                 const labelCounts = new Map();
                 for (const item of records) {
                     const label = optionLabel(item);
                     labelCounts.set(label, (labelCounts.get(label) || 0) + 1);
                 }
+                const duplicatePositions = new Map();
+                for (const record of records) {
+                    const label = optionLabel(record);
+                    const list = duplicatePositions.get(label) || [];
+                    list.push(record.id);
+                    duplicatePositions.set(label, list);
+                }
                 control.replaceChildren(placeholder, ...options.map(record => {
                     const label = optionLabel(record);
-                    const duplicate = labelCounts.get(label) > 1;
-                    return new Option(duplicate ? `${label} · ${record.id.slice(-6)}` : label, record.id);
+                    const count = labelCounts.get(label);
+                    const position = duplicatePositions.get(label).indexOf(record.id) + 1;
+                    return new Option(count > 1 ? `${label} · Record ${position} of ${count}` : label, record.id);
                 }));
                 control.value = prior ? selected : '';
                 if (!search) return;
@@ -421,7 +430,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 heading: 'What’s next?',
                 intro: 'Find a property fit, understand the tradeoffs, or prepare the next step.',
                 placeholder: aiAvailable ? 'Ask about a property, requirement, or follow-up…' : keywordPlaceholder,
-                verb: 'Search', hint: aiAvailable ? 'Search your CRM' : keywordHint,
+                verb: 'Ask', hint: aiAvailable ? 'Ask about your CRM' : keywordHint,
                 notice: offlineNotice,
                 footer: 'Ask AI is read-only. Nothing sends automatically.',
                 prompts: [
@@ -620,7 +629,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     if (!row) return;
                     output.append(link({...row, scope: 'RealEstateProperty'}));
                     for (const [title, reasons] of [['Pass', row.passed], ['Fail', row.failed],
-                        ['Missing', row.missing], ['Review', row.warnings]]) {
+                        ['Needs information', row.missing], ['Review', row.warnings]]) {
                         for (const reason of reasons) output.append(element('p', title + ' · ' + reason));
                     }
                     return;
@@ -650,12 +659,12 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 return;
             }
             const records = answer.records || (answer.tasks || []).map(task =>
-                ({...task, scope: 'Task', facts: {Due: task.due || 'Missing'}}));
+                ({...task, scope: 'Task', facts: {Due: task.due || '—'}}));
             for (const row of records) {
                 const line = element('p', null, 'eli-assist-result-row');
                 line.append(link(row));
                 for (const [label, value] of Object.entries(row.facts || {})) {
-                    line.append(document.createTextNode(` · ${label}: ${value}`));
+                    line.append(document.createTextNode(` · ${label}: ${value === 'Missing' ? '—' : value}`));
                 }
                 output.append(line);
                 if (row.reason) output.append(element('p', row.reason));
@@ -1197,25 +1206,29 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             const prices = (match.prices || []).map(({amount, basis}) =>
                 new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format(amount) +
                 ({'USD/SF/year': '/SF/yr', 'USD/month': '/mo', 'USD/year': '/yr', 'USD/SF': '/SF', 'USD total': ' total'}[basis] || ' · basis missing'));
+            const sf = new Intl.NumberFormat('en-US');
+            const formatEvidence = reason => reason.replace(/\b\d{4,}(?=\s+SF\b|\s+to\s+\d+\s+SF\b)/g,
+                number => sf.format(Number(number)));
             card.append(element('p', [
+                match.availableSf == null ? 'Available SF: —' : `${sf.format(match.availableSf)} SF available`,
                 match.town || 'Town: Missing', match.offering || 'Offering: Missing',
                 match.status || 'Status: Missing',
-                `Clear height: ${match.clearHeight == null ? 'Missing' : `${match.clearHeight} ft`}`,
+                `Clear height: ${match.clearHeight == null ? '—' : `${match.clearHeight} ft`}`,
                 prices.join(' · ') || 'Price: Not entered',
             ].filter(Boolean).join(' · '), 'eli-match-specs'));
             const headlineReasons = match.eligible ? match.passed : [...match.failed, ...match.missing];
             if (headlineReasons.length) {
-                card.append(element('p', headlineReasons.slice(0, 3).join(' '), 'eli-match-specs'));
+                card.append(element('p', headlineReasons.slice(0, 3).map(formatEvidence).join(' '), 'eli-match-specs'));
             }
             card.append(element('p', match.eligible ? 'Next: review the property or create an opportunity in the requirement matcher.' :
                 match.failed.length ? 'Next: review failed criteria before reconsidering.' : 'Next: verify missing information on the property.'));
             const reasonsBox = element('details', null, 'eli-match-reasons');
             reasonsBox.append(element('summary', 'Why this result'));
             reasonsBox.open = !match.eligible;
-            for (const [label, reasons] of [['Pass', match.passed], ['Failed', match.failed], ['Missing', match.missing], ['Review', match.warnings]]) {
+            for (const [label, reasons] of [['Pass', match.passed], ['Failed', match.failed], ['Needs information', match.missing], ['Review', match.warnings]]) {
                 if (!reasons.length) continue;
                 const list = element('ul');
-                for (const reason of reasons) list.append(element('li', reason));
+                for (const reason of reasons) list.append(element('li', formatEvidence(reason)));
                 reasonsBox.append(element('strong', label), list);
             }
             card.append(reasonsBox);
@@ -1362,7 +1375,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 record.replaceChildren();
                 output.replaceChildren();
                 const scope = kinds[kind.value][1];
-                if (scope) await this.picker(record, 'Record', scope);
+                if (scope) await this.picker(record, 'Record', scope, true);
             };
             kind.onchange = () => refresh().catch(error => this.notice(this.errorMessage(error), true));
             await refresh();

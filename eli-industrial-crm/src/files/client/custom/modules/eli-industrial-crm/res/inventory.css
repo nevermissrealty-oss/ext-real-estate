@@ -137,3 +137,25 @@
     .ei-breadcrumb { font-size: 14px; }
     .ei-filter-footer { position: sticky; bottom: 0; }
 }
+
+.ei-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+    min-height: 0;
+    gap: 3px 8px;
+    padding: 5px 8px;
+}
+.ei-row .ei-photo { width: 52px; height: 34px; }
+.ei-row .ei-no-photo { width: 52px; height: 22px; font-size: 10px; }
+.ei-row-body { min-width: 0; overflow-wrap: break-word; }
+.ei-row .ei-location { max-width: none; text-align: left; }
+.ei-row .ei-button { padding: 2px 5px; font-size: 11px; }
+
+.ei-row-body { line-height: 1.3; }
+.ei-row .ei-row-title { padding: 0; }
+@media (max-width: 600px) {
+    .ei-toolbar { gap: 4px; padding: 6px; }
+    .ei-toolbar .ei-button, .ei-mobile-toggle .ei-button { padding: 4px 6px; }
+    .ei-tabs { margin-bottom: 7px; }
+    .ei-tabs .ei-button { padding: 5px 8px; }
+    .ei-list-header { padding: 5px 8px; }
+}

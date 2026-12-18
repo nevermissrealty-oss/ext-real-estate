@@ -7,7 +7,7 @@ define('eli-industrial-crm:views/fields/property-list-summary', ['views/fields/v
             const data = super.data();
             if (!this.isReadMode()) return data;
 
-            const value = this.name === 'eliTownDisplay' ? this.model.get('addressCity') || 'Missing' : this.price();
+            const value = this.name === 'eliTownDisplay' ? this.model.get('addressCity') || '—' : this.price();
             return {...data, value, isNotEmpty: true};
         }
 

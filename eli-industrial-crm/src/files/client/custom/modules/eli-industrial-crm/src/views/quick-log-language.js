@@ -23,7 +23,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             for (const [key, name] of options) input.add(new Option(name, key));
         } else if (input.tagName === 'INPUT') {
             input.type = type;
-            input.placeholder = 'Missing';
+            input.placeholder = '—';
         }
         input.value = value || '';
         label.append(input);
@@ -31,7 +31,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
         return input;
     }
 
-    const options = (items, blank = 'Missing') => [['', blank], ...items.map(item => [item, item])];
+    const options = (items, blank = '—') => [['', blank], ...items.map(item => [item, item])];
     const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data, {timeout: 12000});
     function quantity(text) {
         const match = /^([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text);
@@ -287,7 +287,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                         if (choose) select.add(new Option('None', '__none'));
                         if (id === '__none' && choose) select.value = id;
                     }
-                    if (statusLabel) statusLabel.textContent = 'Current status: ' + (context.status || 'Missing');
+                    if (statusLabel) statusLabel.textContent = 'Current status: ' + (context.status || '—');
                     const refreshSummary = () => {
                         confirmation.textContent = [type.value, ...['contact', 'company', 'property']
                             .filter(kind => selected(kind)).map(kind => selectors[kind].selectedOptions[0]?.textContent),

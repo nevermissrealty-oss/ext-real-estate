@@ -38,11 +38,25 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             node('span', number.format(value) + suffix);
     }
 
-    function stats(row) {
+    function stats(row, compact = false) {
         const line = node('div', null, 'ei-specs');
-        line.append(spec('Available SF', row.eliAvailableSf, ' SF Available'),
-            spec('Clear Ht', row.eliClearHeight, '′ Clear'), spec('Docks', row.eliDocks, ' Docks'),
-            spec('DI', row.eliDriveIns, ' DI'));
+        const specs = [
+            ['Available SF', row.eliAvailableSf, compact ? ' SF' : ' SF Available'],
+            ['Clear height', row.eliClearHeight, '′ Clear'],
+            ['Docks', row.eliDocks, ' Docks'],
+            ['Drive-ins', row.eliDriveIns, ' DI'],
+        ];
+        const notEntered = [];
+        for (const [label, value, suffix] of specs) {
+            if (compact && rules.empty(value)) notEntered.push(label);
+            else line.append(spec(label, value, suffix));
+        }
+        if (notEntered.length) {
+            const missing = node('span', `${notEntered.length} specs not entered`, 'ei-missing');
+            missing.title = notEntered.join(', ');
+            missing.setAttribute('aria-label', missing.textContent + ': ' + missing.title);
+            line.append(missing);
+        }
         return line;
     }
 
@@ -334,23 +348,25 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 const pricing = node('div', null, 'ei-price');
                 const amount = price(row);
                 pricing.append(node('span', amount, amount === 'Missing Price' ? 'ei-missing' : ''),
-                    node('span', (row.eliOffering === 'Sale' ? 'For Sale' :
-                        row.eliOffering === 'Lease' ? 'For Lease' : row.eliOffering || 'Deal type missing') +
+                    node('span', (row.eliOffering === 'Sale' ? 'Sale' :
+                        row.eliOffering === 'Lease' ? 'Lease' : row.eliOffering || 'Deal type missing') +
                         ' — ' + (row.status || 'Status missing')));
                 const details = node('a', 'View details', 'ei-row-details');
                 details.href = '#RealEstateProperty/view/' + row.id;
                 pricing.append(details);
-                body.append(title, stats(row), pricing);
+                body.append(title, stats(row, true), pricing);
                 const location = node('span', rules.location(row) ? 'Pin #' + ++pin : 'No map location yet', 'ei-location');
-                if (row.eliGeocodeStatus) location.title = row.eliGeocodeStatus;
-                if (row.eliGeocodeStatus && !rules.location(row)) location.textContent += ' · ' + row.eliGeocodeStatus;
+                if (row.eliGeocodeStatus && !rules.location(row)) {
+                    location.title = 'Check the address or place the pin on the map.';
+                }
                 const acl = this.getAcl();
-                if (this.map.map && acl.checkScope('RealEstateProperty', 'edit') &&
+                if (!rules.location(row) && this.map.map && acl.checkScope('RealEstateProperty', 'edit') &&
                     acl.checkField('RealEstateProperty', 'eliLatitude', 'edit') &&
                     acl.checkField('RealEstateProperty', 'eliLongitude', 'edit')) {
-                    pricing.append(button('Place pin on map', () => this.placePin(row)));
+                    pricing.append(button('Place pin', () => this.placePin(row)));
                 }
-                item.append(body, location);
+                pricing.append(location);
+                item.append(body);
                 item.onclick = event => {
                     if (!event.target.closest('a, button')) this.select(row);
                 };
@@ -420,7 +436,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             const details = node('a', 'View Details →', 'ei-button ei-accent');
             details.href = '#RealEstateProperty/view/' + row.id;
             box.append(node('strong', address(row)), stats(row),
-                node('p', 'Asking: ' + price(row) + '  ·  Status: ' + (row.status || 'Missing')), details);
+                node('p', 'Asking: ' + price(row) + '  ·  Status: ' + (row.status || '—')), details);
             return box;
         }
 

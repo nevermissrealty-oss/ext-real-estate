@@ -42,7 +42,7 @@ const list = async (scope, filter, value) => (await call(scope + '?maxSize=100&'
 const company = (await list('Account', 'name', 'FAKE Base Company'))[0] ?? await add('Account', {name: 'FAKE Base Company', website: 'https://before.example.invalid', phoneNumber: '+17325550100'});
 const contact = (await list('Contact', 'emailAddress', 'duplicate@fixture.test'))[0] ?? await add('Contact', {firstName: 'FAKE', lastName: 'Original Contact', emailAddress: 'duplicate@fixture.test'});
 const property = (await list('RealEstateProperty', 'addressStreet', '18 FAKE Test St'))[0] ?? await add('RealEstateProperty', {name: 'FAKE Original Property', addressStreet: '18 FAKE Test St',
-    addressCity: 'Edison', addressState: 'NJ', eliAvailableSf: 25000, type: 'Warehouse'});
+    addressCity: 'Edison', addressState: 'NJ', eliAvailableSf: 25000, type: 'Warehouse', eliOffering: 'Lease'});
 const originalProperty = await call('RealEstateProperty/' + property.id);
 
 await call(route, undefined, {actor: null, status: 401});

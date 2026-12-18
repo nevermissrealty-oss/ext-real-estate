@@ -64,7 +64,7 @@ $existing = [
         'eliLongitude' => ['type' => 'float', 'min' => -180, 'max' => 180, 'notNull' => false, ...$coordinate],
         'eliLeaseTerms' => $enum('NNN', 'Gross', 'Modified Gross'),
         'eliGeocodeStatus' => $string + ['readOnly' => true, 'view' => 'eli-industrial-crm:views/fields/geocode-status'],
-        'eliGeocodeSource' => $string + ['readOnly' => true],
+        'eliGeocodeSource' => $string + ['readOnly' => true, 'view' => 'eli-industrial-crm:views/fields/geocode-source'],
         'eliGeocodedAt' => $dateTime + ['readOnly' => true],
         'eliCallBroker' => ['type' => 'bool', 'default' => false],
         'eliAskingRent' => $number('float'),
@@ -606,7 +606,8 @@ $write('metadata/entityDefs/RealEstateProperty', array_replace_recursive(
 ));
 $write('metadata/entityDefs/RealEstateRequest', array_replace_recursive(
     $files["$path/metadata/entityDefs/RealEstateRequest.json"],
-    ['fields' => ['propertyType' => ['default' => 'Warehouse']]]
+    ['fields' => ['propertyType' => ['default' => 'Warehouse'],
+        'name' => ['readOnly' => false, 'view' => 'views/fields/varchar']]]
 ));
 $write('metadata/clientDefs/EliWorkspace', ['controller' => 'eli-industrial-crm:controllers/workspace']);
 $write('metadata/clientDefs/EliAssistant', [
@@ -696,5 +697,17 @@ foreach (['Lead', 'Contact', 'Account', 'RealEstateRequest', 'EliListing', 'Oppo
     $defs['viewSetupHandlers']['list'] = [...$handlers, 'eli-industrial-crm:handlers/lead-import'];
     $files[$key] = $defs;
 }
+
+foreach (['RealEstateProperty', 'RealEstateRequest', 'Contact', 'Account'] as $scope) {
+    $key = "$path/metadata/recordDefs/$scope.json";
+    $defs = $files[$key] ?? [];
+    $defs['earlyBeforeCreateHookClassNameList'] = [
+        ...($defs['earlyBeforeCreateHookClassNameList'] ?? ['__APPEND__']),
+        'Espo\Modules\EliIndustrialCRM\RecordHooks\RequireCreateFields',
+    ];
+    $files[$key] = $defs;
+}
+$global = "$path/i18n/en_US/Global.json";
+$files[$global]['labels']['No Data'] = 'No results for this query';
 
 return $files;

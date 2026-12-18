@@ -168,7 +168,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                     if (map.rows.length) map.map.setView(map.coords(row), 15, {animate: false});
                 });
                 status.textContent = map.rows.length ? 'On map' :
-                    'Not on map yet. ' + (row.eliGeocodeStatus || 'No geocode result recorded.');
+                    'Not on map yet. Check the address or place the pin manually.';
             };
             draw();
             const acl = this.getAcl();

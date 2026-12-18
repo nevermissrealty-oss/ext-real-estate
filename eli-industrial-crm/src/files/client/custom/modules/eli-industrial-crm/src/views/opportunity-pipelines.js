@@ -105,7 +105,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
                 totals.textContent = `${review.length} opportunities need a pipeline and stage decision.`;
                 for (const deal of review) {
                     const card = node('article', null, 'ep-card');
-                    card.append(link(deal), node('p', `Recorded pipeline: ${deal.pipeline || 'Missing'} · Recorded stage: ${deal.stage || 'Missing'}`));
+                    card.append(link(deal), node('p', `Recorded pipeline: ${deal.pipeline || '—'} · Recorded stage: ${deal.stage || '—'}`));
                     this.board.append(card);
                 }
                 return;
@@ -140,7 +140,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
             const card = node('article', null, 'ep-card');
             card.append(link(deal));
             if (deal.amount != null && deal.amount !== '') card.append(node('p', 'Amount: ' + money(deal)));
-            else card.append(node('p', deal.nextStep ? 'Next step: ' + deal.nextStep : 'Amount not entered'));
+            else if (deal.nextStep) card.append(node('p', 'Next step: ' + deal.nextStep));
             if (!deal.canMove) return card;
             card.draggable = true;
             card.ondragstart = event => {
