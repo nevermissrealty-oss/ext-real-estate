@@ -108,7 +108,7 @@ final class ComposioClient
         return $url;
     }
 
-    public function revoke(string $id): void
+    public function disconnect(string $id, string $status): void
     {
         if ($this->fixture()) {
             $row = $this->entities->getEntityById('EliConnectorFixture', $id);
@@ -118,7 +118,12 @@ final class ComposioClient
             }
             return;
         }
-        $this->request('POST', '/connected_accounts/' . rawurlencode($id) . '/revoke');
+        $path = '/connected_accounts/' . rawurlencode($id);
+        match ($status) {
+            'ACTIVE' => $this->request('POST', $path . '/revoke', disconnect: true),
+            'INITIATED', 'INITIALIZING' => $this->request('DELETE', $path, disconnect: true),
+            default => throw new RuntimeException('The connection state could not be verified.'),
+        };
     }
 
     private function fixtureAccount(string $owner, string $toolkit): ?\Espo\ORM\Entity
@@ -169,7 +174,7 @@ final class ComposioClient
         }, array_slice(array_filter($rows, 'is_array'), 0, 100));
     }
 
-    private function request(string $method, string $path, ?array $body = null): array
+    private function request(string $method, string $path, ?array $body = null, bool $disconnect = false): array
     {
         $key = trim((string) getenv('COMPOSIO_API_KEY'));
         if ($this->fixture() || $key === '' || preg_match('/[\r\n]/', $key) || !function_exists('curl_init')) {
@@ -190,8 +195,19 @@ final class ComposioClient
         $raw = curl_exec($curl);
         $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         $result = is_string($raw) ? json_decode($raw, true) : null;
+        if ($disconnect && $status >= 200 && $status < 300 && $raw === '') {
+            return [];
+        }
         if ($status < 200 || $status >= 300 || !is_array($result)) {
-            // Provider responses may contain credentials. Never return or log them.
+            if ($disconnect && $status >= 400) {
+                // Report the provider's error message, never the full response or credentials.
+                $message = $result['error']['message'] ?? $result['message'] ?? $result['error'] ?? null;
+                if (is_string($message) && trim($message) !== '') {
+                    $message = str_replace($key, '[redacted]', $message);
+                    throw new RuntimeException(mb_substr(str_replace(["\r", "\n"], ' ', $message), 0, 500));
+                }
+                throw new RuntimeException("The connector service rejected disconnect (HTTP $status).");
+            }
             throw new RuntimeException('The connector service could not complete the request.');
         }
         return $result;

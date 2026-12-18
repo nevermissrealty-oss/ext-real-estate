@@ -94,8 +94,8 @@ final class Connectors implements Action
             // Resolve accounts on the server for the signed-in user. No client-supplied account IDs are accepted.
             $accounts = $this->client->accounts($owner, $toolkit, $id);
             if ($operation === 'disconnect') {
-                foreach (array_keys($accounts) as $account) {
-                    $this->client->revoke($account);
+                foreach ($accounts as $account => $status) {
+                    $this->client->disconnect($account, $status);
                 }
                 return $this->response(['message' => 'Disconnected.']);
             }
@@ -128,7 +128,10 @@ final class Connectors implements Action
             }
             $url = $this->client->connect($owner, $id, $site . '/#EliConnectors');
             return $this->response($url ? ['authorizationUrl' => $url] : ['message' => 'Connected to the synthetic account.']);
-        } catch (RuntimeException) {
+        } catch (RuntimeException $error) {
+            if ($operation === 'disconnect') {
+                return $this->response(['message' => $error->getMessage()]);
+            }
             return $this->response(['message' => 'The connector service could not complete the request. Try refreshing.']);
         }
     }
