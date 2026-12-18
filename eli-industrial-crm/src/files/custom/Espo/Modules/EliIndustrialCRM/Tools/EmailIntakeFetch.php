@@ -12,10 +12,10 @@ final class EmailIntakeFetch
 {
     public function __construct(private ComposioClient $client, private Config $config, private EmailIntakeStore $store) {}
 
-    public function poll(User $approver, string $now): int
+    public function poll(User $approver, string $now): ?int
     {
         $senders = self::allowedSenders();
-        if (!$senders || !$this->client->configured() || $this->client->fixture()) return 0;
+        if (!$senders || !$this->client->configured() || $this->client->fixture()) return null;
         foreach ($senders as $sender) {
             if (strlen($sender) > 254 || !filter_var($sender, FILTER_VALIDATE_EMAIL)) {
                 throw new RuntimeException('The intake sender allowlist must contain exact email addresses.');
@@ -24,11 +24,11 @@ final class EmailIntakeFetch
         [$variable, $scopes] = ConnectorCatalog::ITEMS['outlook'];
         $id = $this->client->configId('outlook', $variable);
         $key = (string) $this->config->get('cryptKey');
-        if (!$id || !$key || !$approver->getId()) return 0;
-        $owner = hash_hmac('sha256', 'eli-composio:' . $approver->getId(), $key);
+        if (!$id || !$key || !$approver->getId()) return null;
+        $owner = self::owner($approver, $key);
         $accounts = array_keys(array_filter($this->client->accounts($owner, 'outlook', $id),
             static fn (string $status): bool => $status === 'ACTIVE'));
-        if (count($accounts) !== 1 || !$this->client->verifiedReadConfig($id, 'outlook', $scopes)) return 0;
+        if (count($accounts) !== 1 || !$this->client->verifiedReadConfig($id, 'outlook', $scopes)) return null;
 
         $inbox = 'outlook:' . $owner;
         $cursor = null;
@@ -59,6 +59,11 @@ final class EmailIntakeFetch
             $cursor = $batch['cursor'];
         }
         throw new RuntimeException('Inbox intake exceeded its bounded polling window.');
+    }
+
+    public static function owner(User $approver, string $key): string
+    {
+        return hash_hmac('sha256', 'eli-composio:' . $approver->getId(), $key);
     }
 
     public static function allowedSenders(): array

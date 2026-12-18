@@ -11,7 +11,7 @@ final class EmailIntakeStore
 {
     private const RETENTION_SECONDS = 14 * 86400;
 
-    public function __construct(private EntityManager $entities) {}
+    public function __construct(private EntityManager $entities, private EmailIntakeDedupe $dedupe) {}
 
     public function find(string $inbox, string $messageId): ?Entity
     {
@@ -24,7 +24,7 @@ final class EmailIntakeStore
     {
         $key = hash('sha256', $account . "\0" . $mail['id']);
         return $this->find($account, $mail['id']) ?? $this->entities->createEntity('EliIntakeMessage', [
-            'name' => 'Inbox message', 'sourceKey' => $key, 'messageId' => $mail['id'],
+            'name' => 'Inbox message', 'sourceKey' => $key, 'inboxKey' => $account, 'messageId' => $mail['id'],
             'sender' => $mail['sender'], 'subject' => $mail['subject'], 'body' => $mail['body'],
             'attachments' => $mail['attachments'], 'fetchedAt' => $now,
         ]);
@@ -42,7 +42,7 @@ final class EmailIntakeStore
                     'name' => 'Inbox property candidate', 'itemKey' => hash('sha256', $current->getId() . ':' . $index),
                     'sourceId' => $current->getId(), 'sourceMessageId' => $current->get('messageId'),
                     'sender' => $current->get('sender'), 'status' => 'Pending', 'expiresAt' => $expires,
-                ] + $item);
+                ] + $this->dedupe->match($item['fields']) + $item);
             }
             $current->set('parsedAt', $now);
             $this->entities->saveEntity($current);

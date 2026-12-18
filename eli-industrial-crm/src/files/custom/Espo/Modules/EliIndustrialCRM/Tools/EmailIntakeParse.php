@@ -24,6 +24,7 @@ final class EmailIntakeParse
         $usage = new AssistUsage($this->entities, $approver);
         $time = strtotime($now . ' UTC');
         $messages = $this->entities->getRDBRepository('EliIntakeMessage')->where([
+            'inboxKey' => 'outlook:' . EmailIntakeFetch::owner($approver, (string) $this->config->get('cryptKey')),
             'sender' => $senders, 'parsedAt' => null, 'fetchedAt>' => gmdate('Y-m-d H:i:s', $time - 14 * 86400),
             'OR' => [['parseAttemptAt' => null], ['parseAttemptAt<=' => gmdate('Y-m-d H:i:s', $time - 3600)]],
         ])->order('fetchedAt')->limit(0, 3)->find();

@@ -191,7 +191,7 @@ $internal = [
     'EliWorkflowRun' => ['inquiry' => $link('EliInquiry'), 'flow' => $string],
     'EliConnectorFixture' => ['connectionKey' => $string, 'active' => ['type' => 'bool']],
     'EliIntakeMessage' => [
-        'sourceKey' => $string, 'messageId' => $text, 'sender' => $string, 'subject' => $string,
+        'sourceKey' => $string, 'inboxKey' => $string, 'messageId' => $text, 'sender' => $string, 'subject' => $string,
         'body' => $text + ['dbType' => 'mediumtext'], 'attachments' => ['type' => 'jsonArray'],
         'fetchedAt' => $dateTime, 'parsedAt' => $dateTime, 'parseAttemptAt' => $dateTime,
     ],
@@ -308,11 +308,18 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'EliApprovalDraft') {
         $definition['indexes']['eliLeaseUnique'] = ['columns' => ['leaseId'], 'unique' => true];
     }
+    if ($scope === 'RealEstateProperty') {
+        $definition['fields']['eliIntakeListingId'] = $string + [
+            'readOnly' => true, 'layoutDetailDisabled' => true, 'layoutListDisabled' => true,
+            'layoutMassUpdateDisabled' => true, 'layoutFiltersDisabled' => true,
+        ];
+        $definition['indexes']['eliIntakeListing'] = ['columns' => ['eliIntakeListingId']];
+    }
     if ($scope === 'EliIntakeItem') {
         $definition['indexes']['eliIntakeExpiry'] = ['columns' => ['status', 'expiresAt']];
     }
     if ($scope === 'EliIntakeMessage') {
-        $definition['indexes']['eliIntakeParse'] = ['columns' => ['parsedAt', 'fetchedAt']];
+        $definition['indexes']['eliIntakeParse'] = ['columns' => ['inboxKey', 'parsedAt', 'fetchedAt']];
     }
     if ($scope === 'EliLease') {
         $definition['collection'] = ['orderBy' => 'endsOn', 'order' => 'asc'];

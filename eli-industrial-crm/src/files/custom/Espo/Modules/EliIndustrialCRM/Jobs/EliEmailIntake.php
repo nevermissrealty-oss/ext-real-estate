@@ -7,11 +7,13 @@ namespace Espo\Modules\EliIndustrialCRM\Jobs;
 use Espo\Core\Job\JobDataLess;
 use Espo\Core\Utils\Config;
 use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeFetch;
+use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeParse;
 use Espo\ORM\EntityManager;
 
 final class EliEmailIntake implements JobDataLess
 {
-    public function __construct(private Config $config, private EntityManager $entities, private EmailIntakeFetch $fetch) {}
+    public function __construct(private Config $config, private EntityManager $entities,
+        private EmailIntakeFetch $fetch, private EmailIntakeParse $parse) {}
 
     public function run(): void
     {
@@ -25,7 +27,8 @@ final class EliEmailIntake implements JobDataLess
         $lock = "CONCAT('eli-intake:', DATABASE())";
         if ((int) $pdo->query("SELECT GET_LOCK($lock, 0)")->fetchColumn() !== 1) return;
         try {
-            $this->fetch->poll($user, gmdate('Y-m-d H:i:s'));
+            $now = gmdate('Y-m-d H:i:s');
+            if ($this->fetch->poll($user, $now) !== null) $this->parse->run($user, $now);
         } finally {
             $pdo->query("SELECT RELEASE_LOCK($lock)");
         }

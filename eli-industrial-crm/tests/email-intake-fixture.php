@@ -46,7 +46,7 @@ namespace {
     $run = bin2hex(random_bytes(6));
     $now = '2026-12-18 13:00:00';
     $fetch = $container->getByClass(InjectableFactory::class)->create(EmailIntakeFetch::class);
-    $store = new EmailIntakeStore($entities);
+    $store = $container->getByClass(InjectableFactory::class)->create(EmailIntakeStore::class);
     $checks = 0;
     $check = static function (bool $condition, string $message) use (&$checks): void {
         if (!$condition) throw new LogicException($message);
@@ -76,7 +76,9 @@ namespace {
         'from' => ['emailAddress' => ['address' => $sender]], 'subject' => 'FAKE Bill Bloom saved search',
         'body' => ['content' => $body], 'hasAttachments' => $attachments,
     ];
-    $first = 'FAKE first: 10 Synthetic Way, Edison NJ 08817. ID FAKE-101. 25,000 SF. 4 docks. 28 ft clear. $14/SF/year NNN. Broker: FAKE Jamie.';
+    $duplicateId = 'FAKE-101-' . $run;
+    $first = 'FAKE first: 10 Synthetic Way, Edison NJ 08817. ID ' . $duplicateId .
+        '. 25,000 SF. 4 docks. 28 ft clear. $14/SF/year NNN. Broker: FAKE Jamie.';
     $second = 'FAKE second: 20 Synthetic Way, Edison NJ 08817. ID FAKE-102. 32,000 SF. 0 docks.';
     $third = 'FAKE third: ID FAKE-103. Call for details.';
     $mail = $makeMail('costar', 'costar-search@example.invalid',
@@ -96,7 +98,7 @@ namespace {
 
     foreach ([null, 'INITIATED'] as $status) {
         $GLOBALS['intakeWire'] = [$accounts($status)];
-        $check($fetch->poll($user, $now) === 0 && !$GLOBALS['intakeWire'], 'Disconnected and pending accounts must not read mail.');
+        $check($fetch->poll($user, $now) === null && !$GLOBALS['intakeWire'], 'Disconnected and pending accounts must not read mail.');
     }
     $GLOBALS['intakeWire'] = [$accounts('ACTIVE'), $scopes, $inbox, $attachments];
     $check($fetch->poll($user, $now) === 1 && !$GLOBALS['intakeWire'], 'One allowlisted message copied.');
@@ -110,7 +112,7 @@ namespace {
 
     [$subject, $plain] = EmailIntakeExtraction::prepare($message->get('subject'), $message->get('body'));
     putenv('GEMINI_API_KEY=fake-intake-ai-key');
-    $GLOBALS['intakeWire'] = [static function (stdClass $handle) use ($check, $first, $second, $third): array {
+    $GLOBALS['intakeWire'] = [static function (stdClass $handle) use ($check, $first, $second, $third, $duplicateId): array {
         $request = json_decode($handle->options[CURLOPT_POSTFIELDS], true, flags: JSON_THROW_ON_ERROR);
         $check(str_ends_with($handle->url, 'gemini-4-hydrogen:generateContent') &&
             $handle->options[CURLOPT_TIMEOUT] === 45, 'Hydrogen with the existing hard timeout.');
@@ -120,7 +122,7 @@ namespace {
         return ['candidates' => [['content' => ['parts' => [['functionCall' => ['name' => 'extract_listings',
             'args' => ['listings' => [
                 ['evidence' => $first, 'address' => '10 Synthetic Way', 'city' => 'Edison', 'state' => 'NJ',
-                    'postalCode' => '08817', 'listingId' => 'FAKE-101', 'sf' => '25,000 SF', 'docks' => '4 docks',
+                    'postalCode' => '08817', 'listingId' => $duplicateId, 'sf' => '25,000 SF', 'docks' => '4 docks',
                     'ceiling' => '28 ft clear', 'rent' => '$14/SF/year NNN', 'brokerContact' => 'FAKE Jamie'],
                 ['evidence' => $second, 'address' => '20 Synthetic Way', 'listingId' => 'FAKE-102', 'sf' => '32,000 SF', 'docks' => '0'],
                 ['evidence' => $third, 'listingId' => 'FAKE-103', 'address' => 'invented address', 'sf' => '50,000 SF'],
@@ -133,5 +135,23 @@ namespace {
     $check($items[1]['fields']->docks === '0', 'Explicit zero is preserved.');
     $check($items[2]['fields']->address === null && $items[2]['fields']->sf === null &&
         in_array('sf unverified', $items[2]['ambiguities'], true), 'Unsupported fields remain null with ambiguity.');
+
+    $propertyRepo = $entities->getRDBRepository('RealEstateProperty');
+    $existing = $entities->createEntity('RealEstateProperty', [
+        'name' => "FAKE dedupe fixture $run", 'type' => 'Warehouse', 'status' => 'Available', 'eliOffering' => 'Lease',
+        'eliIntakeListingId' => $duplicateId, 'addressStreet' => '10 synthetic WAY.', 'addressCity' => 'edison',
+        'addressState' => 'NJ', 'addressPostalCode' => '08817-0000',
+    ]);
+    $before = $propertyRepo->count();
+    $check($store->stage($message, $items, $now) === 3, 'One saved search stages three items.');
+    $tray = $entities->getRDBRepository('EliIntakeItem');
+    $staged = $tray->where(['sourceId' => $message->getId(), 'status' => 'Pending'])->find();
+    $check(count($staged) === 3 && $propertyRepo->count() === $before, 'Staging creates no Property records.');
+    $match = $tray->where(['sourceId' => $message->getId(), 'dedupeState' => 'Match'])->findOne();
+    $check($match && $match->get('matchedPropertyId') === $existing->getId(), 'Normalized address plus listing ID links existing property.');
+    $check($tray->where(['sourceId' => $message->getId(), 'dedupeState' => 'Incomplete'])->count() === 2,
+        'Incomplete candidates are staged without guessed links.');
+    $check($store->stage($message, $items, $now) === 0 && $tray->where(['sourceId' => $message->getId()])->count() === 3,
+        'A repeated parse does not add tray items.');
     echo "PASS: $checks synthetic email intake checks.\n";
 }

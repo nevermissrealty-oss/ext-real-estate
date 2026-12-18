@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Tools;
+
+use Espo\ORM\EntityManager;
+
+final class EmailIntakeDedupe
+{
+    public function __construct(private EntityManager $entities) {}
+
+    public function match(object $fields): array
+    {
+        $id = trim($fields->listingId ?? '');
+        $street = self::street($fields->address ?? '');
+        $city = self::tokens($fields->city ?? '');
+        $state = self::tokens($fields->state ?? '');
+        $zip = substr(self::tokens($fields->postalCode ?? ''), 0, 5);
+        if ($id === '' || $street === '' || $city === '' || $state === '') {
+            return ['dedupeState' => 'Incomplete', 'matchedPropertyId' => null];
+        }
+        $matches = [];
+        $hasId = false;
+        foreach ($this->entities->getRDBRepository('RealEstateProperty')->where(['eliIntakeListingId' => $id])->find() as $property) {
+            $hasId = true;
+            $propertyZip = substr(self::tokens((string) $property->get('addressPostalCode')), 0, 5);
+            if ($street === self::street((string) $property->get('addressStreet')) &&
+                $city === self::tokens((string) $property->get('addressCity')) &&
+                $state === self::tokens((string) $property->get('addressState')) &&
+                ($zip === '' || $propertyZip === '' || $zip === $propertyZip)) {
+                $matches[] = $property->getId();
+            }
+        }
+        return count($matches) === 1 ? ['dedupeState' => 'Match', 'matchedPropertyId' => $matches[0]] :
+            ['dedupeState' => $hasId ? 'Ambiguous' : 'NoMatch', 'matchedPropertyId' => null];
+    }
+
+    private static function street(string $value): string
+    {
+        $tokens = explode(' ', self::tokens(str_replace('#', ' UNIT ', $value)));
+        $aliases = ['STREET' => 'ST', 'AVENUE' => 'AVE', 'ROAD' => 'RD', 'DRIVE' => 'DR',
+            'BOULEVARD' => 'BLVD', 'LANE' => 'LN', 'SUITE' => 'UNIT', 'STE' => 'UNIT'];
+        return implode(' ', array_map(static fn (string $token): string => $aliases[$token] ?? $token, $tokens));
+    }
+
+    private static function tokens(string $value): string
+    {
+        return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtoupper($value)));
+    }
+}
