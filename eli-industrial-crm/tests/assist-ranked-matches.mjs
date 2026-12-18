@@ -53,6 +53,7 @@ try {
 
     assert.equal((await ask('Show the best matches for Lee & Associates')).matches.length, 3);
     assert.deepEqual((await ask('List top 2 matches for Lee & Associates')).matches, matcher.matches.slice(0, 2));
+    assert.deepEqual((await ask('List top 100 matches for Lee & Associates')).matches, matcher.matches.slice(0, 100));
     console.log('PASS: default and explicit counts.');
 
     const empty = await add({name: `FAKE Empty Criteria ${unique}`, eliTransaction: 'Lease', eliBudgetHard: true});

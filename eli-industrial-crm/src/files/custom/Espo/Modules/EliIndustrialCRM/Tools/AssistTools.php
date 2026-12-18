@@ -308,7 +308,7 @@ final class AssistTools
             $query = preg_replace('/^(?:for|against)\s+/iu', '', trim($detail, " \t?.!"));
             $limit = $parts[1] === '' ? 3 : (int) $parts[1];
 
-            return $this->rankedMatches($query, $input['requirementId'] ?? '', max(1, min(20, $limit)));
+            return $this->rankedMatches($query, $input['requirementId'] ?? '', max(1, $limit));
         }
         if (preg_match('/^why (?:is|was) (.+?) (?:not (?:geocoded|on the map)|missing (?:a )?(?:map )?pin)[?.]*$/iu', $question, $parts)) {
             return $this->geocode(trim($parts[1]), $input['geocodePropertyId'] ?? '');
