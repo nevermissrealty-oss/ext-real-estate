@@ -62,13 +62,12 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                 for (const [index, [label, records, route, emptyText]] of groups.entries()) {
                     if (index < 4 || route === '#Task/view/') {
                         const metric = element('a');
-                        metric.href = ['#eli-home-task-alerts', '#EliWorkspace/queue', '#EliWorkspace/match', '#Calendar',
-                            '#eli-home-team-alerts'][index];
-                        if (route === '#Task/view/') {
-                            metric.onclick = event => {
-                                event.preventDefault();
-                                queue.querySelector(index === 0 ? '#eli-home-task-alerts' : '#eli-home-team-alerts')
-                                    ?.scrollIntoView({block: 'start'});
+                        metric.href = ['#Task/list/primaryFilter=eliMyDue', '#EliWorkspace/queue', '#EliWorkspace/match', '#Calendar',
+                             '#eli-home-team-alerts'][index];
+                         if (index === 4) {
+                             metric.onclick = event => {
+                                 event.preventDefault();
+                                 queue.querySelector('#eli-home-team-alerts')?.scrollIntoView({block: 'start'});
                             };
                         }
                         const count = route === '#EliWorkspace/match/id=' ?

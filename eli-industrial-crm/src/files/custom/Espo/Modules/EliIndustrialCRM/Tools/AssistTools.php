@@ -302,6 +302,14 @@ final class AssistTools
     public function diagnostic(array $input): ?array
     {
         $question = trim((string) ($input['question'] ?? ''));
+        if (preg_match('/^(?:(?:show(?: me)?|list|find|give me|what are) )?(?:the )?(?:top|best)(?: (\d+))? matches\b(.*)$/iu',
+            $question, $parts)) {
+            $detail = preg_replace('/\s+with (?:criterion(?:-level)? |matching )?reasons[?.!]*$/iu', '', rtrim($parts[2]));
+            $query = preg_replace('/^(?:for|against)\s+/iu', '', trim($detail, " \t?.!"));
+            $limit = $parts[1] === '' ? 3 : (int) $parts[1];
+
+            return $this->rankedMatches($query, $input['requirementId'] ?? '', max(1, $limit));
+        }
         if (preg_match('/^why (?:is|was) (.+?) (?:not (?:geocoded|on the map)|missing (?:a )?(?:map )?pin)[?.]*$/iu', $question, $parts)) {
             return $this->geocode(trim($parts[1]), $input['geocodePropertyId'] ?? '');
         }
@@ -315,6 +323,18 @@ final class AssistTools
         }
         $query = trim($parts[2] ?? '');
         return $this->match(['property' => $parts[1], 'query' => $query], $input, true);
+    }
+
+    private function rankedMatches(string $query, mixed $selected, int $limit): array
+    {
+        $answer = $this->match(['query' => $query], ['requirementId' => $selected], false);
+        if ($answer['kind'] !== 'matches') return $answer;
+
+        $answer['kind'] = 'rankedMatches';
+        $answer['matches'] = array_slice($answer['matches'], 0, $limit);
+        $answer['missingSpecCount'] = count(array_filter($answer['rejected'], static fn (array $row) => $row['missing']));
+        unset($answer['rejected']);
+        return $answer;
     }
 
     private function geocode(string $query, mixed $id = ''): array

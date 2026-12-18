@@ -20,6 +20,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
 use Espo\Modules\EliIndustrialCRM\Tools\Inventory;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
 use Espo\Modules\EliIndustrialCRM\Tools\BusselAi;
+use Espo\Modules\EliIndustrialCRM\Classes\Select\Task\PrimaryFilters\MyDue;
 use Espo\Modules\EliIndustrialCRM\Tools\LeaseExpiry;
 use Espo\Modules\EliIndustrialCRM\Tools\LeasePreview;
 use Espo\Modules\EliIndustrialCRM\Tools\MigrationImport;
@@ -266,7 +267,7 @@ final class Workspace implements Action
             $teamIds = $this->acl->checkAdmin() ? $this->user->getLinkMultipleIdList('teams') : [];
             foreach ($this->records->visible('Task') as $task) {
                 $due = $task->get('dateEndDate') ?: $task->get('dateEnd');
-                if (!$due || in_array($task->get('status'), ['Completed', 'Canceled', 'Deferred'], true)) {
+                if (!$due || in_array($task->get('status'), MyDue::CLOSED_STATUSES, true)) {
                     continue;
                 }
                 $dateOnly = strlen($due) === 10;

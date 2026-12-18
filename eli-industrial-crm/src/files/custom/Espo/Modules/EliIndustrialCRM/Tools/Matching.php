@@ -170,7 +170,7 @@ final class Matching
 
     private function visiblePropertyValues(): iterable
     {
-        $fields = [...Matcher::PROPERTY_FIELDS, ...array_keys(Matcher::SPECS), 'addressState', 'eliCounty', 'createdAt'];
+        $fields = [...Matcher::PROPERTY_FIELDS, ...array_keys(Matcher::SPECS), 'addressStreet', 'addressState', 'eliCounty', 'createdAt'];
         foreach ($this->records->visible('RealEstateProperty', $fields) as $property) {
             yield $this->propertyValues($property);
         }

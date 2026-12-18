@@ -92,13 +92,31 @@ const requirement = await api('RealEstateRequest', {...owned, name: title, eliTr
 const email = `warehouse-operations-long-address-${run}@example.invalid`;
 await api('Contact', {...owned, lastName: 'FAKE Viewport ' + run, emailAddress: email});
 const taskName = 'FAKE Team due ' + run;
-await api('Task', {...owned, name: taskName, status: 'Not Started', dateEndDate: '2020-01-01'});
+const dueTask = await api('Task', {...owned, name: taskName, status: 'Not Started', dateEndDate: '2020-01-01'});
+const timedTask = await api('Task', {...owned, name: 'FAKE Timed due ' + run, status: 'Started', dateEnd: '2020-01-01 12:00:00'});
+const futureTask = await api('Task', {...owned, name: 'FAKE Future ' + run, status: 'Not Started', dateEndDate: '2099-01-01'});
+const completedTask = await api('Task', {...owned, name: 'FAKE Completed ' + run, status: 'Completed', dateEndDate: '2020-01-01'});
+const {user: admin} = await api('App/user', undefined, 'admin', adminPassword);
+const otherTask = await api('Task', {...owned, assignedUserId: admin.id, name: 'FAKE Other user ' + run,
+    status: 'Not Started', dateEndDate: '2020-01-01'}, 'admin', adminPassword);
 const snap = async name => {
     const {data} = await cdp('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
     writeFileSync(out + name + '.png', Buffer.from(data, 'base64'));
 };
 const has = text => `document.querySelector('#main')?.innerText.includes(${q(text)})`;
 await cdp('Storage.clearDataForOrigin', {origin: new URL(url).origin, storageTypes: 'all'});
+const dueList = await api('Task?primaryFilter=eliMyDue&maxSize=200');
+const dueIds = new Set(dueList.list.map(row => row.id));
+assert.ok(dueIds.has(dueTask.id) && dueIds.has(timedTask.id));
+assert.ok([futureTask, completedTask, otherTask].every(task => !dueIds.has(task.id)));
+await open('#Home/dashboard');
+const dueTile = '.eli-today-metrics a[href="#Task/list/primaryFilter=eliMyDue"]';
+await expect(exists(dueTile));
+await evaluate(`document.querySelector(${q(dueTile)}).click()`);
+await expect("location.hash === '#Task/list/primaryFilter=eliMyDue'");
+await expect(`${has('My tasks due or overdue')} && ${has(taskName)}`);
+assert.ok(await evaluate(`${has(timedTask.name)} && !${has(futureTask.name)} && !${has(completedTask.name)} && !${has(otherTask.name)}`));
+console.log('PASS: Home due tile opens the native Tasks list, filtered by due date, status, and signed-in user.');
 for (const [size, width, height] of [['desktop', 1440, 900], ['390px', 390, 844]]) {
     await cdp('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
     for (const scope of ['RealEstateRequest', 'RealEstateProperty']) {

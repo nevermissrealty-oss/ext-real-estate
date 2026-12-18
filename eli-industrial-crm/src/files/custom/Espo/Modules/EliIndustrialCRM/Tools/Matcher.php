@@ -156,6 +156,12 @@ final class Matcher
 
         $result['eligible'] = !$result['missing'] && !$result['failed'];
         $result['comparablePrice'] = $result['eligible'] ? $price : null;
+        if ($result['eligible']) {
+            $result['unverified'] = array_values(self::missingPropertyFields($property));
+            if (!$this->known($property['eliDivisibility'] ?? null)) {
+                $result['unverified'][] = 'Divisibility (whole-space fit assumed)';
+            }
+        }
 
         return $result;
     }

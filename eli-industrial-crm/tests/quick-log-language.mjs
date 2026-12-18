@@ -32,7 +32,8 @@ assert.equal((await tool('status', undefined, {server: offline})).available, fal
 const disabledReview = await tool('preview', {original: 'Called landlord', today}, {server: offline});
 assert.equal(disabledReview.available, false);
 assert.match(disabledReview.message, /Disabled by server configuration/);
-const providerError = await preview('FAKE provider error');
+const failedSentence = 'FAKE provider error';
+const providerError = await preview(failedSentence);
 assert.equal(providerError.available, false);
 assert.match(providerError.message, /provider could not complete/);
 if (process.env.ELI_AI_CAP_PORT) {
@@ -62,6 +63,10 @@ assert.ok(contactId);
 assert.ok(propertyId);
 const pipeline = 'Tenant & Buyer Representation';
 const {user} = await request('App/user');
+const fallback = await request(workspace + 'quick-log-save', {
+    contactId, propertyId, date: today, submissionKey: 'quick-log-language-provider-error', notes: failedSentence,
+});
+assert.equal(fallback.notes, failedSentence);
 const opportunity = await request('Opportunity', {assignedUserId: user.id, teamsIds: [user.defaultTeamId], name: 'FAKE Quick Log opportunity', propertyId, eliPipeline: pipeline,
     eliStage: 'New Leads', closeDate: '2027-01-01', contactsIds: [contactId]});
 const context = await tool('context', {contactId, propertyId});
