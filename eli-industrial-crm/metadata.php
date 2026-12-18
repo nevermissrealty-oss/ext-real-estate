@@ -199,8 +199,8 @@ $internal = [
         'itemKey' => $string, 'source' => $link('EliIntakeMessage'), 'sourceMessageId' => $text, 'sender' => $string,
         'fields' => ['type' => 'jsonObject'], 'confidence' => $string, 'ambiguities' => ['type' => 'jsonArray'],
         'matchedProperty' => $link('RealEstateProperty'), 'dedupeState' => $string,
-        'status' => ['type' => 'enum', 'options' => ['Pending', 'Expired'], 'default' => 'Pending'],
-        'expiresAt' => $dateTime,
+        'status' => ['type' => 'enum', 'options' => ['Pending', 'Expired', 'Rejected', 'Approved'], 'default' => 'Pending'],
+        'expiresAt' => $dateTime, 'revision' => $number(), 'decidedAt' => $dateTime, 'decisionBy' => $link('User'),
     ],
     'EliApprovalDraft' => [
         'connectorAction' => $string, 'connectorRequester' => $link('User'),

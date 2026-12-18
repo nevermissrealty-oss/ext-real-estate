@@ -1085,6 +1085,71 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             parent.append(card);
         }
 
+        async intake(parent, offset = 0) {
+            const {items, total} = await this.get('intake-tray', {offset});
+            if (!items.length && offset > 0) return this.intake(parent, Math.max(0, offset - 25));
+            parent.replaceChildren(this.pageHeading('Email intake', 'Pending email tray',
+                `${total} pending. Unreviewed items expire after 14 days.`));
+            const labels = {
+                address: 'Street address', city: 'City', state: 'State', postalCode: 'ZIP', sf: 'Available area',
+                docks: 'Docks', ceiling: 'Clear height', rent: 'Quoted rent', landlordContact: 'Landlord contact',
+                brokerContact: 'Broker contact', listingId: 'Listing ID',
+            };
+            for (const item of items) {
+                const card = this.card(item.fields.address || 'Property address unverified');
+                card.classList.add('eli-intake-item');
+                card.append(element('p', `${item.subject || 'No subject'} · ${item.sender}`),
+                    element('p', `Evidence confidence: ${item.confidence || 'Unverified'}`),
+                    element('p', `Duplicate check: ${{Match: 'Existing property', Ambiguous: 'Needs review',
+                        Incomplete: 'Missing identity fields', NoMatch: 'No exact match'}[item.dedupeState] || 'Not checked'}`));
+                if (item.matchedPropertyId) {
+                    const link = element('a', 'Open matching property');
+                    link.href = '#RealEstateProperty/view/' + encodeURIComponent(item.matchedPropertyId);
+                    card.append(link);
+                }
+                if (item.ambiguities?.length) card.append(element('p', item.ambiguities.join(' · ')));
+                const source = element('details');
+                source.append(element('summary', 'Source email'));
+                source.addEventListener('toggle', async () => {
+                    if (!source.open || source.dataset.loaded) return;
+                    source.dataset.loaded = 'true';
+                    try {
+                        const data = await this.get('intake-source', {id: item.id});
+                        const body = element('pre', data.body);
+                        body.style.whiteSpace = 'pre-wrap';
+                        source.append(element('p', `Message ID: ${item.messageId}`), body);
+                        if (data.truncated) source.append(element('p', 'Preview shortened.'));
+                        for (const file of data.attachments || []) source.append(element('p', `Attachment: ${file.name || 'Unnamed'}`));
+                    } catch (error) {
+                        delete source.dataset.loaded;
+                        this.notice(this.errorMessage(error), true);
+                    }
+                });
+                card.append(source);
+                const inputs = Object.fromEntries(Object.entries(labels).map(([key, label]) => {
+                    const input = this.field(card, label);
+                    input.value = item.fields[key] ?? '';
+                    input.maxLength = 255;
+                    return [key, input];
+                }));
+                const actions = element('div', null, 'eli-actions');
+                actions.append(this.button('Save edits', async () => {
+                    const fields = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]));
+                    await this.post('intake-update', {id: item.id, revision: item.revision, action: 'edit', fields});
+                    await this.intake(parent, offset);
+                }), this.button('Reject', async () => {
+                    if (!window.confirm('Reject this item? No CRM records will be created.')) return;
+                    await this.post('intake-update', {id: item.id, revision: item.revision, action: 'reject'});
+                    await this.intake(parent, offset);
+                }));
+                card.append(actions);
+                parent.append(card);
+            }
+            if (!total) parent.append(element('p', 'No pending email items.'));
+            if (offset) parent.append(this.button('Previous', () => this.intake(parent, Math.max(0, offset - 25))));
+            if (offset + items.length < total) parent.append(this.button('Next', () => this.intake(parent, offset + 25)));
+        }
+
         async showings(parent) {
             parent.append(this.pageHeading('Activities / Showings', 'Showings',
                 'Review property visits recorded in the CRM. No invitations are sent.'));

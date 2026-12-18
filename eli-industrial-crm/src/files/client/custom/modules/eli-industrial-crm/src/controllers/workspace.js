@@ -28,6 +28,10 @@ define('eli-industrial-crm:controllers/workspace', ['controller'], Controller =>
             this.showWorkspace('queue');
         }
 
+        actionIntake() {
+            this.showWorkspace('intake');
+        }
+
         actionInquiry() {
             this.showWorkspace('inquiry');
         }
