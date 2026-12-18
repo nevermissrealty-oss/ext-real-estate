@@ -78,7 +78,26 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                             row.append(` · ${time.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone})}`);
                         }
                         if (record.assignee) row.append(' · ' + record.assignee);
-                        if (record.due) row.append(record.overdue ? ' · Overdue' : ' · Due today');
+                        if (record.due) {
+                            row.append(` · ${record.overdue ? 'Overdue' : 'Due today'} · ${record.due}`);
+                            if (record.acknowledgement) {
+                                row.append(element('span', ` · Acknowledged by ${record.acknowledgement.who} · ${record.acknowledgement.when} UTC`));
+                            } else {
+                                const acknowledge = element('button', 'Acknowledge', 'btn btn-default btn-xs');
+                                acknowledge.type = 'button';
+                                acknowledge.onclick = async () => {
+                                    acknowledge.disabled = true;
+                                    try {
+                                        await Espo.Ajax.postRequest('EliWorkspace/acknowledge-task', {id: record.id});
+                                        await this.load(queue);
+                                    } catch {
+                                        acknowledge.disabled = false;
+                                        row.append(' Could not acknowledge this alert.');
+                                    }
+                                };
+                                row.append(' ', acknowledge);
+                            }
+                        }
                         if (route === '#Task/view/' && record.editable) {
                             const snooze = record.due.length === 10 ? {dateEndDate: tomorrow.format('YYYY-MM-DD')} : {
                                 dateEnd: tomorrow.clone().hour(17).utc().format('YYYY-MM-DD HH:mm:ss'),
@@ -104,7 +123,11 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                         section.append(row);
                     }
                 }
-            } catch {
+            } catch (error) {
+                if (error?.status === 403) {
+                    queue.textContent = 'Today’s alerts are unavailable for your role.';
+                    return;
+                }
                 queue.textContent = 'Today’s queue is unavailable. Open Tasks, Showings, or the Approval Queue to continue.';
             }
         }

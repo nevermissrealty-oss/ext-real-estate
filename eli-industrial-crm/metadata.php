@@ -167,6 +167,8 @@ $custom = [
     ],
 ];
 $internal = [
+    'EliAlertAcknowledgement' => ['ackKey' => $string, 'recordId' => $string, 'actor' => $link('User'),
+        'actorName' => $string, 'acknowledgedAt' => $dateTime],
     'EliAccessRequest' => [
         'emailAddress' => $string, 'requestedUsername' => $string, 'companyRole' => $string,
         'requestNote' => $text, 'pendingPasswordHash' => $string, 'verificationDigest' => $string,
@@ -225,6 +227,7 @@ $internal = [
         'targets' => ['type' => 'array']],
 ];
 $unique = [
+    'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
@@ -678,6 +681,13 @@ foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'ma
         'dynamicHandler' => null,
         'dynamicLogic' => ['panels' => [$panel => ['visible' => ['conditionGroup' => [['type' => 'isTrue', 'attribute' => 'eliShowLegacyMatches']]]]]],
     ]);
+}
+
+foreach (['Account', 'Contact', 'Lead', 'RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'Task', 'Meeting',
+    'Call', 'Email', 'EliListing', 'EliLease', 'EliQuickActivity', 'EliNote'] as $scope) {
+    $write("metadata/selectDefs/$scope", ($files["$path/metadata/selectDefs/$scope.json"] ?? []) + ['additionalApplierClassNameList' => [
+        '__APPEND__', 'Espo\Modules\EliIndustrialCRM\Tools\ExcludeFixtureRecords',
+    ]]);
 }
 
 return $files;

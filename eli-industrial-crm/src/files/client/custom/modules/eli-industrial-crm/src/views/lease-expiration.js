@@ -139,6 +139,14 @@ define('eli-industrial-crm:views/lease-expiration', [], () => {
                     link('Open Property to record a lease', '#RealEstateProperty/view/' + encodeURIComponent(row.propertyId)));
                 actions.append(row.draftId ? link(row.draftStatus, '#EliWorkspace/draft/id=' + encodeURIComponent(row.draftId)) :
                     node('span', row.draftStatus));
+                if (row.acknowledgement) {
+                    actions.append(node('span', `Acknowledged by ${row.acknowledgement.who} · ${row.acknowledgement.when} UTC`));
+                } else if (row.canAcknowledge) {
+                    actions.append(button('Acknowledge', event => this.run(event.currentTarget, async () => {
+                        await this.post('acknowledge', {id: row.leaseId});
+                        await this.load('Lease alert acknowledged.');
+                    })));
+                }
                 record.append(actions);
                 this.records.append(record);
             }

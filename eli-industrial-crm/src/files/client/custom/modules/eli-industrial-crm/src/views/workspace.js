@@ -40,6 +40,10 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     this.openPanel(button.dataset.panel);
                 };
             }
+            this.get('summary').then(summary => {
+                if (summary.canViewOperations) this.el?.classList.add('eli-operations-allowed');
+                if (summary.approver || this.getUser().isAdmin()) this.el?.classList.add('eli-lease-follow-up-allowed');
+            }).catch(() => {});
             this.openPanel(this.options.panel || (this.options.assistant ? 'askAi' : 'overview'));
         }
 
@@ -188,7 +192,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 ...(this.getAcl().checkScope('EliListing', 'read') ? {EliListing: 'Listings'} : {}),
                 RealEstateRequest: 'Requirements',
                 Contact: 'Contacts', Account: 'Companies', EliShowings: 'Showings',
-                Task: 'Tasks', Opportunity: 'Opportunities', EliNote: 'Working notes', EliReports: 'Reports',
+                Task: 'Tasks', Opportunity: 'Opportunities', EliNote: 'Working notes',
+                ...(summary.canViewOperations ? {EliReports: 'Reports'} : {}),
             })) {
                 const link = element('a', label, 'btn btn-default');
                 link.href = '#' + scope;
@@ -1114,7 +1119,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     this.downloadFile('Property packet', 'pdf', new Blob([bytes], {type: 'application/pdf'}));
                 }, true);
                 packet.disabled = true;
-                const packetControls = element('div', null, 'eli-actions');
+                const packetControls = element('div', null, 'eli-actions eli-report-action');
                 packetControls.append(packet, element('span', 'Select up to ten matched properties.'));
                 output.append(packetControls);
             }
@@ -1318,6 +1323,11 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
         }
 
         async reports(parent) {
+            const {canViewOperations} = await this.get('summary');
+            if (!canViewOperations) {
+                parent.append(element('p', 'Reports are unavailable for your role.', 'alert alert-warning'));
+                return;
+            }
             const card = element('div', null, 'eli-card eli-panel-controls');
             const kind = this.field(card, 'Report type', 'select');
             const kinds = {
