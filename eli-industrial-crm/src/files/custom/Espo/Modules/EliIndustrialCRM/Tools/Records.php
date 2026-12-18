@@ -39,11 +39,14 @@ final class Records
         }
     }
 
-    public function visible(string $type): iterable
+    public function visible(string $type, ?array $attributes = null): iterable
     {
-        $rows = $this->entities->getRDBRepository($type)
-            ->clone($this->select->create()->from($type)->withStrictAccessControl()->build())
-            ->find();
+        $query = $this->entities->getRDBRepository($type)
+            ->clone($this->select->create()->from($type)->withStrictAccessControl()->build());
+        if ($attributes !== null) {
+            $query->select(array_values(array_unique(['id', 'name', ...$attributes])));
+        }
+        $rows = $query->find();
         if ($this->user->isAdmin() || getenv('ELI_PRIVATE_FIXTURE') === '1') {
             yield from $rows;
             return;

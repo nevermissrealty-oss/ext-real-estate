@@ -34,8 +34,8 @@ final class Matching
         }
 
         $today = gmdate('Y-m-d');
-        foreach ($this->records->visible('RealEstateProperty') as $property) {
-            $match = $this->matcher->evaluate($criteria, $this->propertyValues($property), $today);
+        foreach ($this->visiblePropertyValues() as $property) {
+            $match = $this->matcher->evaluate($criteria, $property, $today);
             $result[$match['eligible'] ? 'matches' : 'rejected'][] = $match;
         }
         usort($result['matches'], $this->matcher->compare(...));
@@ -109,16 +109,71 @@ final class Matching
     {
         $this->checkFields();
         $counts = ['RealEstateRequest' => [], 'RealEstateProperty' => []];
-        foreach ($this->records->visible('RealEstateRequest') as $requirement) {
-            $id = $requirement->getId();
-            $matches = $this->find($id)['matches'];
-            $counts['RealEstateRequest'][$id] = count($matches);
-            foreach ($matches as $match) {
-                $propertyId = $match['id'];
+        foreach ($this->visibleMatches() as [$requirement, $matches]) {
+            $counts['RealEstateRequest'][$requirement->getId()] = count($matches);
+            foreach ($matches as $propertyId) {
                 $counts['RealEstateProperty'][$propertyId] = ($counts['RealEstateProperty'][$propertyId] ?? 0) + 1;
             }
         }
         return $counts;
+    }
+
+    public function todayCounts(string $from, string $until): array
+    {
+        $result = [];
+        foreach ($this->visibleMatches([$from, $until]) as [$requirement, $matches]) {
+            if ($matches) {
+                $result[] = ['id' => $requirement->getId(), 'name' => $requirement->get('name'), 'total' => count($matches)];
+            }
+        }
+        return $result;
+    }
+
+    private function visibleMatches(?array $day = null): iterable
+    {
+        $properties = null;
+        $newProperties = [];
+        $today = gmdate('Y-m-d');
+        foreach ($this->records->visible('RealEstateRequest') as $requirement) {
+            if ($properties === null) {
+                $properties = iterator_to_array($this->visiblePropertyValues(), false);
+                if ($day !== null && $this->acl->checkField('RealEstateProperty', 'createdAt')) {
+                    $newProperties = array_filter($properties, fn ($property) => $this->withinDay($property['createdAt'] ?? null, $day));
+                }
+            }
+            $allProperties = $day === null || $this->withinDay($requirement->get('createdAt'), $day);
+            $matches = [];
+            if (!$allProperties && !$newProperties) {
+                yield [$requirement, $matches];
+                continue;
+            }
+            $candidates = $allProperties ? $properties : $newProperties;
+            if ($day !== null) $this->checkFields();
+            $criteria = (array) $requirement->getValueMap();
+            if ($this->missingCriteria($criteria)) {
+                yield [$requirement, $matches];
+                continue;
+            }
+            foreach ($candidates as $property) {
+                if ($this->matcher->evaluate($criteria, $property, $today)['eligible']) {
+                    $matches[] = $property['id'];
+                }
+            }
+            yield [$requirement, $matches];
+        }
+    }
+
+    private function withinDay(?string $created, array $day): bool
+    {
+        return $created !== null && $created >= $day[0] && $created < $day[1];
+    }
+
+    private function visiblePropertyValues(): iterable
+    {
+        $fields = [...Matcher::PROPERTY_FIELDS, ...array_keys(Matcher::SPECS), 'addressState', 'eliCounty', 'createdAt'];
+        foreach ($this->records->visible('RealEstateProperty', $fields) as $property) {
+            yield $this->propertyValues($property);
+        }
     }
 
     private function locked(string $type, string $id): Entity
