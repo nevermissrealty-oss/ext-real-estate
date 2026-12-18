@@ -49,4 +49,12 @@ final class EmailIntakeStore
             return count($items);
         });
     }
+
+    public function expire(string $now): int
+    {
+        $query = $this->entities->getQueryBuilder()->update()->in('EliIntakeItem')
+            ->set(['status' => 'Expired'])
+            ->where(['status' => 'Pending', 'expiresAt<=' => $now, 'deleted' => false])->build();
+        return $this->entities->getQueryExecutor()->execute($query)->rowCount();
+    }
 }

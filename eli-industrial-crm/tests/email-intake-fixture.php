@@ -153,5 +153,13 @@ namespace {
         'Incomplete candidates are staged without guessed links.');
     $check($store->stage($message, $items, $now) === 0 && $tray->where(['sourceId' => $message->getId()])->count() === 3,
         'A repeated parse does not add tray items.');
+    $firstExpiry = '2027-01-01 13:00:00';
+    $store->expire('2027-01-01 12:59:59');
+    $check($tray->where(['sourceId' => $message->getId(), 'status' => 'Pending', 'expiresAt' => $firstExpiry])->count() === 3,
+        'Pending items retain exactly fourteen days.');
+    $store->expire($firstExpiry);
+    $check($tray->where(['sourceId' => $message->getId(), 'status' => 'Expired'])->count() === 3,
+        'The expiry sweep transitions stale pending items.');
+    $check($store->expire($firstExpiry) === 0, 'Repeating the same expiry sweep is safe.');
     echo "PASS: $checks synthetic email intake checks.\n";
 }
