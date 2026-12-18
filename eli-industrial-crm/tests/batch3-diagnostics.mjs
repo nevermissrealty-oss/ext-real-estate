@@ -17,7 +17,7 @@ async function api(path, body) {
 }
 await api('EliWorkspace/seed', {});
 const name = 'FAKE Diagnostic ' + Date.now();
-const property = {name, addressStreet: '123 Synthetic Road', addressCity: 'Brooklyn', status: 'Available', type: 'Warehouse'};
+const property = {name, addressStreet: '123 Synthetic Road', addressCity: 'Brooklyn', status: 'Available', type: 'Warehouse', eliOffering: 'Lease'};
 const first = await api('RealEstateProperty', property);
 const ask = (question, fields = {}) => api('EliWorkspace/assistant-ai', {question, ...fields}).then(result => {
     assert.equal(result.available, true);
