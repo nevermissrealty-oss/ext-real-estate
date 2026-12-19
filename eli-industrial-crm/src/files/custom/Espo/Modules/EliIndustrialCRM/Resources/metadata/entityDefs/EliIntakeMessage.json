@@ -1,0 +1,83 @@
+{
+    "fields": {
+        "sourceKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "inboxKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "messageId": {
+            "type": "text"
+        },
+        "sender": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "subject": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "body": {
+            "type": "text",
+            "dbType": "mediumtext"
+        },
+        "attachments": {
+            "type": "jsonArray"
+        },
+        "fetchedAt": {
+            "type": "datetime"
+        },
+        "parsedAt": {
+            "type": "datetime"
+        },
+        "parseAttemptAt": {
+            "type": "datetime"
+        },
+        "parseSkipReason": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "sourceKey"
+            ],
+            "unique": true
+        },
+        "eliIntakeParse": {
+            "columns": [
+                "inboxKey",
+                "parsedAt",
+                "fetchedAt"
+            ]
+        }
+    }
+}

@@ -1,0 +1,4 @@
+{
+    "controller": "eli-industrial-crm:controllers\/opening",
+    "iconClass": "fas fa-pen"
+}

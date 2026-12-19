@@ -1,0 +1,55 @@
+{
+    "fields": {
+        "batchKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "recordScope": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "recordKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "lineNumber": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "beforeImage": {
+            "type": "text",
+            "dbType": "mediumtext"
+        },
+        "postDigest": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    }
+}

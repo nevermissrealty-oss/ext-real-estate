@@ -1,0 +1,84 @@
+{
+    "fields": {
+        "emailAddress": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "requestedUsername": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "companyRole": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "requestNote": {
+            "type": "text"
+        },
+        "pendingPasswordHash": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "verificationDigest": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "status": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "requestedAt": {
+            "type": "int"
+        },
+        "verifiedAt": {
+            "type": "int"
+        },
+        "reviewedAt": {
+            "type": "int"
+        },
+        "expiresAt": {
+            "type": "int"
+        },
+        "approvedUserId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "reviewedById": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "chosenRoleId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "chosenTeamId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    }
+}

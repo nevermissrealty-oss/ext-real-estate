@@ -1,0 +1,30 @@
+{
+    "fields": {
+        "eliShowing": {
+            "type": "bool",
+            "default": false
+        },
+        "eliOutcome": {
+            "type": "text"
+        },
+        "eliRequirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "eliOpportunity": {
+            "type": "link",
+            "entity": "Opportunity"
+        }
+    },
+    "links": {
+        "eliRequirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest"
+        },
+        "eliOpportunity": {
+            "type": "belongsTo",
+            "entity": "Opportunity",
+            "foreign": "eliShowings"
+        }
+    }
+}

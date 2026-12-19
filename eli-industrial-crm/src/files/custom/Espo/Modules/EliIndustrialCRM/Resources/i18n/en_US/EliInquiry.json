@@ -1,0 +1,15 @@
+{
+    "fields": {
+        "submissionKey": "Submission Key",
+        "payloadHash": "Payload Hash",
+        "listing": "Listing",
+        "property": "Property",
+        "contact": "Contact",
+        "requirement": "Requirement",
+        "recipient": "Recipient",
+        "message": "Message",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

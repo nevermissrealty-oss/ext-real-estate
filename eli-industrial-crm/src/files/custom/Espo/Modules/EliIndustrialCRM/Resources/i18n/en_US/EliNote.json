@@ -1,0 +1,12 @@
+{
+    "fields": {
+        "property": "Property",
+        "body": "Body",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    },
+    "labels": {
+        "Create EliNote": "Create Working Note"
+    }
+}

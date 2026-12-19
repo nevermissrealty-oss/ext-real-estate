@@ -1,0 +1,9 @@
+{
+    "fields": {
+        "connectionKey": "Connection Key",
+        "active": "Active",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

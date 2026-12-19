@@ -1,0 +1,13 @@
+{
+    "fields": {
+        "batchKey": "Batch Key",
+        "recordScope": "Record Scope",
+        "recordKey": "Record Key",
+        "lineNumber": "Line Number",
+        "beforeImage": "Before Image",
+        "postDigest": "Post Digest",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

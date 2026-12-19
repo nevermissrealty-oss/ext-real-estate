@@ -1,0 +1,68 @@
+{
+    "fields": {
+        "provider": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "model": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "startedAt": {
+            "type": "datetime"
+        },
+        "inputTokens": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "outputTokens": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "latencyMs": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "estimatedCost": {
+            "type": "float",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+        },
+        "outcome": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    }
+}

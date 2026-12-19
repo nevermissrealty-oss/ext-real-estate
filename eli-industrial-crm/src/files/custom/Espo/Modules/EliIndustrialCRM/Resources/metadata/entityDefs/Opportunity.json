@@ -1,0 +1,104 @@
+{
+    "fields": {
+        "eliPipeline": {
+            "type": "enum",
+            "options": [
+                "",
+                "Tenant & Buyer Representation",
+                "Landlord & Seller Representation"
+            ],
+            "required": true,
+            "inlineEditDisabled": true
+        },
+        "eliStage": {
+            "type": "enum",
+            "options": [
+                "New Leads",
+                "Requirements qualified",
+                "Property matching",
+                "Properties submitted",
+                "Property tour scheduled",
+                "Property tour completed",
+                "LOI submitted",
+                "Negotiations",
+                "Contract",
+                "Closed",
+                "Lost",
+                "New owner prospect",
+                "Initial contact",
+                "Property information received",
+                "Valuation completed",
+                "Listing proposal",
+                "Listing agreement",
+                "Property marketed",
+                "Inquiries received",
+                "Offers received"
+            ],
+            "required": true,
+            "view": "eli-industrial-crm:views\/fields\/pipeline-stage",
+            "inlineEditDisabled": true
+        },
+        "eliStagePipeline": {
+            "type": "varchar",
+            "maxLength": 255,
+            "notStorable": true,
+            "utility": true
+        },
+        "eliListing": {
+            "type": "link",
+            "entity": "EliListing"
+        },
+        "eliCommissionAmount": {
+            "type": "float",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+        },
+        "eliCommissionRate": {
+            "type": "float",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+        },
+        "eliCommissionBasis": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "eliCommissionTerm": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "eliCommissionSide": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "eliNextStep": {
+            "type": "varchar",
+            "maxLength": 255,
+            "view": "eli-industrial-crm:views\/fields\/deal-next-step"
+        },
+        "name": {
+            "required": true
+        },
+        "amount": {
+            "view": "eli-industrial-crm:views\/fields\/opportunity-amount",
+            "required": false
+        }
+    },
+    "links": {
+        "eliListing": {
+            "type": "belongsTo",
+            "entity": "EliListing"
+        },
+        "eliShowings": {
+            "type": "hasMany",
+            "entity": "Meeting",
+            "foreign": "eliOpportunity"
+        },
+        "eliQuickActivities": {
+            "type": "hasMany",
+            "entity": "EliQuickActivity",
+            "foreign": "opportunity"
+        }
+    }
+}

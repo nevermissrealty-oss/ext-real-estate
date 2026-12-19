@@ -1,0 +1,184 @@
+{
+    "fields": {
+        "eliMatchCount": {
+            "type": "int",
+            "notStorable": true,
+            "readOnly": true,
+            "notSortable": true,
+            "orderDisabled": true,
+            "view": "eli-industrial-crm:views\/fields\/match-count"
+        },
+        "eliTransaction": {
+            "type": "enum",
+            "options": [
+                "",
+                "Buy",
+                "Lease"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliCompany": {
+            "type": "link",
+            "entity": "Account"
+        },
+        "eliMinSf": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "eliMaxSf": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "eliTowns": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "eliClearHeight": {
+            "type": "float",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+        },
+        "eliDocks": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "eliDriveIns": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "eliSprinkler": {
+            "type": "enum",
+            "options": [
+                "",
+                "Yes",
+                "No"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliPowerAmps": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "eliOfficePercent": {
+            "type": "float",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-float",
+            "max": 100
+        },
+        "eliParking": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "eliTrailerParking": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "eliYard": {
+            "type": "enum",
+            "options": [
+                "",
+                "Yes",
+                "No"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliRail": {
+            "type": "enum",
+            "options": [
+                "",
+                "Yes",
+                "No"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliPreferences": {
+            "type": "multiEnum",
+            "options": [
+                "eliClearHeight",
+                "eliDocks",
+                "eliDriveIns",
+                "eliSprinkler",
+                "eliPowerAmps",
+                "eliOfficePercent",
+                "eliParking",
+                "eliTrailerParking",
+                "eliYard",
+                "eliRail"
+            ]
+        },
+        "eliBudget": {
+            "type": "float",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+        },
+        "eliBudgetBasis": {
+            "type": "enum",
+            "options": [
+                "",
+                "USD total",
+                "USD\/SF",
+                "USD\/SF\/year",
+                "USD\/month",
+                "USD\/year"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliBudgetHard": {
+            "type": "bool",
+            "default": false
+        },
+        "eliBudgetNotes": {
+            "type": "text"
+        },
+        "eliTiming": {
+            "type": "date"
+        },
+        "eliMissingCriteria": {
+            "type": "text",
+            "readOnly": true
+        },
+        "type": {
+            "default": null
+        },
+        "propertyType": {
+            "default": "Warehouse"
+        },
+        "name": {
+            "readOnly": false,
+            "view": "views\/fields\/varchar"
+        }
+    },
+    "links": {
+        "eliCompany": {
+            "type": "belongsTo",
+            "entity": "Account"
+        },
+        "eliQuickActivities": {
+            "type": "hasMany",
+            "entity": "EliQuickActivity",
+            "foreign": "requirement"
+        }
+    }
+}

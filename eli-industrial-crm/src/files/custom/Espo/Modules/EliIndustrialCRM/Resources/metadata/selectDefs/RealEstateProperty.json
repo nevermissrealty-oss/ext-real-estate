@@ -1,0 +1,11 @@
+{
+    "primaryFilterClassNameMap": {
+        "forSale": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\RealEstateProperty\\PrimaryFilters\\ForSale",
+        "forLease": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\RealEstateProperty\\PrimaryFilters\\ForLease",
+        "leased": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\RealEstateProperty\\PrimaryFilters\\Leased"
+    },
+    "additionalApplierClassNameList": [
+        "__APPEND__",
+        "Espo\\Modules\\EliIndustrialCRM\\Tools\\ExcludeFixtureRecords"
+    ]
+}

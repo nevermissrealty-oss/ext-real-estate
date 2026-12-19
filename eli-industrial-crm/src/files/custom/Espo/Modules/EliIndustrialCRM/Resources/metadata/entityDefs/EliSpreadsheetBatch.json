@@ -1,0 +1,67 @@
+{
+    "fields": {
+        "recordKind": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "sheetName": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "fileDigest": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "confirmationKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "importedAt": {
+            "type": "datetime"
+        },
+        "undoneAt": {
+            "type": "datetime"
+        },
+        "undoneBy": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "resultJson": {
+            "type": "text",
+            "dbType": "mediumtext"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "confirmationKey"
+            ],
+            "unique": true
+        }
+    }
+}

@@ -1,0 +1,77 @@
+{
+    "controller": "eli-industrial-crm:controllers\/opportunity-pipelines",
+    "progressBar": false,
+    "recordViews": {
+        "detail": "eli-industrial-crm:views\/opportunity-detail"
+    },
+    "sidePanels": {
+        "detail": [
+            {
+                "name": "activities",
+                "label": "Activities",
+                "reference": "activities",
+                "view": "eli-industrial-crm:views\/panels\/opportunity-quick-log-activities"
+            },
+            {
+                "name": "history",
+                "label": "History",
+                "reference": "history",
+                "view": "eli-industrial-crm:views\/panels\/quick-log-history"
+            },
+            {
+                "name": "tasks",
+                "label": "Tasks",
+                "reference": "tasks",
+                "view": "eli-industrial-crm:views\/panels\/refresh-tasks"
+            }
+        ]
+    },
+    "eliPipelines": {
+        "Tenant & Buyer Representation": [
+            "New Leads",
+            "Requirements qualified",
+            "Property matching",
+            "Properties submitted",
+            "Property tour scheduled",
+            "Property tour completed",
+            "LOI submitted",
+            "Negotiations",
+            "Contract",
+            "Closed",
+            "Lost"
+        ],
+        "Landlord & Seller Representation": [
+            "New owner prospect",
+            "Initial contact",
+            "Property information received",
+            "Valuation completed",
+            "Listing proposal",
+            "Listing agreement",
+            "Property marketed",
+            "Inquiries received",
+            "Offers received",
+            "Negotiations",
+            "Contract",
+            "Closed",
+            "Lost"
+        ]
+    },
+    "relationshipPanels": {
+        "eliQuickActivities": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views\/record\/row-actions\/empty"
+        },
+        "eliShowings": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views\/record\/row-actions\/empty"
+        }
+    },
+    "viewSetupHandlers": {
+        "list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/lead-import"
+        ]
+    }
+}

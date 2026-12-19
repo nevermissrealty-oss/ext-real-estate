@@ -1,0 +1,15 @@
+{
+    "fields": {
+        "recordKind": "Record Kind",
+        "sheetName": "Sheet Name",
+        "fileDigest": "File Digest",
+        "confirmationKey": "Confirmation Key",
+        "importedAt": "Imported At",
+        "undoneAt": "Undone At",
+        "undoneBy": "Undone By",
+        "resultJson": "Result Json",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

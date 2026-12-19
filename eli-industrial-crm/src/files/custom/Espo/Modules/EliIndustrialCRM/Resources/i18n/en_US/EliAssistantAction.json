@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "actionKey": "Action Key",
+        "targetId": "Target Id",
+        "targetType": "Target Type",
+        "targets": "Targets",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

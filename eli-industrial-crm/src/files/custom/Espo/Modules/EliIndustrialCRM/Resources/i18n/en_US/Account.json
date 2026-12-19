@@ -1,0 +1,12 @@
+{
+    "fields": {
+        "eliRole": "Role",
+        "eliPropertyCount": "Property Count",
+        "eliPrimaryContactCount": "Primary Contact Count",
+        "eliContactCompleteness": "Contact Completeness",
+        "billingAddressCity": "Town"
+    },
+    "labels": {
+        "Create Account": "Create Company"
+    }
+}

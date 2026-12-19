@@ -1,0 +1,47 @@
+{
+    "fields": {
+        "eliMatchCount": "Match Count",
+        "eliTransaction": "Transaction",
+        "eliCompany": "Company",
+        "eliMinSf": "Min Sf",
+        "eliMaxSf": "Max Sf",
+        "eliTowns": "Towns",
+        "eliClearHeight": "Clear Height",
+        "eliDocks": "Docks",
+        "eliDriveIns": "Drive Ins",
+        "eliSprinkler": "Sprinkler",
+        "eliPowerAmps": "Power Amps",
+        "eliOfficePercent": "Office Percent",
+        "eliParking": "Parking",
+        "eliTrailerParking": "Trailer Parking",
+        "eliYard": "Yard",
+        "eliRail": "Rail",
+        "eliPreferences": "Preferences",
+        "eliBudget": "Budget",
+        "eliBudgetBasis": "Budget Basis",
+        "eliBudgetHard": "Budget Hard",
+        "eliBudgetNotes": "Budget Notes",
+        "eliTiming": "Timing",
+        "eliMissingCriteria": "Missing Criteria"
+    },
+    "labels": {
+        "Create RealEstateRequest": "Create Requirement"
+    },
+    "options": {
+        "eliPreferences": {
+            "eliClearHeight": "Clear Height",
+            "eliDocks": "Docks",
+            "eliDriveIns": "Drive Ins",
+            "eliSprinkler": "Sprinkler",
+            "eliPowerAmps": "Power Amps",
+            "eliOfficePercent": "Office Percent",
+            "eliParking": "Parking",
+            "eliTrailerParking": "Trailer Parking",
+            "eliYard": "Yard",
+            "eliRail": "Rail"
+        }
+    },
+    "links": {
+        "eliQuickActivities": "Quick-log activity"
+    }
+}

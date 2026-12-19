@@ -1,0 +1,24 @@
+{
+    "fields": {
+        "loggedOn": "Date",
+        "contact": "Contact",
+        "property": "Property",
+        "communicationType": "Communication Type",
+        "interestStatus": "Interest Status",
+        "opportunity": "Opportunity",
+        "requirement": "Requirement",
+        "eliLoggedAt": "Logged At",
+        "company": "Company",
+        "followUpOn": "Follow Up On",
+        "originalWording": "Original Wording",
+        "quickLogEffects": "Quick Log Effects",
+        "notes": "Notes",
+        "submissionKey": "Submission Key",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    },
+    "labels": {
+        "Create EliQuickActivity": "Create Logged Activity"
+    }
+}

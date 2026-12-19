@@ -1,0 +1,9 @@
+{
+    "fields": {
+        "changes": "Changes",
+        "importedAt": "Imported At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

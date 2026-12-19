@@ -1,0 +1,15 @@
+{
+    "fields": {
+        "provider": "Provider",
+        "model": "Model",
+        "startedAt": "Started At",
+        "inputTokens": "Input Tokens",
+        "outputTokens": "Output Tokens",
+        "latencyMs": "Latency Ms",
+        "estimatedCost": "Estimated Cost",
+        "outcome": "Outcome",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

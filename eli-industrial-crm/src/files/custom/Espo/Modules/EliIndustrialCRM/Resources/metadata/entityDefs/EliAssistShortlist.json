@@ -1,0 +1,40 @@
+{
+    "fields": {
+        "requirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "propertyIds": {
+            "type": "array"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "requirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    }
+}

@@ -1,0 +1,60 @@
+{
+    "fields": {
+        "ackKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "recordId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "actor": {
+            "type": "link",
+            "entity": "User"
+        },
+        "actorName": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "acknowledgedAt": {
+            "type": "datetime"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "actor": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "ackKey"
+            ],
+            "unique": true
+        }
+    }
+}

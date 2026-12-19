@@ -1,0 +1,12 @@
+{
+    "fields": {
+        "ackKey": "Ack Key",
+        "recordId": "Record Id",
+        "actor": "Actor",
+        "actorName": "Actor Name",
+        "acknowledgedAt": "Acknowledged At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

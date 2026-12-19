@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "recordType": "Record Type",
+        "recordId": "Record Id",
+        "fixtureKey": "Fixture Key",
+        "importBatchId": "Import Batch Id",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

@@ -328,6 +328,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'EliIntakeMessage') {
         $definition['indexes']['eliIntakeParse'] = ['columns' => ['inboxKey', 'parsedAt', 'fetchedAt']];
     }
+    if ($scope === 'Task') {
+        $definition['fields']['parent'] = ['entityList' => ['__APPEND__', 'RealEstateProperty', 'RealEstateRequest']];
+    }
     if ($scope === 'EliLease') {
         $definition['collection'] = ['orderBy' => 'endsOn', 'order' => 'asc'];
     }

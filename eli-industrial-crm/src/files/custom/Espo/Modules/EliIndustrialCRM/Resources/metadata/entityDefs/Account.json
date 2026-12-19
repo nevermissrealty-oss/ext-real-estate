@@ -1,0 +1,43 @@
+{
+    "fields": {
+        "eliRole": {
+            "type": "enum",
+            "options": [
+                "",
+                "Landlord",
+                "Tenant",
+                "Prospect",
+                "Broker"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliPropertyCount": {
+            "type": "int",
+            "notStorable": true,
+            "readOnly": true,
+            "notSortable": true,
+            "orderDisabled": true,
+            "view": "eli-industrial-crm:views\/fields\/match-count"
+        },
+        "eliPrimaryContactCount": {
+            "type": "int",
+            "notStorable": true,
+            "readOnly": true,
+            "notSortable": true,
+            "orderDisabled": true,
+            "view": "eli-industrial-crm:views\/fields\/match-count"
+        },
+        "eliContactCompleteness": {
+            "type": "varchar",
+            "notStorable": true,
+            "readOnly": true,
+            "notSortable": true,
+            "orderDisabled": true,
+            "view": "eli-industrial-crm:views\/fields\/contact-completeness"
+        },
+        "phoneNumber": {
+            "view": "eli-industrial-crm:views\/fields\/phone"
+        }
+    }
+}

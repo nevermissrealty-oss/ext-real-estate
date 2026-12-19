@@ -1,0 +1,7 @@
+{
+    "fields": {
+        "phoneNumber": {
+            "view": "eli-industrial-crm:views\/fields\/phone"
+        }
+    }
+}

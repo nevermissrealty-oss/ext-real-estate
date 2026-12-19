@@ -1,0 +1,11 @@
+{
+    "viewSetupHandlers": {
+        "record\/list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/empty-list"
+        ]
+    },
+    "views": {
+        "list": "eli-industrial-crm:views\/demo-email-list"
+    }
+}

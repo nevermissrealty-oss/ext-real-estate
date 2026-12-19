@@ -1,0 +1,22 @@
+{
+    "fields": {
+        "property": "Property",
+        "name": "Name",
+        "tenantLegalName": "Tenant name",
+        "tenantContactName": "Tenant Contact Name",
+        "tenantContactEmail": "Tenant Contact Email",
+        "endsOn": "Lease expiration",
+        "tenant": "Current tenant",
+        "opportunity": "Opportunity",
+        "leasedSf": "Leased Sf",
+        "startsOn": "Lease start",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    },
+    "labels": {
+        "Create EliLease": "Record lease"
+    },
+    "presetFilters": {
+        "current": "Current leases"
+    }
+}

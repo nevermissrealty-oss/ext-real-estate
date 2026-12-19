@@ -1,0 +1,140 @@
+{
+    "fields": {
+        "loggedOn": {
+            "type": "date",
+            "required": true
+        },
+        "contact": {
+            "type": "link",
+            "entity": "Contact"
+        },
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty",
+            "view": "eli-industrial-crm:views\/fields\/log-property"
+        },
+        "communicationType": {
+            "type": "enum",
+            "options": [
+                "",
+                "Showing",
+                "Email",
+                "Call",
+                "Text",
+                "Note"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "interestStatus": {
+            "type": "enum",
+            "options": [
+                "",
+                "Interested",
+                "Not Interested",
+                "Under Consideration"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "opportunity": {
+            "type": "link",
+            "entity": "Opportunity"
+        },
+        "requirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "eliLoggedAt": {
+            "type": "int",
+            "utility": true,
+            "readOnly": true,
+            "layoutDetailDisabled": true
+        },
+        "company": {
+            "type": "link",
+            "entity": "Account"
+        },
+        "followUpOn": {
+            "type": "date"
+        },
+        "originalWording": {
+            "type": "text",
+            "readOnly": true
+        },
+        "quickLogEffects": {
+            "type": "text",
+            "utility": true,
+            "readOnly": true,
+            "layoutDetailDisabled": true,
+            "layoutListDisabled": true
+        },
+        "notes": {
+            "type": "text"
+        },
+        "submissionKey": {
+            "type": "varchar",
+            "maxLength": 255,
+            "readOnly": true,
+            "layoutDetailDisabled": true,
+            "layoutListDisabled": true
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "contact": {
+            "type": "belongsTo",
+            "entity": "Contact",
+            "foreign": "eliQuickActivities"
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty",
+            "foreign": "eliQuickActivities"
+        },
+        "opportunity": {
+            "type": "belongsTo",
+            "entity": "Opportunity",
+            "foreign": "eliQuickActivities"
+        },
+        "requirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest",
+            "foreign": "eliQuickActivities"
+        },
+        "company": {
+            "type": "belongsTo",
+            "entity": "Account"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "submissionKey"
+            ],
+            "unique": true
+        }
+    }
+}

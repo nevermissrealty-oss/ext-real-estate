@@ -1,0 +1,65 @@
+{
+    "fields": {
+        "conversionKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty"
+        },
+        "requirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "opportunity": {
+            "type": "link",
+            "entity": "Opportunity"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty"
+        },
+        "requirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest"
+        },
+        "opportunity": {
+            "type": "belongsTo",
+            "entity": "Opportunity"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "conversionKey"
+            ],
+            "unique": true
+        }
+    }
+}

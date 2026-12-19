@@ -1,0 +1,78 @@
+{
+    "fields": {
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty",
+            "required": true
+        },
+        "party": {
+            "type": "link",
+            "entity": "Contact"
+        },
+        "company": {
+            "type": "link",
+            "entity": "Account"
+        },
+        "startsOn": {
+            "type": "date"
+        },
+        "endsOn": {
+            "type": "date"
+        },
+        "status": {
+            "type": "enum",
+            "options": [
+                "",
+                "Draft",
+                "Active",
+                "Expired",
+                "Closed"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum",
+            "required": true
+        },
+        "channel": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty",
+            "foreign": "eliListings"
+        },
+        "party": {
+            "type": "belongsTo",
+            "entity": "Contact"
+        },
+        "company": {
+            "type": "belongsTo",
+            "entity": "Account"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    }
+}

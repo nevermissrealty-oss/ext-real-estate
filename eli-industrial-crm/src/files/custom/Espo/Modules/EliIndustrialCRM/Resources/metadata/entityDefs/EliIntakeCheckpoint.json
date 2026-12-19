@@ -1,0 +1,51 @@
+{
+    "fields": {
+        "pollKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "cursor": {
+            "type": "text"
+        },
+        "windowSince": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "windowStartedAt": {
+            "type": "datetime"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "pollKey"
+            ],
+            "unique": true
+        }
+    }
+}

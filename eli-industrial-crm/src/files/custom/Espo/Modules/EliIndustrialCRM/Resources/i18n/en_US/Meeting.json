@@ -1,0 +1,12 @@
+{
+    "fields": {
+        "eliShowing": "Showing",
+        "eliOutcome": "Outcome",
+        "eliRequirement": "Requirement",
+        "eliOpportunity": "Opportunity",
+        "account": "Company"
+    },
+    "links": {
+        "account": "Company"
+    }
+}

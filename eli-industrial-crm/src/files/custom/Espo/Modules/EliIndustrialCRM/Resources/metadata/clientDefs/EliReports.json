@@ -1,0 +1,4 @@
+{
+    "controller": "eli-industrial-crm:controllers\/workspace",
+    "iconClass": "fas fa-chart-bar"
+}
