@@ -201,6 +201,8 @@ $internal = [
         'matchedProperty' => $link('RealEstateProperty'), 'dedupeState' => $string,
         'status' => ['type' => 'enum', 'options' => ['Pending', 'Expired', 'Rejected', 'Approved'], 'default' => 'Pending'],
         'expiresAt' => $dateTime, 'revision' => $number(), 'decidedAt' => $dateTime, 'decisionBy' => $link('User'),
+        'approvedProperty' => $link('RealEstateProperty'), 'approvedContact' => $link('Contact'),
+        'approvedRequirement' => $link('RealEstateRequest'), 'propertyTask' => $link('Task'), 'shortlistTask' => $link('Task'),
     ],
     'EliApprovalDraft' => [
         'connectorAction' => $string, 'connectorRequester' => $link('User'),
@@ -317,6 +319,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'EliIntakeItem') {
         $definition['indexes']['eliIntakeExpiry'] = ['columns' => ['status', 'expiresAt']];
+        $definition['indexes']['eliIntakeApprovedProperty'] = ['columns' => ['approvedPropertyId', 'status']];
     }
     if ($scope === 'EliIntakeMessage') {
         $definition['indexes']['eliIntakeParse'] = ['columns' => ['inboxKey', 'parsedAt', 'fetchedAt']];

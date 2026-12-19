@@ -19,12 +19,13 @@ final class EmailIntakeTray
         'rent', 'landlordContact', 'brokerContact', 'listingId'];
 
     public function __construct(private User $user, private Config $config, private EntityManager $entities,
-        private EmailIntakeDedupe $dedupe) {}
+        private EmailIntakeDedupe $dedupe, private EmailIntakeApproval $approval) {}
 
     public function allowed(): bool
     {
-        return $this->user->isAdmin() || ($this->user->isRegular() && $this->user->getId() &&
-            $this->user->getId() === $this->config->get('eliApproverId'));
+        $joseph = trim((string) (getenv('ELI_IMPORT_ADMIN_USERNAME') ?: getenv('ELI_GOOGLE_JOSEPH_USERNAME')));
+        return ($this->user->isAdmin() && $joseph !== '' && $this->user->get('userName') === $joseph) ||
+            ($this->user->isRegular() && $this->user->getId() && $this->user->getId() === $this->config->get('eliApproverId'));
     }
 
     public function count(): ?int
@@ -67,9 +68,14 @@ final class EmailIntakeTray
         return $this->entities->getTransactionManager()->run(function () use ($id, $action, $input): array {
             $item = $this->entities->getRDBRepository('EliIntakeItem')->forUpdate()->where(['id' => $id])->findOne();
             if (!$item) throw new NotFound();
+            if ($action === 'approve' && $item->get('status') === 'Approved') {
+                return $this->decision($item);
+            }
             $this->requirePending($item, $input['revision'] ?? null);
-            if ($action === 'reject') {
-                $item->set(['status' => 'Rejected', 'decisionById' => $this->user->getId(), 'decidedAt' => gmdate('Y-m-d H:i:s')]);
+            if ($action === 'approve' || $action === 'reject') {
+                $changes = $action === 'approve' ? $this->approval->apply($item, $input) : [];
+                $item->set($changes + ['status' => $action === 'approve' ? 'Approved' : 'Rejected',
+                    'decisionById' => $this->user->getId(), 'decidedAt' => gmdate('Y-m-d H:i:s')]);
             } elseif ($action === 'edit') {
                 $fields = (array) $item->get('fields');
                 $edits = (array) ($input['fields'] ?? []);
@@ -83,17 +89,28 @@ final class EmailIntakeTray
                 $fields = (object) $fields;
                 $item->set(['fields' => $fields] + $this->dedupe->match($fields));
             } else {
-                throw new BadRequest('Choose Edit or Reject.');
+                throw new BadRequest('Choose Approve, Edit or Reject.');
             }
             $item->set('revision', (int) $item->get('revision') + 1);
             $this->entities->saveEntity($item);
-            return ['status' => $item->get('status')];
+            return $this->decision($item);
         });
+    }
+
+    private function decision(Entity $item): array
+    {
+        $result = ['status' => $item->get('status')];
+        if ($result['status'] === 'Approved') {
+            foreach (['approvedPropertyId', 'approvedContactId', 'approvedRequirementId', 'propertyTaskId', 'shortlistTaskId'] as $field) {
+                $result[$field] = $item->get($field);
+            }
+        }
+        return $result;
     }
 
     private function requireAccess(): void
     {
-        if (!$this->allowed()) throw new Forbidden('Only the configured approver or an administrator can review inbox items.');
+        if (!$this->allowed()) throw new Forbidden('Only the configured approver or designated administrator can review inbox items.');
     }
 
     private function requirePending(Entity $item, mixed $revision): void
