@@ -30,7 +30,7 @@ final class EmailIntakeParse
         ])->order('fetchedAt')->order('id')->limit(0, 3)->find();
         foreach ($messages as $message) {
             [$subject, $body] = EmailIntakeExtraction::prepare($message->get('subject'), $message->get('body'));
-            if ($body === '' || strlen($body) > 20000) {
+            if ($body === '' || strlen($body) > EmailIntakeExtraction::MAX_BODY_BYTES) {
                 $message->set(['parsedAt' => $now,
                     'parseSkipReason' => $body === '' ? 'No text after cleanup' : 'Clean body exceeds 20,000 bytes']);
                 $this->entities->saveEntity($message);

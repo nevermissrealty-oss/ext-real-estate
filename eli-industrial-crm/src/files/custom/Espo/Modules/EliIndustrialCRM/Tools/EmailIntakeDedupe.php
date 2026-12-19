@@ -28,11 +28,17 @@ final class EmailIntakeDedupe
                 $matches[] = $property->getId();
             }
         }
-        return count($matches) === 1 ? ['dedupeState' => 'Match', 'matchedPropertyId' => $matches[0]] :
-            ['dedupeState' => $hasId ? 'Ambiguous' : 'NoMatch', 'matchedPropertyId' => null];
+        if (count($matches) === 1) {
+            return ['dedupeState' => 'Match', 'matchedPropertyId' => $matches[0]];
+        }
+        if ($hasId) return ['dedupeState' => 'Ambiguous', 'matchedPropertyId' => null];
+        foreach ($this->addressCandidates($fields) as $_) {
+            return ['dedupeState' => 'AddressReview', 'matchedPropertyId' => null];
+        }
+        return ['dedupeState' => 'NoMatch', 'matchedPropertyId' => null];
     }
 
-    public function addressCandidates(object $fields): iterable
+    private function addressCandidates(object $fields): iterable
     {
         foreach ($this->entities->getRDBRepository('RealEstateProperty')
             ->select(['id', 'name', 'addressStreet', 'addressCity', 'addressState', 'addressPostalCode'])

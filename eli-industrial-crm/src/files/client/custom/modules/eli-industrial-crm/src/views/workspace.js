@@ -1100,7 +1100,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 card.classList.add('eli-intake-item');
                 card.append(element('p', `${item.subject || 'No subject'} · ${item.sender}`),
                     element('p', `Evidence confidence: ${item.confidence || 'Unverified'}`),
-                    element('p', `Duplicate check: ${{Match: 'Existing property', Ambiguous: 'Needs review',
+                    element('p', `Duplicate check: ${{Match: 'Existing property', Ambiguous: 'Conflicting listing ID',
+                        AddressReview: 'Existing address; review and select the property',
                         Incomplete: 'Missing identity fields', NoMatch: 'No exact match'}[item.dedupeState] || 'Not checked'}`));
                 if (item.matchedPropertyId) {
                     const link = element('a', 'Open matching property');

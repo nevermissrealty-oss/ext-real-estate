@@ -85,7 +85,8 @@ final class EmailIntakeFetch
             return false;
         }
         if ($this->store->find($inbox, $messageId)) return false;
-        $reason = strlen($body) > 1_000_000 ? 'Raw body exceeds capture limit' : null;
+        $rawTooLarge = strlen($body) > 1_000_000;
+        $reason = $rawTooLarge ? 'Raw body exceeds capture limit' : null;
         try {
             $attachments = ($row['hasAttachments'] ?? false) === true && $reason === null ?
                 $this->client->outlookAttachmentMetadata($owner, $account, $providerId) : [];
@@ -93,8 +94,14 @@ final class EmailIntakeFetch
             $this->log->warning('Email intake skipped a message with unavailable attachment metadata.');
             return false;
         }
+        if (!$rawTooLarge && strlen($body) > EmailIntakeExtraction::MAX_BODY_BYTES) {
+            [, $plain] = EmailIntakeExtraction::prepare($subject, $body);
+            if (strlen($plain) > EmailIntakeExtraction::MAX_BODY_BYTES) {
+                $reason = 'Clean body exceeds 20,000 bytes';
+            }
+        }
         $this->store->capture($inbox, ['id' => $messageId, 'sender' => $sender, 'subject' => mb_substr($subject, 0, 255),
-            'body' => $reason === null ? $body : '', 'attachments' => $attachments, 'parseSkipReason' => $reason], $now);
+            'body' => $rawTooLarge ? '' : $body, 'attachments' => $attachments, 'parseSkipReason' => $reason], $now);
         return true;
     }
 

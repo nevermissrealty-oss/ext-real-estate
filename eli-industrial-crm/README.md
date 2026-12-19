@@ -23,7 +23,7 @@ For the iPhone checkpoint use an existing private HTTPS endpoint with authentica
 
 ## Verify and demo
 
-### Email intake (backend only)
+### Email intake
 
 The Outlook intake job is disabled by default. A hosted HTTPS installation would need the
 existing verified read-only Outlook connection for the configured approver, the `EliEmailIntake`
@@ -33,14 +33,26 @@ Parsing also requires the approved paid Gemini tier and configured Hydrogen rate
 the same usage caps as Assist. The job copies allowlisted messages from the Inbox without
 changing mailbox state. It stores the returned body and attachment metadata, not attachment bytes.
 
-Exact dedupe uses the existing Property's stored `eliIntakeListingId` and normalized street,
-city, and state. A missing listing ID/address or conflicting match is flagged for review.
-The scheduled expiry sweep marks unapproved items expired after 14 days. Intake adds no
-customer-facing endpoints for the stored messages or pending items.
+Open **Email intake** from Home to review pending specs, the source email, and duplicate flags.
+The configured Eli approver and the designated Joseph administrator can open the tray. The
+administrator username reuses `ELI_IMPORT_ADMIN_USERNAME` (or `ELI_GOOGLE_JOSEPH_USERNAME`).
+Save edits before approving. Exact dedupe uses the Property's stored `eliIntakeListingId` and
+normalized address; approval checks again and links an exact match. For a Property that lacks
+the intake ID, explicitly select it by address. Resolve conflicting identities before approval.
+
+Approval records the Property link and creates a confirm-rent/availability task for Eli.
+Contact and requirement choices are optional: skip uncertain contacts, and choose a requirement
+only when verified. Explicitly linking a requirement adds a shortlist task for Eli. Approval
+does not send email. Pending items are private to the tray and expire after 14 days.
+
+The fetcher skips malformed allowlisted messages and records a continuation when it reaches its
+page budget, so parsing can proceed between scans. Oversized cleaned bodies are recorded with a
+terminal skip reason and never sent to Gemini.
 
 Run `php tests/email-intake-fixture.php /absolute/path/to/disposable/fixture` with
 `ELI_PRIVATE_FIXTURE=1` after syncing and rebuilding the extension. The harness intercepts
-all connector and Gemini cURL requests and uses fake email content only.
+all connector and Gemini cURL requests and uses fake email content only. It covers the Bill
+Bloom review flow and asserts zero native Email rows and zero Sent drafts.
 
 ### Property PDF and selected packet
 

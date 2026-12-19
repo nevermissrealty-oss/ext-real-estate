@@ -18,7 +18,12 @@ namespace Espo\Modules\EliIndustrialCRM\Tools {
 
 namespace {
     use Espo\Core\Application;
+    use Espo\Core\Api\RequestNull;
+    use Espo\Core\Exceptions\BadRequest;
+    use Espo\Core\Exceptions\Conflict;
+    use Espo\Core\Exceptions\Forbidden;
     use Espo\Core\InjectableFactory;
+    use Espo\Modules\EliIndustrialCRM\Api\Workspace;
     use Espo\Modules\EliIndustrialCRM\Jobs\EliEmailIntake;
     use Espo\Modules\EliIndustrialCRM\Jobs\EliEmailIntakeExpire;
     use Espo\Modules\EliIndustrialCRM\Tools\AssistMode;
@@ -26,7 +31,10 @@ namespace {
     use Espo\Modules\EliIndustrialCRM\Tools\GeminiProvider;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeExtraction;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeFetch;
+    use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeParse;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeStore;
+    use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeTray;
+    use Espo\Modules\EliIndustrialCRM\Tools\PropertyLocation;
 
     if ($argc !== 2 || getenv('ELI_PRIVATE_FIXTURE') !== '1') throw new RuntimeException('Use a disposable fixture.');
     chdir($argv[1]);
@@ -44,9 +52,9 @@ namespace {
     putenv('ELI_INTAKE_COSTAR_SENDERS=costar-search@example.invalid');
     $entities = $container->get('entityManager');
     $user = $entities->getNewEntity('User');
-    $user->set(['id' => 'fake-intake-user', 'type' => 'regular']);
-    $owner = hash_hmac('sha256', 'eli-composio:' . $user->getId(), 'fake-intake-key');
     $run = bin2hex(random_bytes(6));
+    $user->set(['id' => 'fake' . $run, 'type' => 'regular']);
+    $owner = hash_hmac('sha256', 'eli-composio:' . $user->getId(), 'fake-intake-key');
     $now = '2026-12-18 13:00:00';
     $fetch = $container->getByClass(InjectableFactory::class)->create(EmailIntakeFetch::class);
     $store = $container->getByClass(InjectableFactory::class)->create(EmailIntakeStore::class);
@@ -144,7 +152,7 @@ namespace {
         'name' => "FAKE dedupe fixture $run", 'type' => 'Warehouse', 'status' => 'Available', 'eliOffering' => 'Lease',
         'eliIntakeListingId' => $duplicateId, 'addressStreet' => '10 synthetic WAY.', 'addressCity' => 'edison',
         'addressState' => 'NJ', 'addressPostalCode' => '08817-0000',
-    ]);
+    ], ['silent' => true, PropertyLocation::SAVE_OPTION => true]);
     $before = $propertyRepo->count();
     $check($store->stage($message, $items, $now) === 3, 'One saved search stages three items.');
     $tray = $entities->getRDBRepository('EliIntakeItem');
@@ -174,15 +182,185 @@ namespace {
     $factory->create(EliEmailIntakeExpire::class)->run();
     $check($entities->getEntityById('EliIntakeItem', $sparse->getId())->get('status') === 'Expired',
         'Scheduled expiry uses the real UTC clock and store.');
-    putenv('ELI_EMAIL_INTAKE_ENABLED=1');
     $GLOBALS['intakeWire'] = [];
     $factory->create(EliEmailIntake::class)->run();
-    $check(!$GLOBALS['intakeWire'], 'Scheduled inbox polling is blocked on a synthetic installation.');
+    $check(!$GLOBALS['intakeWire'], 'Scheduled inbox polling stays off on the synthetic installation.');
     putenv('ELI_AI_HYDROGEN_INPUT_PER_MILLION');
     putenv('ELI_AI_HYDROGEN_OUTPUT_PER_MILLION');
     $denial = null;
     $check((new AssistUsage($entities, $user))->reserve('gemini', AssistMode::HYDROGEN, $denial) === null &&
         str_contains($denial ?? '', 'pricing is not configured'), 'Unpriced Hydrogen calls are denied before dispatch.');
+
+    $eli = $entities->getRDBRepository('User')->where(['userName' => 'eli.fixture'])->findOne();
+    if (!$eli || !$eli->get('defaultTeamId')) throw new RuntimeException('The fixture needs the synthetic Eli approver and team.');
+    $review = new Application();
+    $review->getContainer()->set('user', $eli);
+    $review->getContainer()->get('config')->set('eliApproverId', $eli->getId());
+    $reviewFactory = $review->getInjectableFactory();
+    $workspace = $reviewFactory->create(Workspace::class);
+    $request = static function (Workspace $action, string $op, array $data = [], bool $post = false): array {
+        $response = $action->process(new class($op, $data, $post) extends RequestNull {
+            public function __construct(private string $op, private array $data, private bool $post) {}
+            public function getRouteParam(string $name): ?string { return $name === 'operation' ? $this->op : null; }
+            public function getQueryParam(string $name): ?string { return $this->post ? null : ($this->data[$name] ?? null); }
+            public function getMethod(): string { return $this->post ? 'POST' : 'GET'; }
+            public function getParsedBody(): stdClass { return (object) $this->data; }
+        });
+        return json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+    };
+    $expectError = static function (string $type, callable $runAction, string $label) use ($check): void {
+        try {
+            $runAction();
+            $check(false, $label);
+        } catch (Throwable $error) {
+            if (!$error instanceof $type) throw $error;
+            $check(true, $label);
+        }
+    };
+    $current = gmdate('Y-m-d H:i:s');
+    $day = substr($current, 0, 10);
+    $home = static fn (): int => $request($workspace, 'today', ['day' => $day, 'start' => $day . 'T00:00:00.000Z',
+        'end' => gmdate('Y-m-d', strtotime($day . ' +1 day UTC')) . 'T00:00:00.000Z'])['intakePending'];
+    $startCount = $home();
+    $bill = $store->capture('fake-golden', ['id' => "bill-$run", 'sender' => 'costar-search@example.invalid',
+        'subject' => 'FAKE Bill Bloom saved search', 'body' => $plain, 'attachments' => []], $current);
+    $check($store->stage($bill, $items, $current) === 3 && $home() === $startCount + 3, 'Bill Bloom stages three; Home counts all three.');
+    $rows = $tray->where(['sourceId' => $bill->getId()])->find();
+    $byListing = [];
+    foreach ($rows as $row) $byListing[$row->get('fields')->listingId] = $row->getId();
+    $stageA = $byListing[$duplicateId];
+    $stageB = $byListing['FAKE-102'];
+    $stageC = $byListing['FAKE-103'];
+    $decide = static fn (string $id, string $action, int $revision, array $extra = []): array =>
+        $request($workspace, 'intake-update', compact('id', 'action', 'revision') + $extra, true);
+    $ai = $entities->getNewEntity('User')->set(['id' => 'fake-ai', 'userName' => 'ai.fixture', 'type' => 'regular']);
+    $aiTray = $reviewFactory->createWith(EmailIntakeTray::class, ['user' => $ai]);
+    $aiWorkspace = $reviewFactory->createWith(Workspace::class, ['user' => $ai, 'intake' => $aiTray]);
+    $check($aiTray->count() === null, 'Ai cannot see the pending count.');
+    foreach (['intake-tray', 'intake-source', 'intake-update'] as $route) {
+        $expectError(Forbidden::class, fn () => $request($aiWorkspace, $route, ['id' => $stageA, 'action' => 'approve',
+            'revision' => 0], $route === 'intake-update'), "Ai denied on $route.");
+    }
+    putenv('ELI_IMPORT_ADMIN_USERNAME=joseph.fixture');
+    $joseph = $entities->getNewEntity('User')->set(['userName' => 'joseph.fixture', 'type' => 'admin']);
+    $check($reviewFactory->createWith(EmailIntakeTray::class, ['user' => $joseph])->count() === $startCount + 3,
+        'The designated administrator can review intake.');
+
+    $newFields = ['address' => "10 Synthetic $run Way", 'city' => 'Edison', 'state' => 'NJ',
+        'postalCode' => '08817', 'listingId' => "FAKE-NEW-$run", 'sf' => '37,000 SF'];
+    $baseline = [$propertyRepo->count(), $entities->getRDBRepository('Contact')->count(), $entities->getRDBRepository('Task')->count()];
+    $decide($stageA, 'edit', 0, ['fields' => $newFields]);
+    $expectError(Conflict::class, fn () => $decide($stageA, 'approve', 0, ['offering' => 'Lease']), 'Stale approval rejected.');
+    $expectError(BadRequest::class, fn () => $decide($stageA, 'approve', 1, ['offering' => 'Lease', 'contactConfirmed' => true,
+        'newContact' => ['lastName' => 'FAKE Bad', 'email' => 'bad']]), 'Invalid contact rolls back a new Property.');
+    $check($propertyRepo->count() === $baseline[0] && $home() === $startCount + 3, 'Rollback preserves the pending item and Property count.');
+    $result = $decide($stageA, 'approve', 1, ['offering' => 'Lease', 'rentConfirmed' => true, 'contactConfirmed' => true,
+        'newContact' => ['firstName' => 'FAKE', 'lastName' => 'Broker', 'email' => "$run@example.invalid", 'role' => 'Broker']]);
+    $approved = $entities->getEntityById('RealEstateProperty', $result['approvedPropertyId']);
+    $task = $entities->getEntityById('Task', $result['propertyTaskId']);
+    $check($propertyRepo->count() === $baseline[0] + 1 && $approved->get('eliIntakeListingId') === $newFields['listingId'] &&
+        (int) $approved->get('eliAvailableSf') === 37000 && (float) $approved->get('eliAskingRent') === 14.0,
+        'Approval creates one Property using edited specs and verified rent.');
+    $check($task->get('assignedUserId') === $eli->getId() && $task->get('parentId') === $approved->getId() &&
+        str_starts_with($task->get('name'), 'Confirm rent/availability') && $result['shortlistTaskId'] === null,
+        'Approval assigns the Property follow-up to Eli without a shortlist task.');
+    $check($propertyRepo->getRelation($approved, 'contacts')->where(['id' => $result['approvedContactId']])->count() === 1,
+        'Verified Contact is created and linked.');
+    $check($decide($stageA, 'approve', 1) === $result && $home() === $startCount + 2, 'Double approval returns the same result.');
+    $decide($stageB, 'edit', 0, ['fields' => $newFields]);
+    $requirement = $entities->createEntity('RealEstateRequest', ['name' => "FAKE Requirement $run", 'eliTransaction' => 'Lease',
+        'assignedUserId' => $eli->getId(), 'teamsIds' => [$eli->get('defaultTeamId')]]);
+    $linked = $decide($stageB, 'approve', 1, ['requirementId' => $requirement->getId(),
+        'contactId' => $result['approvedContactId'], 'contactConfirmed' => true]);
+    $shortlist = $entities->getEntityById('Task', $linked['shortlistTaskId']);
+    $check($linked['approvedPropertyId'] === $approved->getId() && $linked['propertyTaskId'] === $task->getId() &&
+        $linked['approvedContactId'] === $result['approvedContactId'], 'Duplicate links to existing Property, Contact and task.');
+    $check($shortlist->get('parentId') === $requirement->getId() && $shortlist->get('assignedUserId') === $eli->getId() &&
+        str_starts_with($shortlist->get('name'), 'Send shortlist'), 'Explicit requirement link creates Eli’s shortlist task.');
+    $check($decide($stageC, 'reject', 0)['status'] === 'Rejected' && $home() === $startCount, 'Rejection returns Home to its original count.');
+    $expectError(Conflict::class, fn () => $decide($stageC, 'approve', 1), 'Rejected items cannot be approved.');
+    $expectError(Conflict::class, fn () => $decide($sparse->getId(), 'approve', 0), 'Expired items cannot be approved.');
+    $check([$propertyRepo->count(), $entities->getRDBRepository('Contact')->count(), $entities->getRDBRepository('Task')->count()] ===
+        [$baseline[0] + 1, $baseline[1] + 1, $baseline[2] + 2], 'Rejection, expiration and replays create no extra CRM records.');
+
+    $manualAddress = "40 Synthetic $run Avenue";
+    $oldProperty = $entities->createEntity('RealEstateProperty', ['name' => "FAKE Property $run", 'type' => 'Warehouse',
+        'status' => 'Available', 'eliOffering' => 'Lease', 'addressStreet' => $manualAddress, 'addressCity' => 'Edison',
+        'addressState' => 'NJ', 'assignedUserId' => $eli->getId(), 'teamsIds' => [$eli->get('defaultTeamId')]],
+        ['silent' => true, PropertyLocation::SAVE_OPTION => true]);
+    $manualMessage = $store->capture('fake-golden', ['id' => "manual-$run", 'sender' => 'costar-search@example.invalid',
+        'subject' => 'FAKE Existing Property', 'body' => $manualAddress, 'attachments' => []], $current);
+    $manualFields = (object) (['address' => $manualAddress, 'listingId' => "FAKE-MANUAL-$run"] + $newFields);
+    $store->stage($manualMessage, [['fields' => $manualFields, 'confidence' => 'Review', 'ambiguities' => []]], $current);
+    $manualItem = $tray->where(['sourceId' => $manualMessage->getId()])->findOne();
+    $check($manualItem->get('dedupeState') === 'AddressReview', 'Address-only duplicate is flagged at staging.');
+    $expectError(Conflict::class, fn () => $decide($manualItem->getId(), 'approve', 0, ['offering' => 'Lease']),
+        'Address-only duplicate cannot create a twin.');
+    $manual = $decide($manualItem->getId(), 'approve', 0, ['propertyId' => $oldProperty->getId()]);
+    $check($manual['approvedPropertyId'] === $oldProperty->getId() &&
+        $entities->getEntityById('RealEstateProperty', $oldProperty->getId())->get('eliIntakeListingId') === $manualFields->listingId,
+        'Explicit linking writes the listing ID on an existing Property.');
+
+    $plainListing = 'FAKE overflow evidence: 75 Synthetic Way, Edison NJ; listing FAKE-75.';
+    $large = $makeMail('oversized', 'costar-search@example.invalid', str_repeat('X', 20001));
+    $malformed = $makeMail('malformed', 'costar-search@example.invalid', '');
+    $malformed['body']['content'] = ['invalid body'];
+    $pageReply = static function (array $rows, ?string $next, ?string $expectedToken) use ($fake, $check): Closure {
+        return $fake('POST', 'tools/execute/OUTLOOK_QUERY_EMAILS',
+            ['successful' => true, 'data' => ['response_data' => ['value' => $rows, 'next_page_token' => $next]]],
+            static fn (array $body) => $check(($body['arguments']['page_token'] ?? null) === $expectedToken,
+                'The inbox scan uses the expected continuation.'));
+    };
+    $GLOBALS['intakeWire'] = [$accounts('ACTIVE'), $scopes];
+    for ($page = 0; $page < 10; $page++) {
+        $pageRows = $page === 0 ? [$malformed, $large] : [];
+        for ($index = count($pageRows); $index < 25; $index++) {
+            $pageRows[] = $makeMail("overflow-$page-$index", 'costar-search@example.invalid', $plainListing);
+        }
+        $GLOBALS['intakeWire'][] = $pageReply($pageRows, "cursor-" . ($page + 1), $page ? "cursor-$page" : null);
+    }
+    $check($fetch->poll($user, $current) === 249 && !$GLOBALS['intakeWire'],
+        'The first 250 provider rows return partial progress instead of aborting the poll.');
+    $inboxKey = 'outlook:' . $owner;
+    $largeCopy = $store->find($inboxKey, $large['internetMessageId']);
+    $check($largeCopy->get('parseSkipReason') === 'Clean body exceeds 20,000 bytes' && $largeCopy->get('parsedAt') === $current &&
+        !$store->find($inboxKey, $malformed['internetMessageId']), 'Malformed message is skipped and oversized body has a terminal reason.');
+
+    // Only this parser instance gets synthetic paid-mode config; the already-open ORM stays on the disposable database.
+    // The fixture overrides the provider's entire cURL interface above.
+    $parseConfig = clone $config;
+    $parseConfig->set('database', ['dbname' => 'synthetic_mode_only']);
+    $parseConfig->set('siteUrl', 'https://fixture.example.invalid');
+    putenv('ELI_PRIVATE_FIXTURE');
+    putenv('ELI_AI_STUB=0');
+    putenv('ELI_AI_ENABLED=1');
+    putenv('ELI_AI_PROVIDER=gemini');
+    putenv('ELI_AI_DATA_TIER=paid');
+    putenv('ELI_AI_HYDROGEN_INPUT_PER_MILLION=0.01');
+    putenv('ELI_AI_HYDROGEN_OUTPUT_PER_MILLION=0.01');
+    $parse = $factory->createWith(EmailIntakeParse::class, ['config' => $parseConfig, 'provider' => new GeminiProvider()]);
+    $parseReply = static function (stdClass $handle) use ($plainListing, $check): array {
+        $check(str_ends_with($handle->url, ':generateContent') && str_contains($handle->options[CURLOPT_POSTFIELDS], $plainListing) &&
+            !str_contains($handle->options[CURLOPT_POSTFIELDS], str_repeat('X', 100)), 'Only valid, bounded evidence reaches the fake parser.');
+        return ['candidates' => [['content' => ['parts' => [['functionCall' => ['name' => 'extract_listings',
+            'args' => ['listings' => [['evidence' => $plainListing, 'address' => '75 Synthetic Way', 'city' => 'Edison',
+                'state' => 'NJ', 'listingId' => 'FAKE-75']]]]]]]]], 'usageMetadata' => ['promptTokenCount' => 100]];
+    };
+    $GLOBALS['intakeWire'] = array_fill(0, 3, $parseReply);
+    $parse->run($user, $current);
+    $check(!$GLOBALS['intakeWire'] && $tray->where(['sourceMessageId*' => "%overflow-%-$run%"])->count() === 3,
+        'Partial fetch still allows the bounded parser to stage valid mail.');
+    $last = $makeMail('overflow-last', 'costar-search@example.invalid', $plainListing);
+    $GLOBALS['intakeWire'] = [$accounts('ACTIVE'), $scopes, $pageReply([$last, $large], null, 'cursor-10')];
+    $later = gmdate('Y-m-d H:i:s', strtotime($current . ' UTC') + 7200);
+    $check($fetch->poll($user, $later) === 1 && !$GLOBALS['intakeWire'] && $store->find($inboxKey, $last['internetMessageId']),
+        'The next run resumes beyond 250 rows and does not recopy the oversized message.');
+    $GLOBALS['intakeWire'] = array_fill(0, 3, $parseReply);
+    $parse->run($user, $later);
+    $check(!$GLOBALS['intakeWire'] && $store->find($inboxKey, $large['internetMessageId'])->get('parsedAt') === $current &&
+        $tray->where(['sourceId' => $largeCopy->getId()])->count() === 0, 'Oversized mail never retries or produces a candidate.');
+    putenv('ELI_PRIVATE_FIXTURE=1');
+
     $check((int) $entities->getPDO()->query('SELECT COUNT(*) FROM email')->fetchColumn() === 0 &&
         (int) $entities->getPDO()->query("SELECT COUNT(*) FROM eli_approval_draft WHERE status = 'Sent'")->fetchColumn() === 0,
         'No native Email rows or Sent drafts.');

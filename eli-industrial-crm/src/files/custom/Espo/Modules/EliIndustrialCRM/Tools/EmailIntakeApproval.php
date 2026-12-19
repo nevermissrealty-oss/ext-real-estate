@@ -40,7 +40,7 @@ final class EmailIntakeApproval
             'approvedPropertyId' => $property->getId(), 'status' => 'Approved', 'propertyTaskId!=' => null,
         ])->findOne();
         $taskId = $prior?->get('propertyTaskId') ?: $this->records->save('Task', [
-            'name' => 'Confirm rent/availability — ' . $property->get('name'), 'status' => 'Not Started',
+            'name' => mb_substr('Confirm rent/availability — ' . $property->get('name'), 0, 255), 'status' => 'Not Started',
             'parentType' => 'RealEstateProperty', 'parentId' => $property->getId(),
         ], $eli->getId(), $team, ['silent' => true])->getId();
         $shortlist = null;
@@ -50,7 +50,7 @@ final class EmailIntakeApproval
                 'approvedRequirementId' => $requirementId, 'shortlistTaskId!=' => null,
             ])->findOne();
             $shortlist = $priorShortlist?->get('shortlistTaskId') ?: $this->records->save('Task', [
-                'name' => 'Send shortlist — ' . $requirement->get('name'), 'status' => 'Not Started',
+                'name' => mb_substr('Send shortlist — ' . $requirement->get('name'), 0, 255), 'status' => 'Not Started',
                 'parentType' => 'RealEstateRequest', 'parentId' => $requirementId,
             ], $eli->getId(), $team, ['silent' => true])->getId();
         }
@@ -87,9 +87,10 @@ final class EmailIntakeApproval
             }
             return $property;
         }
-        foreach ($this->dedupe->addressCandidates($fields) as $_) {
+        if ($found['dedupeState'] === 'AddressReview') {
             throw new Conflict('A Property already has this address. Explicitly choose the existing record to link it.');
         }
+        if ($found['dedupeState'] !== 'NoMatch') throw new BadRequest('Confirm valid Property identity fields.');
         $offering = $input['offering'] ?? null;
         if (!in_array($offering, ['Sale', 'Lease', 'Both'], true)) throw new BadRequest('Choose the offering for the new Property.');
         $values = [
