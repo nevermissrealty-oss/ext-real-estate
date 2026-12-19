@@ -27,11 +27,12 @@ final class EmailIntakeParse
             'inboxKey' => 'outlook:' . EmailIntakeFetch::owner($approver, (string) $this->config->get('cryptKey')),
             'sender' => $senders, 'parsedAt' => null, 'fetchedAt>' => gmdate('Y-m-d H:i:s', $time - 14 * 86400),
             'OR' => [['parseAttemptAt' => null], ['parseAttemptAt<=' => gmdate('Y-m-d H:i:s', $time - 3600)]],
-        ])->order('fetchedAt')->limit(0, 3)->find();
+        ])->order('fetchedAt')->order('id')->limit(0, 3)->find();
         foreach ($messages as $message) {
             [$subject, $body] = EmailIntakeExtraction::prepare($message->get('subject'), $message->get('body'));
             if ($body === '' || strlen($body) > 20000) {
-                $message->set('parseAttemptAt', $now);
+                $message->set(['parsedAt' => $now,
+                    'parseSkipReason' => $body === '' ? 'No text after cleanup' : 'Clean body exceeds 20,000 bytes']);
                 $this->entities->saveEntity($message);
                 continue;
             }

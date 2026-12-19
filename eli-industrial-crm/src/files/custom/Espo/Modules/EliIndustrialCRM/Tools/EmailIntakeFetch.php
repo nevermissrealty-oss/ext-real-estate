@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use Espo\Core\Utils\Config;
+use Espo\Core\Utils\Log;
 use Espo\Entities\User;
 use RuntimeException;
 
 final class EmailIntakeFetch
 {
-    public function __construct(private ComposioClient $client, private Config $config, private EmailIntakeStore $store) {}
+    public function __construct(private ComposioClient $client, private Config $config, private EmailIntakeStore $store,
+        private Log $log) {}
 
     public function poll(User $approver, string $now): ?int
     {
@@ -31,34 +33,69 @@ final class EmailIntakeFetch
         if (count($accounts) !== 1 || !$this->client->verifiedReadConfig($id, 'outlook', $scopes)) return null;
 
         $inbox = 'outlook:' . $owner;
-        $cursor = null;
         $copied = 0;
-        $since = gmdate('Y-m-d\TH:i:s\Z', strtotime($now . ' UTC') - 14 * 86400);
+        $time = strtotime($now . ' UTC');
+        sort($senders);
+        $key = hash('sha256', implode("\0", [$inbox, $id, $accounts[0], ...$senders]));
+        $checkpoint = $this->store->checkpoint($key);
+        $resuming = $checkpoint->get('cursor') && $checkpoint->get('windowStartedAt') > gmdate('Y-m-d H:i:s', $time - 86400);
+        $cursor = $resuming ? $checkpoint->get('cursor') : null;
+        $since = $resuming ? $checkpoint->get('windowSince') : gmdate('Y-m-d\TH:i:s\Z', $time - 14 * 86400);
+        $started = $resuming ? $checkpoint->get('windowStartedAt') : $now;
+        $seen = [];
         for ($page = 0; $page < 10; $page++) {
-            $batch = $this->client->outlookInboxPage($owner, $accounts[0], $senders, $since, $cursor);
-            foreach ($batch['rows'] as $row) {
-                $sender = strtolower(trim((string) ($row['from']['emailAddress']['address'] ?? '')));
-                if (!in_array($sender, $senders, true)) continue;
-                $providerId = $row['id'] ?? null;
-                $messageId = ($row['internetMessageId'] ?? '') ?: $providerId;
-                $body = $row['body']['content'] ?? null;
-                $subject = $row['subject'] ?? '';
-                if (!is_string($providerId) || $providerId === '' || !is_string($messageId) ||
-                    !is_string($body) || strlen($body) > 1_000_000 || !is_string($subject)) {
-                    throw new RuntimeException('An allowlisted inbox message could not be copied in full.');
-                }
-                if ($this->store->find($inbox, $messageId)) continue;
-                $attachments = ($row['hasAttachments'] ?? false) === true ?
-                    $this->client->outlookAttachmentMetadata($owner, $accounts[0], $providerId) : [];
-                $this->store->capture($inbox, ['id' => $messageId, 'sender' => $sender,
-                    'subject' => mb_substr($subject, 0, 255), 'body' => $body, 'attachments' => $attachments], $now);
-                $copied++;
+            try {
+                $batch = $this->client->outlookInboxPage($owner, $accounts[0], $senders, $since, $cursor);
+            } catch (RuntimeException $error) {
+                if (!$cursor) throw $error;
+                $this->log->warning('Email intake could not continue the inbox scan; captured messages remain available to parse.');
+                // If the first page of a resumed scan fails, discard the stale continuation.
+                $this->store->saveCheckpoint($checkpoint, $page === 0 ? null : $cursor, $since, $started);
+                return $copied;
             }
-            if ($batch['cursor'] === null) return $copied;
-            if ($cursor === $batch['cursor']) break;
+            if ($cursor !== null) $seen[$cursor] = true;
+            foreach ($batch['rows'] as $row) {
+                $copied += (int) $this->copy($row, $inbox, $owner, $accounts[0], $senders, $now);
+            }
             $cursor = $batch['cursor'];
+            if ($cursor === null) break;
+            if (isset($seen[$cursor]) || strlen($cursor) > 60000) {
+                $this->log->warning('Email intake discarded an invalid inbox continuation.');
+                $cursor = null;
+                break;
+            }
         }
-        throw new RuntimeException('Inbox intake exceeded its bounded polling window.');
+        $this->store->saveCheckpoint($checkpoint, $cursor, $since, $started);
+        return $copied;
+    }
+
+    private function copy(mixed $row, string $inbox, string $owner, string $account, array $senders, string $now): bool
+    {
+        $from = $row['from']['emailAddress']['address'] ?? null;
+        $sender = is_string($from) ? strtolower(trim($from)) : '';
+        if (!in_array($sender, $senders, true)) return false;
+        $providerId = $row['id'] ?? null;
+        $messageId = ($row['internetMessageId'] ?? '') ?: $providerId;
+        $body = $row['body']['content'] ?? null;
+        $subject = $row['subject'] ?? '';
+        if (!is_string($providerId) || $providerId === '' || strlen($providerId) > 2048 ||
+            !is_string($messageId) || $messageId === '' || strlen($messageId) > 2048 ||
+            !is_string($body) || !is_string($subject) || !mb_check_encoding([$messageId, $body, $subject], 'UTF-8')) {
+            $this->log->warning('Email intake skipped a malformed allowlisted message.');
+            return false;
+        }
+        if ($this->store->find($inbox, $messageId)) return false;
+        $reason = strlen($body) > 1_000_000 ? 'Raw body exceeds capture limit' : null;
+        try {
+            $attachments = ($row['hasAttachments'] ?? false) === true && $reason === null ?
+                $this->client->outlookAttachmentMetadata($owner, $account, $providerId) : [];
+        } catch (RuntimeException) {
+            $this->log->warning('Email intake skipped a message with unavailable attachment metadata.');
+            return false;
+        }
+        $this->store->capture($inbox, ['id' => $messageId, 'sender' => $sender, 'subject' => mb_substr($subject, 0, 255),
+            'body' => $reason === null ? $body : '', 'attachments' => $attachments, 'parseSkipReason' => $reason], $now);
+        return true;
     }
 
     public static function owner(User $approver, string $key): string

@@ -23,11 +23,26 @@ final class EmailIntakeStore
     public function capture(string $account, array $mail, string $now): Entity
     {
         $key = hash('sha256', $account . "\0" . $mail['id']);
+        $reason = $mail['parseSkipReason'] ?? null;
         return $this->find($account, $mail['id']) ?? $this->entities->createEntity('EliIntakeMessage', [
             'name' => 'Inbox message', 'sourceKey' => $key, 'inboxKey' => $account, 'messageId' => $mail['id'],
             'sender' => $mail['sender'], 'subject' => $mail['subject'], 'body' => $mail['body'],
             'attachments' => $mail['attachments'], 'fetchedAt' => $now,
+            'parseSkipReason' => $reason, 'parsedAt' => $reason === null ? null : $now,
         ]);
+    }
+
+    public function checkpoint(string $key): Entity
+    {
+        return $this->entities->getRDBRepository('EliIntakeCheckpoint')->where(['pollKey' => $key])->findOne() ??
+            $this->entities->getNewEntity('EliIntakeCheckpoint')->set(['pollKey' => $key, 'name' => 'Inbox scan continuation']);
+    }
+
+    public function saveCheckpoint(Entity $checkpoint, ?string $cursor, string $since, string $started): void
+    {
+        if ($cursor === null && $checkpoint->isNew()) return;
+        $checkpoint->set(['cursor' => $cursor, 'windowSince' => $since, 'windowStartedAt' => $started]);
+        $this->entities->saveEntity($checkpoint);
     }
 
     public function stage(Entity $message, array $items, string $now): int

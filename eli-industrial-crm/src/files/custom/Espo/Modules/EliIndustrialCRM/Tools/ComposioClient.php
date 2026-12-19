@@ -70,9 +70,9 @@ final class ComposioClient
     {
         $data = $this->readOutlookIntake('OUTLOOK_LIST_OUTLOOK_ATTACHMENTS', $owner, $account,
             ['message_id' => $message, 'response_detail' => 'minimal']);
-        return array_map(static fn (array $row): array => array_intersect_key($row, array_flip([
+        return array_values(array_map(static fn (array $row): array => array_intersect_key($row, array_flip([
             'id', 'name', 'size', 'contentType', 'isInline',
-        ])), $data['rows']);
+        ])), array_filter($data['rows'], 'is_array')));
     }
 
     private function readOutlookIntake(string $action, string $owner, string $account, array $arguments): array

@@ -194,6 +194,10 @@ $internal = [
         'sourceKey' => $string, 'inboxKey' => $string, 'messageId' => $text, 'sender' => $string, 'subject' => $string,
         'body' => $text + ['dbType' => 'mediumtext'], 'attachments' => ['type' => 'jsonArray'],
         'fetchedAt' => $dateTime, 'parsedAt' => $dateTime, 'parseAttemptAt' => $dateTime,
+        'parseSkipReason' => $string,
+    ],
+    'EliIntakeCheckpoint' => [
+        'pollKey' => $string, 'cursor' => $text, 'windowSince' => $string, 'windowStartedAt' => $dateTime,
     ],
     'EliIntakeItem' => [
         'itemKey' => $string, 'source' => $link('EliIntakeMessage'), 'sourceMessageId' => $text, 'sender' => $string,
@@ -246,7 +250,7 @@ $internal = [
 $unique = [
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
-    'EliIntakeMessage' => 'sourceKey', 'EliIntakeItem' => 'itemKey',
+    'EliIntakeMessage' => 'sourceKey', 'EliIntakeItem' => 'itemKey', 'EliIntakeCheckpoint' => 'pollKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey', 'EliSpreadsheetBatch' => 'confirmationKey',
