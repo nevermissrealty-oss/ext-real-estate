@@ -88,7 +88,7 @@ final class IndustrialRecords
             $entity->set('eliStage', DealStage::NEW);
         } elseif ($entity->isAttributeChanged('eliStage')) {
             if (!DealStage::canMove($entity->getFetched('eliStage'), $entity->get('eliStage'))) {
-                throw new BadRequest('Only moves between New leads and Qualified or Unqualified Leads are allowed.');
+                throw new BadRequest('Choose an allowed move from the current stage.');
             }
         } elseif (!$opportunity || !$entity->isAttributeChanged('eliPipeline')) {
             if ($opportunity && $entity->isAttributeChanged('stage')) {

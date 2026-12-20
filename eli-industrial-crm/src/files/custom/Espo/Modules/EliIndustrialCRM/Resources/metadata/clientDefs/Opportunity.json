@@ -28,28 +28,63 @@
     },
     "eliPipelines": {
         "Tenant & Buyer Representation": [
+            "Unqualified Leads",
             "New leads",
             "Qualified Leads",
-            "Unqualified Leads"
+            "Property matching",
+            "Properties submitted",
+            "Property tour completed",
+            "Listing agreement",
+            "Closed\/Won",
+            "Lost"
         ],
         "Landlord & Seller Representation": [
+            "Unqualified Leads",
             "New leads",
             "Qualified Leads",
-            "Unqualified Leads"
+            "Property matching",
+            "Properties submitted",
+            "Property tour completed",
+            "Listing agreement",
+            "Closed\/Won",
+            "Lost"
         ]
     },
     "eliStageTransitions": {
-        "New leads": [
-            "Qualified Leads",
-            "Unqualified Leads"
-        ],
-        "Qualified Leads": [
-            "New leads"
-        ],
         "Unqualified Leads": [
             "New leads"
-        ]
+        ],
+        "New leads": [
+            "Unqualified Leads",
+            "Qualified Leads"
+        ],
+        "Qualified Leads": [
+            "Property matching",
+            "Lost"
+        ],
+        "Property matching": [
+            "Properties submitted",
+            "Lost"
+        ],
+        "Properties submitted": [
+            "Property tour completed",
+            "Lost"
+        ],
+        "Property tour completed": [
+            "Listing agreement",
+            "Lost"
+        ],
+        "Listing agreement": [
+            "Closed\/Won",
+            "Lost"
+        ],
+        "Closed\/Won": [],
+        "Lost": []
     },
+    "eliTerminalStages": [
+        "Closed\/Won",
+        "Lost"
+    ],
     "relationshipPanels": {
         "eliQuickActivities": {
             "create": false,

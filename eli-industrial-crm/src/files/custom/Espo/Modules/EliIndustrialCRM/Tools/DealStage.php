@@ -11,30 +11,32 @@ final class DealStage
     public const NEW = 'New leads';
     public const QUALIFIED = 'Qualified Leads';
     public const UNQUALIFIED = 'Unqualified Leads';
-    public const STAGES = [self::NEW, self::QUALIFIED, self::UNQUALIFIED];
+    public const MATCHING = 'Property matching';
+    public const SUBMITTED = 'Properties submitted';
+    public const TOUR_COMPLETED = 'Property tour completed';
+    public const LISTING_AGREEMENT = 'Listing agreement';
+    public const WON = 'Closed/Won';
+    public const LOST = 'Lost';
+    public const STAGES = [
+        self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED,
+        self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST,
+    ];
     public const TRANSITIONS = [
-        self::NEW => [self::QUALIFIED, self::UNQUALIFIED],
-        self::QUALIFIED => [self::NEW],
         self::UNQUALIFIED => [self::NEW],
+        self::NEW => [self::UNQUALIFIED, self::QUALIFIED],
+        self::QUALIFIED => [self::MATCHING, self::LOST],
+        self::MATCHING => [self::SUBMITTED, self::LOST],
+        self::SUBMITTED => [self::TOUR_COMPLETED, self::LOST],
+        self::TOUR_COMPLETED => [self::LISTING_AGREEMENT, self::LOST],
+        self::LISTING_AGREEMENT => [self::WON, self::LOST],
+        self::WON => [],
+        self::LOST => [],
     ];
     public const PIPELINES = [
         self::TENANT => self::STAGES,
         self::LANDLORD => self::STAGES,
     ];
-    private const LEGACY_PIPELINES = [
-        self::TENANT => ['New Leads', 'Requirements qualified', 'Property matching', 'Properties submitted',
-            'Property tour scheduled', 'Property tour completed', 'LOI submitted', 'Negotiations', 'Contract', 'Closed', 'Lost'],
-        self::LANDLORD => ['New owner prospect', 'Initial contact', 'Property information received', 'Valuation completed',
-            'Listing proposal', 'Listing agreement', 'Property marketed', 'Inquiries received', 'Offers received',
-            'Negotiations', 'Contract', 'Closed', 'Lost'],
-    ];
-    public const TERMINAL = ['Closed', 'Lost'];
-
-    public static function options(): array
-    {
-        return array_values(array_unique([...self::STAGES, ...array_merge(...array_values(self::LEGACY_PIPELINES)),
-            'Qualified', 'Negotiation', 'Negotiation/Review', 'Won', 'Closed Won', 'Closed Lost', 'Tour scheduled']));
-    }
+    public const TERMINAL = [self::WON, self::LOST];
 
     public static function valid(mixed $pipeline, mixed $stage): bool
     {
@@ -59,10 +61,11 @@ final class DealStage
 
     public static function stock(string $stage): string
     {
+        // Espo uses its own closed values for reporting and forecast logic.
         return match ($stage) {
-            self::NEW => 'Prospecting',
-            self::UNQUALIFIED => 'Closed Lost',
-            default => 'Qualification',
+            self::WON => 'Closed Won',
+            self::LOST => 'Closed Lost',
+            default => $stage,
         };
     }
 }

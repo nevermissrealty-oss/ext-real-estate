@@ -34,7 +34,7 @@ foreach ($source in @('ghl', 'salesforce')) {
             @{kind='contacts'; csv="$beginning`nC1,Synthetic,Tester,$key@example.invalid,A1"}
             @{kind='properties'; csv="Id,Property Name,Asking Price,Clear_Height__c`nP1,$key Warehouse,150,28"}
             @{kind='companies'; csv="Id,Name`nA1,$key Example Company"}
-            @{kind='opportunities'; csv="Id,Name,AccountId,ContactId,PropertyId,Pipeline,StageName`nO1,$key Demo Deal,A1,C1,P1,Tenant & Buyer Representation,Requirements qualified`nO2,Missing Property,A1,C1,INVALID,Tenant & Buyer Representation,Requirements qualified"}
+            @{kind='opportunities'; csv="Id,Name,AccountId,ContactId,PropertyId,Pipeline,StageName`nO1,$key Demo Deal,A1,C1,P1,Tenant & Buyer Representation,Qualified Leads`nO2,Missing Property,A1,C1,INVALID,Tenant & Buyer Representation,Qualified Leads"}
         )
     }
     Call 'EliWorkspace/import-preview' $payload -Approver -Expected 403

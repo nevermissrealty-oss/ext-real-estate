@@ -6,7 +6,9 @@ use Espo\Core\Api\RequestNull;
 use Espo\Core\Application;
 use Espo\Core\Exceptions\BadRequest;
 use Espo\Modules\EliIndustrialCRM\Api\OpportunityPipelines;
+use Espo\Modules\EliIndustrialCRM\Tools\AssistTools;
 use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
+use Espo\Modules\EliIndustrialCRM\Tools\NaturalQuickLog;
 
 if (PHP_SAPI !== 'cli' || $argc !== 2 || getenv('ELI_PRIVATE_FIXTURE') !== '1') {
     throw new RuntimeException('Use an explicitly designated disposable fixture.');
@@ -16,7 +18,8 @@ require 'bootstrap.php';
 $app = new Application();
 $container = $app->getContainer();
 $config = $container->get('config');
-if (!preg_match('/^eli_fixture(?:_[a-z0-9]+)?$/D', (string) $config->get('database.dbname'))) {
+if (!preg_match('/^eli_fixture(?:_[a-z0-9]+)?$/D', (string) $config->get('database.dbname')) ||
+    !in_array($config->get('database.host'), ['localhost', '127.0.0.1', '::1'], true)) {
     throw new RuntimeException('Expected a disposable database.');
 }
 $entities = $container->get('entityManager');
@@ -50,18 +53,38 @@ $pdo = $entities->getPDO();
 $snapshot = static fn (): array => $pdo->query(
     'SELECT id, eli_pipeline, eli_stage, stage FROM opportunity WHERE deleted = 0 ORDER BY id'
 )->fetchAll(PDO::FETCH_ASSOC);
+$leadSnapshot = static fn (): array => $pdo->query(
+    'SELECT id, eli_stage FROM lead WHERE deleted = 0 ORDER BY id'
+)->fetchAll(PDO::FETCH_ASSOC);
 $before = $snapshot();
+$leadsBefore = $leadSnapshot();
+$expected = ['Unqualified Leads', 'New leads', 'Qualified Leads', 'Property matching', 'Properties submitted',
+    'Property tour completed', 'Listing agreement', 'Closed/Won', 'Lost'];
 $txn = $entities->getTransactionManager();
 $txn->start();
 try {
     $token = bin2hex(random_bytes(4));
     $ownership = ['assignedUserId' => $eli->getId(), 'teamsIds' => [$eli->get('defaultTeamId')]];
-    $lead = $entities->createEntity('Lead', ['lastName' => "FAKE Saturday Lead $token"] + $ownership, ['silent' => true]);
-    $deal = $entities->createEntity('Opportunity', ['name' => "FAKE Saturday Opportunity $token",
-        'eliPipeline' => DealStage::TENANT, 'eliStage' => DealStage::QUALIFIED] + $ownership, ['silent' => true]);
-    $check($lead->get('eliStage') === DealStage::NEW, 'New Lead defaults to New leads.');
-    $check($deal->get('eliStage') === DealStage::NEW && $deal->get('stage') === 'Prospecting',
+    $contact = $entities->createEntity('Contact', ['lastName' => "FAKE Pipeline Contact $token"] + $ownership, ['silent' => true]);
+    $lead = $entities->createEntity('Lead', ['lastName' => "FAKE Pipeline Lead $token", 'eliStage' => DealStage::WON] +
+        $ownership, ['silent' => true]);
+    $name = "FAKE Pipeline Opportunity $token";
+    $deal = $entities->createEntity('Opportunity', ['name' => $name, 'eliPipeline' => DealStage::TENANT,
+        'eliStage' => DealStage::QUALIFIED, 'stage' => 'Closed Won'] + $ownership, ['silent' => true]);
+    $entities->getRDBRepository('Opportunity')->getRelation($deal, 'contacts')->relate($contact);
+    $check($lead->get('eliStage') === DealStage::NEW, 'New Lead starts at New leads despite a supplied stage.');
+    $check($deal->get('eliStage') === DealStage::NEW && $deal->get('stage') === DealStage::NEW,
         'Opportunity starts at New leads even if an advanced stage was requested.');
+    $factory = $app->getInjectableFactory();
+    $assist = $factory->create(AssistTools::class);
+    $quickLog = $factory->create(NaturalQuickLog::class);
+    $checkBoard = static function (string $target) use ($request, $deal, $check): void {
+        $state = $request();
+        $rows = array_column($state['deals'], null, 'id');
+        $check(($rows[$deal->getId()]['stage'] ?? null) === $target &&
+            !in_array($deal->getId(), array_column($state['review'], 'id'), true), "$target appears on the board outside review.");
+    };
+    $checkBoard(DealStage::NEW);
     $changeDeal = static fn (string $from, string $stage): array =>
         $request(['id' => $deal->getId(), 'pipeline' => DealStage::TENANT] + compact('from', 'stage'));
     $changeLead = static function (string $stage) use ($entities, $lead): void {
@@ -69,19 +92,32 @@ try {
         $record->set('eliStage', $stage);
         $entities->saveEntity($record, ['silent' => true]);
     };
+    $reject(fn () => $changeDeal(DealStage::NEW, DealStage::MATCHING), 'Board rejects skipping qualification.');
+    $reject(fn () => $changeLead(DealStage::LOST), 'Native Lead save cannot skip the New leads gate.');
     foreach ([
-        [DealStage::NEW, DealStage::QUALIFIED], [DealStage::QUALIFIED, DealStage::NEW],
         [DealStage::NEW, DealStage::UNQUALIFIED], [DealStage::UNQUALIFIED, DealStage::NEW],
+        ...array_map(null, array_slice($expected, 1, 6), array_slice($expected, 2, 6)),
     ] as [$from, $target]) {
         $check($changeDeal($from, $target)['stage'] === $target &&
             $entities->getEntityById('Opportunity', $deal->getId())->get('eliStage') === $target, "Board move $from to $target.");
         $changeLead($target);
         $check($entities->getEntityById('Lead', $lead->getId())->get('eliStage') === $target, "Lead move $from to $target.");
+        $checkBoard($target);
     }
-    $changeDeal(DealStage::NEW, DealStage::QUALIFIED);
-    $changeLead(DealStage::QUALIFIED);
-    $reject(fn () => $changeDeal(DealStage::QUALIFIED, DealStage::UNQUALIFIED), 'Board rejects direct sideways moves.');
-    $reject(fn () => $changeLead(DealStage::UNQUALIFIED), 'Native Lead save rejects direct sideways moves.');
+    $reject(fn () => $changeDeal(DealStage::WON, DealStage::LOST), 'A won deal cannot move to Lost.');
+    $reject(fn () => $changeLead(DealStage::UNQUALIFIED), 'A closed Lead cannot move back to Unqualified Leads.');
+    $other = $entities->createEntity('Opportunity', ['name' => "FAKE Lost Opportunity $token",
+        'eliPipeline' => DealStage::LANDLORD] + $ownership, ['silent' => true]);
+    foreach ([[DealStage::NEW, DealStage::QUALIFIED], [DealStage::QUALIFIED, DealStage::LOST]] as [$from, $stage]) {
+        $request(['id' => $other->getId(), 'pipeline' => DealStage::LANDLORD] + compact('from', 'stage'));
+    }
+    $boardRows = array_column($request()['deals'], null, 'id');
+    $check(($boardRows[$other->getId()]['stage'] ?? null) === DealStage::LOST &&
+        !$boardRows[$other->getId()]['canMove'] && !$boardRows[$deal->getId()]['canMove'], 'Lost is on the board and both outcomes are terminal.');
+    $context = $quickLog->context(['contactId' => $contact->getId()]);
+    $check(($context['opportunities'][0]['stage'] ?? null) === DealStage::WON, 'Quick Log shows the exact current stage.');
+    $result = $assist->run('search', ['scope' => 'opportunity', 'query' => $token, 'status' => DealStage::WON], [], false);
+    $check(array_column($result['records'], 'id') === [$deal->getId()], 'Assist can filter exact restored stages.');
     $direct = $entities->getEntityById('Opportunity', $deal->getId());
     $reject(function () use ($direct, $entities): void {
         $direct->set('eliStage', DealStage::UNQUALIFIED);
@@ -100,13 +136,21 @@ try {
         $entities->saveEntity($legacy);
     }, 'Legacy changes need an approved mapping.');
     $metadata = $container->get('metadata');
-    $check($metadata->get(['clientDefs', 'Opportunity', 'eliStageTransitions']) === DealStage::TRANSITIONS &&
-        $metadata->get(['entityDefs', 'Lead', 'fields', 'eliStage', 'options']) === DealStage::STAGES, 'Generated stages and move rules are registered.');
+    foreach (['Opportunity', 'Lead'] as $scope) {
+        $field = $metadata->get(['entityDefs', $scope, 'fields', 'eliStage']);
+        $check($field['options'] === $expected && $field['default'] === 'New leads', "$scope filter options are ordered and the default is explicit.");
+    }
+    $pipelines = $metadata->get(['clientDefs', 'Opportunity', 'eliPipelines']);
+    $check($pipelines === [DealStage::TENANT => $expected, DealStage::LANDLORD => $expected], 'Both boards use the exact ordered columns.');
+    $check($metadata->get(['clientDefs', 'Opportunity', 'eliStageTransitions']) === DealStage::TRANSITIONS, 'Generated move rules are registered.');
+    $check($metadata->get(['entityDefs', 'Opportunity', 'fields', 'stage', 'options']) === array_map([DealStage::class, 'stock'], $expected),
+        'Native Opportunity options use current stage keys and Espo closed keys.');
 } finally {
     $txn->rollback();
 }
 $check($snapshot() === $before, 'All pre-existing opportunity stages are unchanged, and synthetic records were rolled back.');
+$check($leadSnapshot() === $leadsBefore && !$entities->getEntityById('Contact', $contact->getId()), 'Synthetic Lead and Contact records were rolled back.');
 $check((int) $pdo->query('SELECT COUNT(*) FROM email')->fetchColumn() === 0 &&
     (int) $pdo->query("SELECT COUNT(*) FROM eli_approval_draft WHERE status = 'Sent'")->fetchColumn() === 0,
     'No Email rows and no Sent drafts.');
-echo "PASS: $checks Saturday stage and cleanup checks.\n";
+echo "PASS: $checks pipeline stage and cleanup checks.\n";

@@ -6,9 +6,15 @@
         "eliStage": {
             "type": "enum",
             "options": [
+                "Unqualified Leads",
                 "New leads",
                 "Qualified Leads",
-                "Unqualified Leads"
+                "Property matching",
+                "Properties submitted",
+                "Property tour completed",
+                "Listing agreement",
+                "Closed\/Won",
+                "Lost"
             ],
             "default": "New leads",
             "view": "eli-industrial-crm:views\/fields\/pipeline-stage",

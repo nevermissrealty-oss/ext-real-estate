@@ -220,12 +220,14 @@ been verified.
 
 Open **Opportunities** for the Tenant & Buyer Representation and Landlord & Seller
 Representation boards. Every new Opportunity and Lead starts at **New leads**.
-From New leads, move to either **Qualified Leads** or **Unqualified Leads**. From
-either of those stages the only next move is back to New leads. Lead record status
-still tracks the native conversion lifecycle separately from lead stage.
+From New leads, move back to **Unqualified Leads** or forward to **Qualified Leads**.
+Unqualified Leads can return to New leads. From Qualified Leads, the forward path
+is **Property matching → Properties submitted → Property tour completed → Listing
+agreement → Closed/Won**. Qualified and later open stages can also move to
+**Lost**. Lead record status still tracks the native conversion lifecycle.
 
-Install and upgrade leave existing Opportunity stages unchanged. Historical
-stages are visible in **Needs review** and wait for an approved mapping.
+Install and upgrade leave existing Opportunity stages unchanged. Only records
+outside the current board configuration appear in **Needs review**.
 
 Run `php tests/saturday-stages-fixture.php /path/to/disposable/fixture` with
 `ELI_PRIVATE_FIXTURE=1` to verify stage moves and preservation of existing
