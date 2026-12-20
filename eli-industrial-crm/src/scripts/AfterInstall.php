@@ -1,6 +1,7 @@
 <?php
 
 use Espo\ORM\Query\UpdateBuilder;
+use Espo\Modules\EliIndustrialCRM\Tools\MeetingProperties;
 
 class AfterInstall
 {
@@ -44,6 +45,10 @@ class AfterInstall
         });
 
         $scheduled = $manager->getRDBRepository('ScheduledJob');
+        $manager->getTransactionManager()->run(static function () use ($manager): void {
+            $legacy = $manager->getRDBRepository('Meeting')->where(['parentType' => 'RealEstateProperty'])->find();
+            foreach ($legacy as $meeting) MeetingProperties::syncLegacy($manager, $meeting);
+        });
         if (!$scheduled->where(['job' => 'EliLeaseExpiry'])->findOne()) {
             $job = $manager->getNewEntity('ScheduledJob');
             $job->set(['name' => 'Lease expiry drafts', 'job' => 'EliLeaseExpiry',

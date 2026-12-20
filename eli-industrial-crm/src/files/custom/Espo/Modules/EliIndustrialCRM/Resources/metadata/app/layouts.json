@@ -50,6 +50,12 @@
     "Meeting": {
         "detail": {
             "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "filters": {
+            "module": "EliIndustrialCRM"
         }
     },
     "Account": {

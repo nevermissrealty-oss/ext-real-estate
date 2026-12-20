@@ -1,0 +1,14 @@
+{
+    "fields": {
+        "eliShowing": "Showing",
+        "eliMeetingType": "Meeting Type",
+        "eliProperties": "Properties",
+        "eliOutcome": "Outcome",
+        "eliRequirement": "Requirement",
+        "eliOpportunity": "Opportunity",
+        "account": "Company"
+    },
+    "links": {
+        "account": "Company"
+    }
+}

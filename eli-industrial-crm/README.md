@@ -217,23 +217,12 @@ Run `php tests/saturday-stages-fixture.php /path/to/disposable/fixture` with
 records. `node tests/opportunity-pipelines.mjs` also exercises the loopback API
 when given the disposable fixture settings and synthetic approver credential.
 
-### Field Canvass
+### Meetings
 
-Open **Field Canvass** from Home as the configured Eli approver or designated
-Joseph administrator. Start with a CRM town name and an optional partner. Find a
-property in that town or add an unlisted site. Enter any observations, use **Dictate**
-for notes, optionally add a JPEG or PNG photo, and tap an outcome to save. A saved
-visit adds to the property's Quick Log history and creates a follow-up task for Eli.
-The summary counts distinct visited sites, conversations, and newly added sites.
-
-Device GPS fills coordinates. A unique, exact CRM pin can supply its recorded
-address for review; unmatched locations require a manually verified street address.
-An unlisted site starts Off Market without an inferred deal type. Canvassing does
-not change the availability of an existing property.
-
-Run `php tests/field-canvass-fixture.php /path/to/disposable/fixture` with
-`ELI_PRIVATE_FIXTURE=1`. The script rolls back the fixture records and removes its
-synthetic image.
+Meetings can be General, Canvass, or Site Tour. Filter by type in the Meetings list
+or Calendar. In a meeting, the configured approver can search for and link several
+properties. Existing property parents are retained and also linked into the
+meeting's property list.
 
 ### Matcher locations
 

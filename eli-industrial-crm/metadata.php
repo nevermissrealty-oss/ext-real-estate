@@ -111,6 +111,8 @@ $existing = [
     ],
     'Meeting' => [
         'eliShowing' => ['type' => 'bool', 'default' => false],
+        'eliMeetingType' => ['type' => 'enum', 'options' => ['General', 'Canvass', 'Site Tour'], 'default' => 'General'],
+        'eliProperties' => ['type' => 'linkMultiple', 'readOnly' => true],
         'eliOutcome' => $text,
         'eliRequirement' => $link('RealEstateRequest'),
         'eliOpportunity' => $link('Opportunity'),
@@ -273,8 +275,12 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'Meeting') {
         $links['eliOpportunity']['foreign'] = 'eliShowings';
+        $links['eliProperties'] = ['type' => 'hasMany', 'entity' => 'RealEstateProperty',
+            'relationName' => 'eliMeetingProperty', 'foreign' => 'eliMeetings'];
     }
     if ($scope === 'RealEstateProperty') {
+        $links['eliMeetings'] = ['type' => 'hasMany', 'entity' => 'Meeting',
+            'relationName' => 'eliMeetingProperty', 'foreign' => 'eliProperties'];
         $links['eliListings'] = ['type' => 'hasMany', 'entity' => 'EliListing', 'foreign' => 'property'];
         $links['eliLeases'] = ['type' => 'hasMany', 'entity' => 'EliLease', 'foreign' => 'property'];
         $labels = ['eliPriceDisplay' => 'Price / basis', 'eliTownDisplay' => 'Town',
@@ -512,6 +518,15 @@ $write('layouts/Lead/filters', ['eliStage', 'assignedUser', 'teams', 'createdAt'
     'opportunityAmountConverted', 'industry', 'targetLists', 'createdAccount']);
 foreach (['detail', 'list', 'filters'] as $layout) {
     $layoutLocation['Lead'][$layout] = ['module' => 'EliIndustrialCRM'];
+}
+$write('layouts/Meeting/filters', ['eliMeetingType', 'assignedUser', 'teams', 'createdAt', 'createdBy', 'modifiedAt',
+    'account', 'dateStart', 'status', 'parent', 'users', 'contacts', 'leads']);
+$write('layouts/Meeting/list', [
+    ['name' => 'name', 'link' => true], ['name' => 'eliMeetingType', 'width' => 13], ['name' => 'parent', 'width' => 20],
+    ['name' => 'status', 'width' => 13], ['name' => 'dateStart', 'width' => 15], ['name' => 'assignedUser', 'width' => 15],
+]);
+foreach (['list', 'filters'] as $layout) {
+    $layoutLocation['Meeting'][$layout] = ['module' => 'EliIndustrialCRM'];
 }
 $write('metadata/app/layouts', $layoutLocation);
 $quickPanel = ['create' => false, 'select' => false,
