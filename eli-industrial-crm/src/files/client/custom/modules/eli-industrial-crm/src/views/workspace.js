@@ -92,7 +92,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
 
         post(path, body) {
             return this.workspaceRequest(Espo.Ajax.postRequest('EliWorkspace/' + path, body,
-                {timeout: path === 'assistant-ai' || path === 'assistant-preview' ? 50000 : 12000}));
+                {timeout: path === 'assistant-ai' ? 65000 : path === 'assistant-preview' ? 50000 : 12000}));
         }
 
         async workspaceRequest(request) {
@@ -430,7 +430,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             this.assistConversation(parent, {
                 heading: 'What’s next?',
                 intro: 'Find a property fit, understand the tradeoffs, or prepare the next step.',
-                placeholder: aiAvailable ? 'Ask about a property, requirement, or follow-up…' : keywordPlaceholder,
+                placeholder: aiAvailable ? 'Ask about a property, follow-up, or inbox reply…' : keywordPlaceholder,
                 verb: 'Ask', hint: aiAvailable ? 'Ask about your CRM' : keywordHint,
                 notice: offlineNotice,
                 footer: 'Ask AI is read-only. Nothing sends automatically.',
@@ -627,6 +627,16 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             };
             if (answer.source) output.append(link(answer.source));
             if (answer.message) output.append(element('p', answer.message));
+            if (answer.kind === 'emailSearch') {
+                const list = element('ul');
+                for (const item of answer.messages) {
+                    const row = element('li');
+                    row.append(element('strong', item.subject), element('p', `${item.receivedAt} UTC · ${item.sender}`));
+                    list.append(row);
+                }
+                if (list.childElementCount) output.append(list);
+                return;
+            }
             if (answer.verdict) output.append(element('p', answer.verdict, 'eli-match-verdict'));
             if (answer.kind === 'rankedMatches') {
                 output.append(element('h3', 'CRM matcher results'));

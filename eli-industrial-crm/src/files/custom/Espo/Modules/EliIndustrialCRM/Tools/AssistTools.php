@@ -46,16 +46,23 @@ final class AssistTools
         'leases' => ['Find leases expiring within the requested number of months; defaults to eight.', ['months']],
         'missing' => ['Find missing or suspect property or lease data, optionally by name or town.', ['query', 'scope']],
         'tasks' => ['Find my open follow-up tasks.', []],
+        'email_search' => ['Search the signed-in user’s read-only inbox. Copy the contact or company name and building address, name, or square footage literally from the question. Do not guess.', ['contact', 'property']],
     ];
 
     private const NUMBERS = ['minDocks', 'minSf', 'minHeight', 'minDriveIns', 'months'];
 
-    public function __construct(private Records $records, private Acl $acl, private Assistant $assistant) {}
+    public function __construct(private Records $records, private Acl $acl, private Assistant $assistant,
+        private AssistInboxSearch $inbox) {}
 
-    public function declarations(bool $action): array
+    public function declarations(bool $action, bool $email = false): array
     {
         $result = [];
-        foreach ($action ? ['match' => self::TOOLS['match']] : self::TOOLS as $name => [$description, $fields]) {
+        $tools = match (true) {
+            $action => ['match' => self::TOOLS['match']],
+            $email => ['email_search' => self::TOOLS['email_search']],
+            default => array_diff_key(self::TOOLS, ['email_search' => true]),
+        };
+        foreach ($tools as $name => [$description, $fields]) {
             $properties = [];
             foreach ($fields as $field) {
                 $properties[$field] = ['type' => in_array($field, self::NUMBERS, true) ? 'integer' : 'string'];
@@ -69,7 +76,8 @@ final class AssistTools
 
     public function run(mixed $tool, mixed $args, array $context, bool $action): array
     {
-        if (!is_string($tool) || !isset(self::TOOLS[$tool]) || ($action && $tool !== 'match') || !is_array($args)) {
+        if (!is_string($tool) || !isset(self::TOOLS[$tool]) || ($action && $tool !== 'match') || !is_array($args) ||
+            ($tool === 'email_search' && (!is_string($context['question'] ?? null) || !AssistInboxSearch::requested($context['question'])))) {
             throw new BadRequest('AI could not interpret this request. Try a direct CRM lookup.');
         }
         foreach ($args as $key => $value) {
@@ -90,6 +98,7 @@ final class AssistTools
             'leases' => $this->leaseDates(min(24, $args['months'] ?? 8)),
             'missing' => $this->missing($args),
             'tasks' => $this->assistant->ask(['kind' => 'tasks']),
+            'email_search' => $this->inbox->search($args, $context['question']),
         };
     }
 

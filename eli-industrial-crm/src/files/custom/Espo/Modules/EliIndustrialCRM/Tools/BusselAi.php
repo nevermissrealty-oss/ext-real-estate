@@ -32,8 +32,9 @@ PROMPT;
         $question = $input['question'] ?? null;
         if (!is_string($question) || trim($question) === '' || mb_strlen($question) > 300) return $offline;
         $action = ($input['mode'] ?? '') === 'action';
+        $email = !$action && AssistInboxSearch::requested($question);
         $diagnostic = null;
-        if (!$action) {
+        if (!$action && !$email) {
             try {
                 $diagnostic = $this->tools->diagnostic($input);
                 if ($diagnostic !== null && in_array($diagnostic['kind'], ['rankedMatches', 'clarify'], true)) {
@@ -51,7 +52,7 @@ PROMPT;
             return ['available' => true, 'answer' => $diagnostic, 'model' => null];
         }
         ['provider' => $provider, 'stub' => $stub] = $state;
-        $model = $action || $diagnostic !== null || preg_match('/\b(?:why|explain|diagnos\w*)\b/i', $question) ?
+        $model = $action || $email || $diagnostic !== null || preg_match('/\b(?:why|explain|diagnos\w*)\b/i', $question) ?
             AssistMode::HYDROGEN : AssistMode::LITE;
         $usage = null;
         $result = [];
@@ -79,7 +80,8 @@ PROMPT;
                 $success = true;
                 return ['available' => true, 'answer' => $diagnostic, 'model' => $model];
             }
-            $result = $adapter->choose($model, self::PROMPT, $question, $this->tools->declarations($action));
+            $result = $adapter->choose($model, self::PROMPT, $question, $this->tools->declarations($action, $email));
+            if ($email && ($result['name'] ?? null) !== 'email_search') throw new \RuntimeException('Unexpected inbox tool.');
             $answer = $this->tools->run($result['name'] ?? null, $result['args'] ?? [], $input, $action);
             foreach (['records', 'matches', 'rejected', 'tasks'] as $bucket) {
                 if (!isset($answer[$bucket])) continue;

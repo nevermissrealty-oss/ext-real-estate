@@ -35,12 +35,12 @@ final class ComposioClient
         return $this->fixture() || trim((string) getenv('COMPOSIO_API_KEY')) !== '';
     }
 
-    public function authConfig(string $id): array
+    public function authConfig(string $id, ?float $deadline = null): array
     {
-        return $this->request('GET', '/auth_configs/' . rawurlencode($id));
+        return $this->request('GET', '/auth_configs/' . rawurlencode($id), deadline: $deadline);
     }
 
-    public function accounts(string $owner, string $toolkit, string $authConfig): array
+    public function accounts(string $owner, string $toolkit, string $authConfig, ?float $deadline = null): array
     {
         if ($this->fixture()) {
             $row = $this->fixtureAccount($owner, $authConfig);
@@ -56,7 +56,7 @@ final class ComposioClient
         // Composio v3.1 uses comma-separated array query parameters.
         $accounts = [];
         for ($page = 0; $page < 10; $page++) {
-            $result = $this->request('GET', '/connected_accounts?' . http_build_query($query));
+            $result = $this->request('GET', '/connected_accounts?' . http_build_query($query), deadline: $deadline);
             if (!is_array($result['items'] ?? null)) {
                 throw new RuntimeException('Connector status is temporarily unavailable.');
             }
@@ -179,7 +179,73 @@ final class ComposioClient
         }, array_slice(array_filter($rows, 'is_array'), 0, 100));
     }
 
-    private function request(string $method, string $path, ?array $body = null, bool $disconnect = false): array
+    /** Read only Inbox metadata. No write transport or arbitrary tool name is accepted. */
+    public function inbox(string $toolkit, string $owner, string $account, string $sender, int $since,
+        array $phrases, float $deadline): array
+    {
+        if (!filter_var($sender, FILTER_VALIDATE_EMAIL) || !preg_match('/^[a-z0-9._%+\-]+@[a-z0-9.\-]+$/iD', $sender)) {
+            throw new RuntimeException('Unsupported sender address.');
+        }
+        if ($toolkit === 'outlook') {
+            $result = $this->inboxRead('OUTLOOK_QUERY_EMAILS', $owner, $account, [
+                'folder' => 'inbox', 'top' => 25, 'orderby' => 'receivedDateTime desc',
+                'filter' => 'receivedDateTime ge ' . gmdate('Y-m-d\TH:i:s\Z', $since) . " and from/emailAddress/address eq '$sender'",
+                'select' => ['from', 'subject', 'bodyPreview', 'receivedDateTime', 'conversationId', 'internetMessageHeaders'],
+            ], $deadline);
+            $data = $result['response_data'] ?? $result;
+            $rows = $data['value'] ?? null;
+            if (!is_array($rows) || !array_is_list($rows)) throw new RuntimeException('Unsupported Inbox response.');
+            return ['rows' => $rows, 'complete' => empty($result['next_page_token']) &&
+                empty($data['next_page_token']) && empty($data['@odata.nextLink'])];
+        }
+        if ($toolkit !== 'gmail') throw new RuntimeException('Unsupported Inbox.');
+        $query = "from:$sender after:$since";
+        if ($phrases) {
+            $query .= ' {' . implode(' ', array_map(static fn ($phrase) => '"' . $phrase . '"', $phrases)) . '}';
+        }
+        $result = $this->inboxRead('GMAIL_FETCH_EMAILS', $owner, $account, [
+            'query' => $query, 'user_id' => 'me', 'label_ids' => ['INBOX'],
+            'include_spam_trash' => false, 'ids_only' => true, 'max_results' => 6,
+        ], $deadline);
+        $data = $result['response_data'] ?? $result;
+        $messages = $data['messages'] ?? (($data['resultSizeEstimate'] ?? null) === 0 ? [] : null);
+        if (!is_array($messages) || !array_is_list($messages)) throw new RuntimeException('Unsupported Inbox response.');
+        $rows = [];
+        $complete = empty($data['nextPageToken']) && empty($data['next_page_token']) &&
+            empty($result['nextPageToken']) && empty($result['next_page_token']) && count($messages) <= 6;
+        foreach (array_slice($messages, 0, 6) as $message) {
+            $id = $message['id'] ?? null;
+            if (!is_string($id) || !preg_match('/^[a-f0-9]{12,32}$/iD', $id)) {
+                $complete = false;
+                continue;
+            }
+            try {
+                $response = $this->inboxRead('GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID', $owner, $account,
+                    ['user_id' => 'me', 'message_id' => $id, 'format' => 'metadata'], $deadline);
+                $row = $response['response_data'] ?? $response;
+                if (($row['id'] ?? null) !== $id) throw new RuntimeException('Unsupported message metadata.');
+                $rows[] = $row;
+            } catch (RuntimeException) {
+                $complete = false;
+                break;
+            }
+        }
+        return ['rows' => $rows, 'complete' => $complete];
+    }
+
+    private function inboxRead(string $action, string $owner, string $account, array $args, float $deadline): array
+    {
+        $result = $this->request('POST', '/tools/execute/' . $action, [
+            'connected_account_id' => $account, 'user_id' => $owner, 'arguments' => $args,
+        ], deadline: $deadline);
+        if (($result['successful'] ?? false) !== true || !is_array($result['data'] ?? null)) {
+            throw new RuntimeException('The inbox read could not be verified.');
+        }
+        return $result['data'];
+    }
+
+    private function request(string $method, string $path, ?array $body = null, bool $disconnect = false,
+        ?float $deadline = null): array
     {
         $key = trim((string) getenv('COMPOSIO_API_KEY'));
         if ($this->fixture() || $key === '' || preg_match('/[\r\n]/', $key) || !function_exists('curl_init')) {
@@ -194,6 +260,11 @@ final class ComposioClient
             CURLOPT_TIMEOUT => 8,
             CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'x-api-key: ' . $key],
         ]);
+        if ($deadline !== null) {
+            $budget = (int) (($deadline - microtime(true)) * 1000);
+            if ($budget <= 0) throw new RuntimeException('The inbox read reached its time limit.');
+            curl_setopt($curl, CURLOPT_TIMEOUT_MS, min(8000, $budget));
+        }
         if ($body !== null) {
             curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($body, JSON_THROW_ON_ERROR));
         }
