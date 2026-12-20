@@ -47,6 +47,14 @@
                     "name": "eliProperties"
                 },
                 {
+                    "name": "eliFieldArea"
+                }
+            ],
+            [
+                {
+                    "name": "eliFieldPartner"
+                },
+                {
                     "name": "eliOutcome"
                 }
             ],

@@ -4,9 +4,9 @@
             "type": "varchar",
             "maxLength": 255
         },
-        "session": {
+        "meeting": {
             "type": "link",
-            "entity": "EliCanvassSession"
+            "entity": "Meeting"
         },
         "property": {
             "type": "link",
@@ -20,9 +20,8 @@
             "type": "link",
             "entity": "Task"
         },
-        "photo": {
-            "type": "link",
-            "entity": "Attachment"
+        "photoIds": {
+            "type": "array"
         },
         "outcome": {
             "type": "varchar",
@@ -43,8 +42,17 @@
             "type": "varchar",
             "maxLength": 255
         },
-        "visitedAt": {
+        "notedAt": {
             "type": "datetime"
+        },
+        "body": {
+            "type": "text"
+        },
+        "revision": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
         },
         "name": {
             "type": "varchar",
@@ -67,9 +75,9 @@
             "relationName": "entityTeam",
             "layoutRelationshipsDisabled": true
         },
-        "session": {
+        "meeting": {
             "type": "belongsTo",
-            "entity": "EliCanvassSession"
+            "entity": "Meeting"
         },
         "property": {
             "type": "belongsTo",
@@ -83,10 +91,6 @@
             "type": "belongsTo",
             "entity": "Task"
         },
-        "photo": {
-            "type": "belongsTo",
-            "entity": "Attachment"
-        },
         "assignedUser": {
             "type": "belongsTo",
             "entity": "User"
@@ -99,9 +103,10 @@
             ],
             "unique": true
         },
-        "eliCanvassSession": {
+        "eliMeetingNote": {
             "columns": [
-                "sessionId",
+                "meetingId",
+                "propertyId",
                 "deleted"
             ]
         }

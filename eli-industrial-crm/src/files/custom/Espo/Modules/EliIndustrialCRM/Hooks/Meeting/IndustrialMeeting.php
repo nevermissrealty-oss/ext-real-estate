@@ -24,6 +24,9 @@ final class IndustrialMeeting
             in_array($meeting->getFetched('eliMeetingType'), MeetingAccess::FIELD_TYPES, true)) {
             $this->access->requireApprover();
         }
+        if ($type === 'Canvass' && trim((string) $meeting->get('eliFieldArea')) === '') {
+            throw new BadRequest('Enter the canvass area or town.');
+        }
     }
 
     public function afterSave(Entity $meeting): void

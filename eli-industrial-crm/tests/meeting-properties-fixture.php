@@ -64,7 +64,7 @@ try {
         'dateStart' => '2026-12-21 16:00:00', 'dateEnd' => '2026-12-21 17:00:00', 'status' => 'Held'], options: ['silent' => true]);
     // Reproduce a legacy row without using the current after-save hook.
     $entities->getQueryExecutor()->execute($entities->getQueryBuilder()->update()->in('Meeting')->where(['id' => $legacy->getId()])
-        ->set(['parentType' => 'RealEstateProperty', 'parentId' => $sites[1]])->build());
+        ->set(['parentType' => 'RealEstateProperty', 'parentId' => $sites[1], 'eliMeetingType' => null])->build());
     $legacy = $entities->getEntityById('Meeting', $legacy->getId());
     $before = (array) $legacy->getValueMap();
     MeetingProperties::syncLegacy($entities, $legacy);

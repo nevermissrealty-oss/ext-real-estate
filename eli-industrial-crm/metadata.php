@@ -113,6 +113,7 @@ $existing = [
         'eliShowing' => ['type' => 'bool', 'default' => false],
         'eliMeetingType' => ['type' => 'enum', 'options' => ['General', 'Canvass', 'Site Tour'], 'default' => 'General'],
         'eliProperties' => ['type' => 'linkMultiple', 'readOnly' => true],
+        'eliFieldArea' => $string, 'eliFieldPartner' => $string,
         'eliOutcome' => $text,
         'eliRequirement' => $link('RealEstateRequest'),
         'eliOpportunity' => $link('Opportunity'),
@@ -153,7 +154,8 @@ $custom = [
         'loggedOn' => $date + ['required' => true],
         'contact' => $link('Contact'),
         'property' => $link('RealEstateProperty') + ['view' => 'eli-industrial-crm:views/fields/log-property'],
-        'communicationType' => $enum('Showing', 'Email', 'Call', 'Text', 'Note', 'Field Canvass'),
+        'communicationType' => $enum('Showing', 'Email', 'Call', 'Text', 'Note', 'Field Canvass', 'Site Tour', 'Meeting Note'),
+        'eliMeeting' => $link('Meeting'), 'eliMeetingPhotos' => ['type' => 'attachmentMultiple', 'readOnly' => true],
         'interestStatus' => $enum('Interested', 'Not Interested', 'Under Consideration'),
         'opportunity' => $link('Opportunity'),
         'requirement' => $link('RealEstateRequest'),
@@ -171,14 +173,11 @@ $custom = [
     ],
 ];
 $internal = [
-    'EliCanvassSession' => [
-        'area' => $string, 'partner' => $string, 'startedAt' => $dateTime, 'finishedAt' => $dateTime,
-    ],
-    'EliCanvassVisit' => [
-        'submissionKey' => $string, 'session' => $link('EliCanvassSession'), 'property' => $link('RealEstateProperty'),
-        'activity' => $link('EliQuickActivity'), 'task' => $link('Task'), 'photo' => $link('Attachment'),
+    'EliMeetingNote' => [
+        'submissionKey' => $string, 'meeting' => $link('Meeting'), 'property' => $link('RealEstateProperty'),
+        'activity' => $link('EliQuickActivity'), 'task' => $link('Task'), 'photoIds' => ['type' => 'array'],
         'outcome' => $string, 'newProperty' => ['type' => 'bool'], 'occupancy' => $string, 'condition' => $string,
-        'signPhone' => $string, 'visitedAt' => $dateTime,
+        'signPhone' => $string, 'notedAt' => $dateTime, 'body' => $text, 'revision' => $number(),
     ],
     'EliAlertAcknowledgement' => ['ackKey' => $string, 'recordId' => $string, 'actor' => $link('User'),
         'actorName' => $string, 'acknowledgedAt' => $dateTime],
@@ -240,7 +239,7 @@ $internal = [
         'targets' => ['type' => 'array']],
 ];
 $unique = [
-    'EliCanvassVisit' => 'submissionKey',
+    'EliMeetingNote' => 'submissionKey',
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
@@ -303,8 +302,8 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if (isset($unique[$scope])) {
         $definition['indexes']['eliUnique'] = ['columns' => [$unique[$scope]], 'unique' => true];
     }
-    if ($scope === 'EliCanvassVisit') {
-        $definition['indexes']['eliCanvassSession'] = ['columns' => ['sessionId', 'deleted']];
+    if ($scope === 'EliMeetingNote') {
+        $definition['indexes']['eliMeetingNote'] = ['columns' => ['meetingId', 'propertyId', 'deleted']];
     }
     if ($scope === 'RealEstateProperty' || $scope === 'RealEstateRequest') {
         $definition['fields']['type'] = ['default' => $scope === 'RealEstateProperty' ? 'Warehouse' : null];
@@ -484,6 +483,7 @@ $write('layouts/EliQuickActivity/detail', [
         [['name' => 'contact'], ['name' => 'company']],
         [['name' => 'property'], ['name' => 'opportunity']],
         [['name' => 'interestStatus'], ['name' => 'followUpOn']],
+        [['name' => 'eliMeeting'], ['name' => 'eliMeetingPhotos']],
         [['name' => 'requirement']],
         [['name' => 'originalWording', 'fullWidth' => true]],
         [['name' => 'notes', 'fullWidth' => true]],
@@ -562,6 +562,9 @@ $write('metadata/entityDefs/Lead', array_replace_recursive($files["$path/metadat
 ]));
 $taskDef = $files["$path/metadata/entityDefs/Task.json"] ?? [];
 $taskDef['fields']['parent']['entityList'] = ['__APPEND__', 'RealEstateProperty'];
+$taskDef['fields']['eliFieldMeeting'] = $link('Meeting');
+$taskDef['links']['eliFieldMeeting'] = ['type' => 'belongsTo', 'entity' => 'Meeting'];
+$taskDef['indexes']['eliFieldMeetingProperty'] = ['columns' => ['eliFieldMeetingId', 'parentId', 'deleted']];
 $write('metadata/entityDefs/Task', $taskDef);
 $write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
 $write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel],
@@ -703,6 +706,14 @@ foreach (['Lead', 'Meeting', 'Call', 'Case', 'KnowledgeBaseArticle', 'Email', 'E
     if (in_array($scope, ['Meeting', 'Call'], true)) {
         $defs['views']['detail'] = 'eli-industrial-crm:views/demo-activity-detail';
         $defs['modalViews']['detail'] = 'eli-industrial-crm:views/demo-activity-modal';
+    }
+    if ($scope === 'Meeting') {
+        $defs['views']['list'] = 'eli-industrial-crm:views/meeting-list';
+        foreach (['eliFieldArea', 'eliFieldPartner'] as $field) {
+            $defs['dynamicLogic']['fields'][$field]['visible'] = ['conditionGroup' => [
+                ['type' => 'in', 'attribute' => 'eliMeetingType', 'value' => ['Canvass', 'Site Tour']],
+            ]];
+        }
     }
     $write("metadata/clientDefs/$scope", $defs);
 }

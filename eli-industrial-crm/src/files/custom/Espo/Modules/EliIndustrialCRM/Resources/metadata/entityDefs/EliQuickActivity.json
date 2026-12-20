@@ -22,10 +22,20 @@
                 "Call",
                 "Text",
                 "Note",
-                "Field Canvass"
+                "Field Canvass",
+                "Site Tour",
+                "Meeting Note"
             ],
             "default": null,
             "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliMeeting": {
+            "type": "link",
+            "entity": "Meeting"
+        },
+        "eliMeetingPhotos": {
+            "type": "attachmentMultiple",
+            "readOnly": true
         },
         "interestStatus": {
             "type": "enum",
@@ -110,6 +120,10 @@
             "type": "belongsTo",
             "entity": "RealEstateProperty",
             "foreign": "eliQuickActivities"
+        },
+        "eliMeeting": {
+            "type": "belongsTo",
+            "entity": "Meeting"
         },
         "opportunity": {
             "type": "belongsTo",

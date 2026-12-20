@@ -224,6 +224,23 @@ or Calendar. In a meeting, the configured approver can search for and link sever
 properties. Existing property parents are retained and also linked into the
 meeting's property list.
 
+Choose **Start canvass** or **Start site tour** inside Meetings. Provide a date
+and time, an area for a canvass, and an optional partner. In the saved meeting,
+add property-specific notes by tapping an outcome. Each note can include
+observations, dictation, and up to three JPEG or PNG photos. Removing a
+property link keeps its notes. Editing a note updates its property history
+entry; deleting the note does not delete an existing follow-up task. The
+field workflow creates one follow-up for Eli per meeting and property.
+
+Quick Log's **Record meeting at multiple properties** form requires an explicit
+selection of matching properties and opens the saved Meeting to enter notes.
+For an unlisted site GPS fills coordinates. A unique exact CRM pin can supply
+its recorded address for review; otherwise enter and confirm the street address.
+Creating an unlisted site does not infer its availability or deal type.
+
+Run `tests/meeting-properties-fixture.php` and `tests/meeting-field-fixture.php`
+with PHP and `ELI_PRIVATE_FIXTURE=1`, passing the disposable installation directory.
+
 ### Matcher locations
 
 Enter specific towns or New Jersey counties on the Requirement. Lists separated by commas, slashes, dashes, or conjunctions count as alternatives. A regional label such as “Central New Jersey” can introduce concrete locations. A region alone, a blank location, and ambiguous combinations require review before anything can match. Use an explicit suffix for shared names such as “Middlesex County” or “Middlesex Borough.” A list made entirely of county names, such as “Middlesex / Somerset,” refers to counties.

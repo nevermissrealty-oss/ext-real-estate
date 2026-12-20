@@ -83,6 +83,8 @@ define('eli-industrial-crm:views/meeting-properties', [], () => {
         };
         toolbar.append(search, searchButton, choices);
         container.append(element('h3', 'Meeting properties'), status, list, toolbar);
+        container.addEventListener('meeting-notes-changed',
+            () => run(null, async () => render(await Espo.Ajax.getRequest(endpoint, {id}))));
         await run(null, async () => render(await Espo.Ajax.getRequest(endpoint, {id})));
     };
 });

@@ -17,6 +17,14 @@
             "type": "linkMultiple",
             "readOnly": true
         },
+        "eliFieldArea": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "eliFieldPartner": {
+            "type": "varchar",
+            "maxLength": 255
+        },
         "eliOutcome": {
             "type": "text"
         },

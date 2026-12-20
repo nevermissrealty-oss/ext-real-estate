@@ -4,6 +4,8 @@
         "contact": "Contact",
         "property": "Property",
         "communicationType": "Communication Type",
+        "eliMeeting": "Meeting",
+        "eliMeetingPhotos": "Meeting Photos",
         "interestStatus": "Interest Status",
         "opportunity": "Opportunity",
         "requirement": "Requirement",

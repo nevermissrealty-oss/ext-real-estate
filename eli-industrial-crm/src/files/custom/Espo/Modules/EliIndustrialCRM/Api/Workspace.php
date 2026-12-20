@@ -32,6 +32,8 @@ use Espo\Modules\EliIndustrialCRM\Tools\Showings;
 use Espo\Modules\EliIndustrialCRM\Tools\QuickLog;
 use Espo\Modules\EliIndustrialCRM\Tools\NaturalQuickLog;
 use Espo\Modules\EliIndustrialCRM\Tools\MeetingProperties;
+use Espo\Modules\EliIndustrialCRM\Tools\MeetingAccess;
+use Espo\Modules\EliIndustrialCRM\Tools\MeetingFieldNotes;
 
 final class Workspace implements Action
 {
@@ -57,6 +59,8 @@ final class Workspace implements Action
         private QuickLog $quickLog,
         private NaturalQuickLog $naturalQuickLog,
         private MeetingProperties $meetingProperties,
+        private MeetingAccess $meetingAccess,
+        private MeetingFieldNotes $meetingFieldNotes,
         private \Espo\Modules\EliIndustrialCRM\Tools\OperationsAccess $operationsAccess,
         private \Espo\Modules\EliIndustrialCRM\Tools\AlertAcknowledgements $acknowledgements,
         private \Espo\Core\Select\Helpers\UserTimeZoneProvider $timeZone,
@@ -98,6 +102,8 @@ final class Workspace implements Action
                 'queue' => $this->approvals->queue(),
                 'meeting-properties' => $this->meetingProperties->overview($id, $request->getQueryParam('q')),
                 'property-meetings' => $this->meetingProperties->propertyMeetings($id),
+                'meeting-field-access' => ['allowed' => $this->meetingAccess->allowed()],
+                'meeting-field' => $this->meetingFieldNotes->overview($id),
                 'lease-missing-recipients' => $this->leaseExpiry->missingRecipients(),
                 'report' => $this->reports->run($request->getQueryParam('kind') ?? '', $id),
                 'report-pdf' => $this->reportPdf($request, $id),
@@ -132,6 +138,7 @@ final class Workspace implements Action
                 'acknowledge-task' => $this->acknowledgeTask($input['id'] ?? null),
                 'report-packet' => $this->reportPacket($input),
                 'meeting-properties' => $this->meetingProperties->change($input),
+                'meeting-field' => $this->meetingFieldNotes->update($input),
                 default => throw new BadRequest('Unknown workspace action.'),
             };
         }
