@@ -218,9 +218,7 @@ namespace {
         }
     };
     $current = gmdate('Y-m-d H:i:s');
-    $day = substr($current, 0, 10);
-    $home = static fn (): int => $request($workspace, 'today', ['day' => $day, 'start' => $day . 'T00:00:00.000Z',
-        'end' => gmdate('Y-m-d', strtotime($day . ' +1 day UTC')) . 'T00:00:00.000Z'])['intakePending'];
+    $home = static fn (): int => $request($workspace, 'intake-count')['pending'];
     $startCount = $home();
     $bill = $store->capture('fake-golden', ['id' => "bill-$run", 'sender' => 'costar-search@example.invalid',
         'subject' => 'FAKE Bill Bloom saved search', 'body' => $plain, 'attachments' => []], $current);
@@ -237,13 +235,15 @@ namespace {
     $aiTray = $reviewFactory->createWith(EmailIntakeTray::class, ['user' => $ai]);
     $aiWorkspace = $reviewFactory->createWith(Workspace::class, ['user' => $ai, 'intake' => $aiTray]);
     $check($aiTray->count() === null, 'Ai cannot see the pending count.');
-    foreach (['intake-tray', 'intake-source', 'intake-update'] as $route) {
+    foreach (['intake-count', 'intake-tray', 'intake-source', 'intake-update'] as $route) {
         $expectError(Forbidden::class, fn () => $request($aiWorkspace, $route, ['id' => $stageA, 'action' => 'approve',
             'revision' => 0], $route === 'intake-update'), "Ai denied on $route.");
     }
     putenv('ELI_IMPORT_ADMIN_USERNAME=joseph.fixture');
     $joseph = $entities->getNewEntity('User')->set(['userName' => 'joseph.fixture', 'type' => 'admin']);
-    $check($reviewFactory->createWith(EmailIntakeTray::class, ['user' => $joseph])->count() === $startCount + 3,
+    $josephTray = $reviewFactory->createWith(EmailIntakeTray::class, ['user' => $joseph]);
+    $josephWorkspace = $reviewFactory->createWith(Workspace::class, ['user' => $joseph, 'intake' => $josephTray]);
+    $check($request($josephWorkspace, 'intake-count')['pending'] === $startCount + 3,
         'The designated administrator can review intake.');
 
     $newFields = ['address' => "10 Synthetic $run Way", 'city' => 'Edison', 'state' => 'NJ',

@@ -106,6 +106,7 @@ final class Workspace implements Action
                 'property-meetings' => $this->meetingProperties->propertyMeetings($id),
                 'meeting-field-access' => ['allowed' => $this->meetingAccess->allowed()],
                 'meeting-field' => $this->meetingFieldNotes->overview($id),
+                'intake-count' => ['pending' => $this->intake->count() ?? throw new Forbidden()],
                 'intake-tray' => $this->intake->list((int) $request->getQueryParam('offset')),
                 'intake-source' => $this->intake->source($id),
                 'lease-missing-recipients' => $this->leaseExpiry->missingRecipients(),
@@ -254,8 +255,7 @@ final class Workspace implements Action
         }
         $from = (new DateTimeImmutable($start))->format('Y-m-d H:i:s');
         $until = (new DateTimeImmutable($end))->format('Y-m-d H:i:s');
-        $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => [],
-            'intakePending' => $this->intake->count()];
+        $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => []];
         $result = array_replace($result, $this->taskAlerts($day, $from, $until));
         if ($this->acl->checkScope('Meeting', 'read')) {
             $this->records->requireFields('Meeting', ['name', 'dateStart', 'dateEnd', 'status', 'eliShowing']);
