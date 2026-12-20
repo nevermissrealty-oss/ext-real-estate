@@ -1,5 +1,6 @@
 define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/inventory-filters',
-    'eli-industrial-crm:views/inventory-map', 'eli-industrial-crm:views/lease-expiration'], (View, rules, InventoryMap, LeaseExpiration) => {
+    'eli-industrial-crm:views/inventory-map', 'eli-industrial-crm:views/lease-expiration',
+    'eli-industrial-crm:views/inventory-area'], (View, rules, InventoryMap, LeaseExpiration, areas) => {
     const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
     const number = new Intl.NumberFormat('en-US');
     const numericAddress = new Intl.Collator(undefined, {numeric: true});
@@ -75,6 +76,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             this.query = '';
             this.tab = {forSale: 'sale', forLease: 'lease', leased: 'leased', all: 'all', unclassified: 'unclassified'}[this.options.primaryFilter] || 'lease';
             this.mobileMap = false;
+            this.mapArea = null;
             let saved;
             try {
                 saved = JSON.parse(localStorage.getItem(this.storageKey) || 'null');
@@ -123,7 +125,9 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
         }
 
         currentRows(tab = this.tab, filter = this.filter) {
-            return rules.filtered(this.rows, filter, this.query, tab);
+            const base = rules.filtered(this.rows, filter, this.query, tab);
+            return this.mapArea ? base.filter(row => rules.location(row) &&
+                areas.contains(this.mapArea, [Number(row.eliLatitude), Number(row.eliLongitude)])) : base;
         }
 
         areaLabel(filter = this.filter) {
@@ -237,6 +241,10 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             this.list = node('div', null, 'ei-rows');
             inventory.append(listHeader, this.list);
             const mapPanel = node('section', null, 'ei-map-panel');
+            const areaControls = node('div', null, 'ei-map-area-controls');
+            areaControls.setAttribute('aria-label', 'Draw a search area');
+            areaControls.setAttribute('role', 'group');
+            const surface = node('div', null, 'ei-map-surface');
             const mapTarget = node('div', null, 'ei-map');
             mapTarget.setAttribute('aria-label', 'Property map');
             const unavailable = node('p', 'Map tiles unavailable. Property pins are still shown.', 'ei-tile-warning');
@@ -245,7 +253,8 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             for (const [kind, title] of [['lease', 'For Lease (Available)'], ['sale', 'For Sale'], ['leased', 'Leased'], ['mixed', 'Other']]) {
                 legend.append(node('span', title, kind));
             }
-            mapPanel.append(mapTarget, unavailable, legend);
+            surface.append(mapTarget, unavailable, legend);
+            mapPanel.append(areaControls, surface);
             split.append(inventory, mapPanel);
             const toggle = node('div', null, 'ei-mobile-toggle');
             const updateToggle = () => {
@@ -255,7 +264,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 }
                 if (this.mobileMap && this.map && this.visible) {
                     this.map.resize();
-                    this.map.render(this.visible, this.selected, true);
+                    this.map.render(this.visible, this.selected, !this.mapArea);
                     const selected = this.visible.find(row => row.id === this.selected);
                     if (selected) this.map.open(selected);
                 }
@@ -265,6 +274,10 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             panel.append(toolbar, this.notice, toggle, split);
             this.root.replaceChildren(breadcrumb, this.tabs, panel);
             this.map = new InventoryMap(mapTarget, unavailable, row => this.select(row), row => this.popup(row));
+            this.map.attachAreaSearch(areaControls, this.mapArea, shape => {
+                this.mapArea = shape;
+                this.updateInventory(false);
+            });
             updateToggle();
             this.updateInventory();
         }
@@ -294,6 +307,11 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             if (this.tab === 'sale' || this.tab === 'lease') {
                 this.chips.append(button('Transaction: ' + rules.tabs[this.tab] + ' ×', () => { this.tab = 'both'; this.updateInventory(); }, 'ei-chip'));
             }
+            if (this.mapArea) {
+                const chip = button(`${areas.labels[this.mapArea.kind]} map area ×`, () => this.map.clearAreaSearch(), 'ei-chip');
+                chip.setAttribute('aria-label', 'Clear map area filter');
+                this.chips.append(chip);
+            }
             for (const [key, value] of Object.entries(this.filter)) {
                 if ((key === 'leasedDeal' && this.tab !== 'leased') || rules.empty(value) || value === false || (Array.isArray(value) && !value.length)) continue;
                 const formatted = key === 'date' ? rules.dateLabels[value] : Array.isArray(value) ? value.join(', ') :
@@ -317,7 +335,8 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 if (left < 0 || right < 0) return right - left;
                 return (this.sort === 'sizeAscending' ? left - right : right - left) || numericAddress.compare(address(a), address(b));
             });
-            this.count.textContent = this.visible.length + ' Properties Found · ' + this.areaLabel();
+            this.count.textContent = this.visible.length + ' Properties Found · ' + this.areaLabel() +
+                (this.mapArea ? ' · inside map area' : '');
             if (!this.visible.some(row => row.id === this.selected)) this.selected = null;
             const pinned = this.visible.filter(rules.location);
             if (!this.selected && fit && pinned.length) this.selected = pinned[0].id;

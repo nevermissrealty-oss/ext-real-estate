@@ -37,6 +37,21 @@ for profile-only access (`openid`, `profile`, optional `email`). The QuickBooks 
 `COMPOSIO_QUICKBOOKS_AUTH_CONFIG`, but accounting authorization is blocked: Intuit's accounting
 scope includes writes and the identity-only scopes don't provide accounting access.
 
+**Bussel Assist inbox search** uses the signed-in user's verified private Gmail
+connection, or Outlook with its exact managed scope pin. Ask about a named CRM
+contact and building, optionally specifying the inbox and a date window (30 days
+by default, up to 90). Unresolved or ambiguous records prompt for clarification.
+Assist verifies sender, building evidence, and the reply header before reporting
+a reply. A bounded or incomplete scan does not imply a negative result. Inbox
+metadata stays out of Gemini; normal Hydrogen usage limits apply to interpreting
+the question.
+
+On the **Properties** map, draw a circle with a center and edge, a rectangle with
+two opposite corners, or a polygon by tapping its corners and choosing **Finish
+polygon**. The list and pins use the same area and existing filters. **Clear map
+area** removes only the shape filter. Properties without a pin stay out of a drawn
+area until it is cleared.
+
 ### Property PDF and selected packet
 
 On a Property record, **PDF spec sheet** downloads a client-facing one-page PDF. Reports offers the
