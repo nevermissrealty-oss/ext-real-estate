@@ -1,0 +1,57 @@
+{
+    "fields": {
+        "eliShowing": {
+            "type": "bool",
+            "default": false
+        },
+        "eliMeetingType": {
+            "type": "enum",
+            "options": [
+                "General",
+                "Canvass",
+                "Site Tour"
+            ],
+            "default": "General"
+        },
+        "eliProperties": {
+            "type": "linkMultiple",
+            "readOnly": true
+        },
+        "eliFieldArea": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "eliFieldPartner": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "eliOutcome": {
+            "type": "text"
+        },
+        "eliRequirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "eliOpportunity": {
+            "type": "link",
+            "entity": "Opportunity"
+        }
+    },
+    "links": {
+        "eliRequirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest"
+        },
+        "eliOpportunity": {
+            "type": "belongsTo",
+            "entity": "Opportunity",
+            "foreign": "eliShowings"
+        },
+        "eliProperties": {
+            "type": "hasMany",
+            "entity": "RealEstateProperty",
+            "relationName": "eliMeetingProperty",
+            "foreign": "eliMeetings"
+        }
+    }
+}

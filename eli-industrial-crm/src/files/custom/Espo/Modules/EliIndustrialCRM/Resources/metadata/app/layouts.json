@@ -1,0 +1,97 @@
+{
+    "RealEstateProperty": {
+        "detail": {
+            "module": "EliIndustrialCRM"
+        },
+        "detailSmall": {
+            "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "relationships": {
+            "module": "EliIndustrialCRM"
+        }
+    },
+    "RealEstateRequest": {
+        "detail": {
+            "module": "EliIndustrialCRM"
+        },
+        "detailSmall": {
+            "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "listSmall": {
+            "module": "EliIndustrialCRM"
+        },
+        "relationships": {
+            "module": "EliIndustrialCRM"
+        }
+    },
+    "Opportunity": {
+        "detail": {
+            "module": "EliIndustrialCRM"
+        },
+        "detailSmall": {
+            "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "kanban": {
+            "module": "EliIndustrialCRM"
+        },
+        "relationships": {
+            "module": "EliIndustrialCRM"
+        }
+    },
+    "Meeting": {
+        "detail": {
+            "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "filters": {
+            "module": "EliIndustrialCRM"
+        }
+    },
+    "Account": {
+        "detail": {
+            "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "listSmall": {
+            "module": "EliIndustrialCRM"
+        }
+    },
+    "Contact": {
+        "detail": {
+            "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "listSmall": {
+            "module": "EliIndustrialCRM"
+        },
+        "relationships": {
+            "module": "EliIndustrialCRM"
+        }
+    },
+    "Lead": {
+        "detail": {
+            "module": "EliIndustrialCRM"
+        },
+        "list": {
+            "module": "EliIndustrialCRM"
+        },
+        "filters": {
+            "module": "EliIndustrialCRM"
+        }
+    }
+}

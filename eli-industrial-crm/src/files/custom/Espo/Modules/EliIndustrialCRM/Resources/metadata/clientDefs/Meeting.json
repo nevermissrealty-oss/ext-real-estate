@@ -1,0 +1,47 @@
+{
+    "viewSetupHandlers": {
+        "record\/list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/empty-list"
+        ]
+    },
+    "views": {
+        "detail": "eli-industrial-crm:views\/demo-activity-detail",
+        "list": "eli-industrial-crm:views\/meeting-list"
+    },
+    "modalViews": {
+        "detail": "eli-industrial-crm:views\/demo-activity-modal"
+    },
+    "dynamicLogic": {
+        "fields": {
+            "eliFieldArea": {
+                "visible": {
+                    "conditionGroup": [
+                        {
+                            "type": "in",
+                            "attribute": "eliMeetingType",
+                            "value": [
+                                "Canvass",
+                                "Site Tour"
+                            ]
+                        }
+                    ]
+                }
+            },
+            "eliFieldPartner": {
+                "visible": {
+                    "conditionGroup": [
+                        {
+                            "type": "in",
+                            "attribute": "eliMeetingType",
+                            "value": [
+                                "Canvass",
+                                "Site Tour"
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}

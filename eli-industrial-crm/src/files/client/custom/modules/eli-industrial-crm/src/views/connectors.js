@@ -3,6 +3,7 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
         gmail: 'fas fa-envelope', googlesheets: 'fas fa-table', googlecalendar: 'far fa-calendar-alt',
         microsoft_excel: 'fas fa-file-excel', outlook: 'fas fa-envelope-open',
         googledrive: 'fas fa-folder-open', mailchimp: 'fas fa-bullhorn', docusign: 'fas fa-file-signature',
+        quickbooks: 'fas fa-calculator', linkedin: 'fas fa-id-card',
     };
     const outlookCards = [
         {label: 'Outlook Mail', icon: icons.outlook, read: 'mail', draft: 'mail-draft',

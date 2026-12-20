@@ -69,24 +69,28 @@ namespace {
     $action = $container->getByClass(InjectableFactory::class)->createWith(Connectors::class, ['user' => $user]);
     $owner = hash_hmac('sha256', 'eli-composio:fake-owner', 'fake-connector-regression-key');
     $base = '/api/v3.1';
-    $accounts = static fn (?string $status) => ['GET', "$base/connected_accounts", 200, ['items' => $status === null ? [] : [[
+    $accounts = static fn (?string $status, string $toolkit = 'outlook') =>
+        ['GET', "$base/connected_accounts", 200, ['items' => $status === null ? [] : [[
         'id' => 'fake-account', 'status' => $status, 'user_id' => $owner,
-        'auth_config' => ['id' => 'fake-config'], 'toolkit' => ['slug' => 'outlook'],
+        'auth_config' => ['id' => 'fake-config'], 'toolkit' => ['slug' => $toolkit],
     ]]]];
-    $authConfig = static fn (array $scopes) => ['GET', "$base/auth_configs/fake-config", 200, [
-        'id' => 'fake-config', 'type' => 'custom', 'is_composio_managed' => false,
-        'auth_scheme' => 'OAUTH2', 'status' => 'ENABLED', 'toolkit' => ['slug' => 'outlook'],
+    $authConfig = static fn (array|string|null $scopes, string $toolkit = 'outlook', bool $managed = true) =>
+        ['GET', "$base/auth_configs/fake-config", 200, [
+        'id' => 'fake-config', 'type' => $managed ? 'default' : 'custom', 'is_composio_managed' => $managed,
+        'auth_scheme' => 'OAUTH2', 'status' => 'ENABLED', 'toolkit' => ['slug' => $toolkit],
         'credentials' => ['scopes' => $scopes],
     ]];
     $checks = 0;
-    $check = static function (string $operation, array $requests, array $expected) use ($action, &$checks): void {
+    $check = static function (
+        string $operation, array $requests, array $expected, string $toolkit = 'outlook',
+    ) use ($action, &$checks): void {
         $GLOBALS['fakeComposioRequests'] = $requests;
-        $response = $action->process(new class($operation) extends RequestNull {
-            public function __construct(private string $operation) {}
+        $response = $action->process(new class($operation, $toolkit) extends RequestNull {
+            public function __construct(private string $operation, private string $toolkit) {}
             public function getMethod(): string { return 'POST'; }
             public function getParsedBody(): stdClass
             {
-                return (object) ['connector' => 'outlook', 'operation' => $this->operation];
+                return (object) ['connector' => $this->toolkit, 'operation' => $this->operation, 'kind' => 'linkedin-profile'];
             }
         });
         $actual = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
@@ -101,9 +105,6 @@ namespace {
     ]);
     $check('disconnect', [$accounts('INITIATED'), ['DELETE', "$base/connected_accounts/fake-account", 200, []]],
         ['message' => 'Disconnected.']);
-    $check('connect', [$accounts(null), $authConfig(['Mail.Read', 'Calendars.Read']),
-        ['POST', "$base/connected_accounts/link", 200, ['redirect_url' => 'https://connect.composio.dev/fake']]],
-        ['authorizationUrl' => 'https://connect.composio.dev/fake']);
     $check('disconnect', [$accounts('INITIALIZING'), ['DELETE', "$base/connected_accounts/fake-account", 204, null]],
         ['message' => 'Disconnected.']);
     $check('disconnect', [$accounts('ACTIVE'), ['POST', "$base/connected_accounts/fake-account/revoke", 200, []]],
@@ -111,9 +112,46 @@ namespace {
     $error = 'Connection fake-account cannot be deleted while the provider is busy.';
     $check('disconnect', [$accounts('INITIATED'), ['DELETE', "$base/connected_accounts/fake-account", 409,
         ['error' => ['message' => $error], 'credentials' => ['secret' => 'fixture-secret']]]], ['message' => $error]);
-    foreach (['Mail.Send', 'Calendars.ReadWrite'] as $scope) {
-        $check('connect', [$accounts(null), $authConfig(['Mail.Read', 'Calendars.Read', $scope])],
-            ['message' => 'A verified read-only authorization configuration is required.']);
+    $google = 'https://www.googleapis.com/auth/';
+    $linked = ['authorizationUrl' => 'https://connect.composio.dev/fake'];
+    $link = ['POST', "$base/connected_accounts/link", 200, ['redirect_url' => $linked['authorizationUrl']]];
+    $denied = ['message' => 'A verified read-only authorization configuration is required.'];
+    foreach ([
+        'outlook' => ['OUTLOOK', ['Mail.Read', 'Calendars.Read', 'offline_access'], ['Mail.Send', 'Calendars.ReadWrite']],
+        'googlesheets' => ['SHEETS', [$google . 'spreadsheets.readonly', 'openid'], [$google . 'spreadsheets']],
+        'googlecalendar' => ['CALENDAR', [$google . 'calendar.readonly', 'email'], [$google . 'calendar.events']],
+        'googledrive' => ['DRIVE', [$google . 'drive.metadata.readonly', 'profile'], [$google . 'drive.file']],
+        'linkedin' => ['LINKEDIN', ['openid', 'profile', 'email'], ['w_member_social', 'w_organization_social']],
+    ] as $toolkit => [$env, $bundle, $writeScopes]) {
+        $variable = "COMPOSIO_{$env}_AUTH_CONFIG";
+        putenv("$variable=fake-config");
+        putenv($variable . '_READ_SCOPES=' . implode(',', $bundle));
+        $check('connect', [$accounts(null), $authConfig(implode(' ', array_reverse($bundle)), $toolkit), $link], $linked, $toolkit);
+        $check('connect', [$accounts(null), $authConfig(array_slice($bundle, 0, -1), $toolkit)], $denied, $toolkit);
+        $extra = in_array('openid', $bundle, true) ? 'email' : 'openid';
+        $check('connect', [$accounts(null), $authConfig([...$bundle, $extra], $toolkit)], $denied, $toolkit);
+        $check('connect', [$accounts(null), $authConfig(null, $toolkit)], $denied, $toolkit);
+        $check('connect', [$accounts(null), $authConfig($bundle, $toolkit, false)], $denied, $toolkit);
+        foreach ($writeScopes as $write) {
+            $tampered = [...$bundle, $write];
+            putenv($variable . '_READ_SCOPES=' . implode(',', $tampered));
+            $check('connect', [$accounts(null), $authConfig($tampered, $toolkit)], $denied, $toolkit);
+        }
     }
+    putenv('COMPOSIO_GMAIL_AUTH_CONFIG=fake-config');
+    $check('connect', [$accounts(null), $authConfig([$google . 'gmail.readonly'], 'gmail', false), $link], $linked, 'gmail');
+    $check('connect', [$accounts(null), $authConfig([$google . 'gmail.readonly'], 'gmail')], $denied, 'gmail');
+    putenv('COMPOSIO_LINKEDIN_AUTH_CONFIG_READ_SCOPES=openid,profile,email');
+    $linkedin = $authConfig(['openid', 'profile', 'email'], 'linkedin');
+    $check('read', [$accounts('ACTIVE', 'linkedin'), $linkedin, ['POST', "$base/tools/execute/LINKEDIN_GET_MY_INFO", 200, [
+        'successful' => true, 'data' => ['response_data' => [
+            'name' => 'FAKE Profile', 'given_name' => 'FAKE', 'family_name' => 'Profile', 'email' => 'fake@example.invalid',
+        ]],
+    ]]], ['rows' => [['name' => 'FAKE Profile', 'given_name' => 'FAKE', 'family_name' => 'Profile']]], 'linkedin');
+    $check('read', [$accounts('ACTIVE', 'linkedin'), $authConfig(['openid', 'profile', 'email', 'w_member_social'], 'linkedin')],
+        $denied, 'linkedin');
+    putenv('COMPOSIO_QUICKBOOKS_AUTH_CONFIG=fake-config');
+    putenv('COMPOSIO_QUICKBOOKS_AUTH_CONFIG_READ_SCOPES=openid,com.intuit.quickbooks.accounting');
+    $check('connect', [], ['message' => 'Live authorization is unavailable with read-only permissions.'], 'quickbooks');
     echo "PASS: $checks synthetic connector disconnect, reconnect, error and scope checks.\n";
 }

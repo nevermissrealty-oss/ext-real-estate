@@ -23,6 +23,20 @@ For the iPhone checkpoint use an existing private HTTPS endpoint with authentica
 
 ## Verify and demo
 
+### Read-only connector scopes
+
+Outlook Mail and Calendar share an auth config. For Outlook, Sheets, Calendar, and Drive, the
+server checks the Composio auth config's returned `credentials.scopes` before allowing a connection
+or read. Pin the reviewed full set with `COMPOSIO_OUTLOOK_AUTH_CONFIG_READ_SCOPES`,
+`COMPOSIO_SHEETS_AUTH_CONFIG_READ_SCOPES`, `COMPOSIO_CALENDAR_AUTH_CONFIG_READ_SCOPES`, or
+`COMPOSIO_DRIVE_AUTH_CONFIG_READ_SCOPES`, respectively. Each pin accepts a comma- or
+space-separated list. A missing pin, redacted scope list, mismatch, or scope outside that
+connector's catalog allowlist fails closed. Gmail keeps its existing custom configuration.
+LinkedIn uses `COMPOSIO_LINKEDIN_AUTH_CONFIG` and `COMPOSIO_LINKEDIN_AUTH_CONFIG_READ_SCOPES`
+for profile-only access (`openid`, `profile`, optional `email`). The QuickBooks card recognizes
+`COMPOSIO_QUICKBOOKS_AUTH_CONFIG`, but accounting authorization is blocked: Intuit's accounting
+scope includes writes and the identity-only scopes don't provide accounting access.
+
 ### Property PDF and selected packet
 
 On a Property record, **PDF spec sheet** downloads a client-facing one-page PDF. Reports offers the
@@ -190,27 +204,42 @@ been verified.
 ### Opportunity pipelines
 
 Open **Opportunities** for the Tenant & Buyer Representation and Landlord & Seller
-Representation boards. Drag a card or use its stage selector to move it within
-its pipeline. To change pipelines, open the Opportunity, choose **Edit**, then
-choose the new pipeline and its stage. Closed and Lost cards remain visible and
-are omitted from the board's open count.
+Representation boards. Every new Opportunity and Lead starts at **New leads**.
+From New leads, move to either **Qualified Leads** or **Unqualified Leads**. From
+either of those stages the only next move is back to New leads. Lead record status
+still tracks the native conversion lifecycle separately from lead stage.
 
-On install or upgrade, recognized legacy pipeline names map to the corresponding
-representation pipeline. An exact stage already present in that pipeline is kept.
-Tenant Qualified maps to Requirements qualified, and Tenant Tour scheduled maps
-to Property tour scheduled. Negotiation and Negotiation/Review map to Negotiations.
-Won and Closed Won map to Closed. Closed Lost maps to Lost only in the tenant
-pipeline. Ambiguous or unsupported pairs remain intact in **Needs review**.
-The separate requirement-to-opportunity conversion still creates a tenant
-representation Opportunity at Requirements qualified because its source is a
-qualified Requirement.
+Install and upgrade leave existing Opportunity stages unchanged. Historical
+stages are visible in **Needs review** and wait for an approved mapping.
 
-For the synthetic API regression, seed a disposable fixture and set three existing
-fake opportunities to the legacy pairs Landlord & Seller / Negotiation,
-Tenant & Buyer / Qualified, and Tenant & Buyer / Showing. Reinstall the companion
-ZIP so its upgrade mapping runs, then run `node tests/opportunity-pipelines.mjs`
-with the fixture port and synthetic approver credential. The test expects the
-first two pairs to migrate and Showing to remain available for review.
+Run `php tests/saturday-stages-fixture.php /path/to/disposable/fixture` with
+`ELI_PRIVATE_FIXTURE=1` to verify stage moves and preservation of existing
+records. `node tests/opportunity-pipelines.mjs` also exercises the loopback API
+when given the disposable fixture settings and synthetic approver credential.
+
+### Meetings
+
+Meetings can be General, Canvass, or Site Tour. Filter by type in the Meetings list
+or Calendar. In a meeting, the configured approver can search for and link several
+properties. Existing property parents are retained and also linked into the
+meeting's property list.
+
+Choose **Start canvass** or **Start site tour** inside Meetings. Provide a date
+and time, an area for a canvass, and an optional partner. In the saved meeting,
+add property-specific notes by tapping an outcome. Each note can include
+observations, dictation, and up to three JPEG or PNG photos. Removing a
+property link keeps its notes. Editing a note updates its property history
+entry; deleting the note does not delete an existing follow-up task. The
+field workflow creates one follow-up for Eli per meeting and property.
+
+Quick Log's **Record meeting at multiple properties** form requires an explicit
+selection of matching properties and opens the saved Meeting to enter notes.
+For an unlisted site GPS fills coordinates. A unique exact CRM pin can supply
+its recorded address for review; otherwise enter and confirm the street address.
+Creating an unlisted site does not infer its availability or deal type.
+
+Run `tests/meeting-properties-fixture.php` and `tests/meeting-field-fixture.php`
+with PHP and `ELI_PRIVATE_FIXTURE=1`, passing the disposable installation directory.
 
 ### Matcher locations
 

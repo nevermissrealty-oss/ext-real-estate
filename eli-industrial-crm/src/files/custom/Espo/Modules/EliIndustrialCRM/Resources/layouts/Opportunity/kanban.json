@@ -1,0 +1,22 @@
+[
+    {
+        "name": "name",
+        "link": true
+    },
+    {
+        "name": "amount"
+    },
+    {
+        "name": "eliCommissionAmount"
+    },
+    {
+        "name": "closeDate"
+    },
+    {
+        "name": "eliNextStep"
+    },
+    {
+        "name": "property",
+        "link": true
+    }
+]

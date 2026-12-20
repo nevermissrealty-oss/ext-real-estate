@@ -1,0 +1,64 @@
+[
+    {
+        "label": "Activity",
+        "rows": [
+            [
+                {
+                    "name": "loggedOn"
+                },
+                {
+                    "name": "communicationType"
+                }
+            ],
+            [
+                {
+                    "name": "contact"
+                },
+                {
+                    "name": "company"
+                }
+            ],
+            [
+                {
+                    "name": "property"
+                },
+                {
+                    "name": "opportunity"
+                }
+            ],
+            [
+                {
+                    "name": "interestStatus"
+                },
+                {
+                    "name": "followUpOn"
+                }
+            ],
+            [
+                {
+                    "name": "eliMeeting"
+                },
+                {
+                    "name": "eliMeetingPhotos"
+                }
+            ],
+            [
+                {
+                    "name": "requirement"
+                }
+            ],
+            [
+                {
+                    "name": "originalWording",
+                    "fullWidth": true
+                }
+            ],
+            [
+                {
+                    "name": "notes",
+                    "fullWidth": true
+                }
+            ]
+        ]
+    }
+]

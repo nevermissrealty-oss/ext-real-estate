@@ -1,0 +1,29 @@
+{
+    "fields": {
+        "parent": {
+            "entityList": [
+                "__APPEND__",
+                "RealEstateProperty"
+            ]
+        },
+        "eliFieldMeeting": {
+            "type": "link",
+            "entity": "Meeting"
+        }
+    },
+    "links": {
+        "eliFieldMeeting": {
+            "type": "belongsTo",
+            "entity": "Meeting"
+        }
+    },
+    "indexes": {
+        "eliFieldMeetingProperty": {
+            "columns": [
+                "eliFieldMeetingId",
+                "parentId",
+                "deleted"
+            ]
+        }
+    }
+}

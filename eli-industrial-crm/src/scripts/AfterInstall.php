@@ -1,7 +1,7 @@
 <?php
 
 use Espo\ORM\Query\UpdateBuilder;
-use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
+use Espo\Modules\EliIndustrialCRM\Tools\MeetingProperties;
 
 class AfterInstall
 {
@@ -44,19 +44,11 @@ class AfterInstall
             }
         });
 
-        // Preserve unresolved historical values for the Needs review list.
-        foreach ($manager->getRDBRepository('Opportunity')->find() as $deal) {
-            $old = [$deal->get('eliPipeline'), $deal->get('eliStage')];
-            $mapped = DealStage::legacy(...$old);
-            if (!$mapped || $mapped === $old) continue;
-            [$pipeline, $stage] = $mapped;
-            $query = UpdateBuilder::create()->in('Opportunity')
-                ->where(['id' => $deal->getId(), 'eliPipeline' => $old[0], 'eliStage' => $old[1]])
-                ->set(['eliPipeline' => $pipeline, 'eliStage' => $stage, 'stage' => DealStage::stock($stage)])->build();
-            $manager->getQueryExecutor()->execute($query);
-        }
-
         $scheduled = $manager->getRDBRepository('ScheduledJob');
+        $manager->getTransactionManager()->run(static function () use ($manager): void {
+            $legacy = $manager->getRDBRepository('Meeting')->where(['parentType' => 'RealEstateProperty'])->find();
+            foreach ($legacy as $meeting) MeetingProperties::syncLegacy($manager, $meeting);
+        });
         if (!$scheduled->where(['job' => 'EliLeaseExpiry'])->findOne()) {
             $job = $manager->getNewEntity('ScheduledJob');
             $job->set(['name' => 'Lease expiry drafts', 'job' => 'EliLeaseExpiry',

@@ -1,5 +1,6 @@
-define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/quick-log-language', 'eli-industrial-crm:views/quick-log-requirement'],
-    (View, Language, requirementSearch) => {
+define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/quick-log-language',
+    'eli-industrial-crm:views/quick-log-requirement', 'eli-industrial-crm:views/meeting-start'],
+    (View, Language, requirementSearch, startMeeting) => {
     const api = 'EliWorkspace/quick-log-';
     const labels = {contact: 'Customer company / customer name', property: 'Property shown', company: 'Company'};
     const names = {contact: 'customer', property: 'property', company: 'company'};
@@ -45,6 +46,10 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
         afterRender() {
             this.form = this.el.querySelector('.ql-form');
             this.feedback = this.el.querySelector('.ql-status');
+            const meetings = element('section', null, 'eli-quick-log-meetings');
+            this.el.querySelector('.eli-quick-log-meetings')?.remove();
+            this.form.before(meetings);
+            startMeeting(this, meetings, true);
             const updateDraft = () => {
                 const dirty = this.el.querySelector('.ql-language input')?.value.trim() ||
                     this.form.elements.notes.value.trim() || this.contact?.value || this.property?.value;
@@ -95,7 +100,7 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             const fill = (select, rows, prior = '') => {
                 const choose = rows.length > 0 && !rows.some(row => row.id === prior);
                 select.replaceChildren(new Option(choose ? 'Choose a record' : 'None', ''),
-                    ...rows.map(row => new Option(row.name, row.id)));
+                    ...rows.map(row => new Option([row.name, row.stage].filter(Boolean).join(' · '), row.id)));
                 if (choose) select.add(new Option('None', '__none'));
                 select.value = choose ? '' : prior;
                 select.disabled = !rows.length;

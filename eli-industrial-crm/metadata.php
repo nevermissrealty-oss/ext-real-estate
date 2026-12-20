@@ -99,9 +99,8 @@ $existing = [
     ],
     'Opportunity' => [
         'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'required' => true, 'inlineEditDisabled' => true],
-        'eliStage' => ['type' => 'enum', 'options' => DealStage::options(), 'required' => true, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
+        'eliStage' => ['type' => 'enum', 'options' => DealStage::options(), 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
             'inlineEditDisabled' => true],
-        'eliStagePipeline' => $string + ['notStorable' => true, 'utility' => true],
         'eliListing' => $link('EliListing'),
         'eliCommissionAmount' => $number('float'),
         'eliCommissionRate' => $number('float'),
@@ -112,6 +111,9 @@ $existing = [
     ],
     'Meeting' => [
         'eliShowing' => ['type' => 'bool', 'default' => false],
+        'eliMeetingType' => ['type' => 'enum', 'options' => ['General', 'Canvass', 'Site Tour'], 'default' => 'General'],
+        'eliProperties' => ['type' => 'linkMultiple', 'readOnly' => true],
+        'eliFieldArea' => $string, 'eliFieldPartner' => $string,
         'eliOutcome' => $text,
         'eliRequirement' => $link('RealEstateRequest'),
         'eliOpportunity' => $link('Opportunity'),
@@ -152,7 +154,8 @@ $custom = [
         'loggedOn' => $date + ['required' => true],
         'contact' => $link('Contact'),
         'property' => $link('RealEstateProperty') + ['view' => 'eli-industrial-crm:views/fields/log-property'],
-        'communicationType' => $enum('Showing', 'Email', 'Call', 'Text', 'Note'),
+        'communicationType' => $enum('Showing', 'Email', 'Call', 'Text', 'Note', 'Field Canvass', 'Site Tour', 'Meeting Note'),
+        'eliMeeting' => $link('Meeting'), 'eliMeetingPhotos' => ['type' => 'attachmentMultiple', 'readOnly' => true],
         'interestStatus' => $enum('Interested', 'Not Interested', 'Under Consideration'),
         'opportunity' => $link('Opportunity'),
         'requirement' => $link('RealEstateRequest'),
@@ -170,6 +173,12 @@ $custom = [
     ],
 ];
 $internal = [
+    'EliMeetingNote' => [
+        'submissionKey' => $string, 'meeting' => $link('Meeting'), 'property' => $link('RealEstateProperty'),
+        'activity' => $link('EliQuickActivity'), 'task' => $link('Task'), 'photoIds' => ['type' => 'array'],
+        'outcome' => $string, 'newProperty' => ['type' => 'bool'], 'occupancy' => $string, 'condition' => $string,
+        'signPhone' => $string, 'notedAt' => $dateTime, 'body' => $text, 'revision' => $number(),
+    ],
     'EliAlertAcknowledgement' => ['ackKey' => $string, 'recordId' => $string, 'actor' => $link('User'),
         'actorName' => $string, 'acknowledgedAt' => $dateTime],
     'EliAccessRequest' => [
@@ -230,6 +239,7 @@ $internal = [
         'targets' => ['type' => 'array']],
 ];
 $unique = [
+    'EliMeetingNote' => 'submissionKey',
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
@@ -264,8 +274,12 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'Meeting') {
         $links['eliOpportunity']['foreign'] = 'eliShowings';
+        $links['eliProperties'] = ['type' => 'hasMany', 'entity' => 'RealEstateProperty',
+            'relationName' => 'eliMeetingProperty', 'foreign' => 'eliMeetings'];
     }
     if ($scope === 'RealEstateProperty') {
+        $links['eliMeetings'] = ['type' => 'hasMany', 'entity' => 'Meeting',
+            'relationName' => 'eliMeetingProperty', 'foreign' => 'eliProperties'];
         $links['eliListings'] = ['type' => 'hasMany', 'entity' => 'EliListing', 'foreign' => 'property'];
         $links['eliLeases'] = ['type' => 'hasMany', 'entity' => 'EliLease', 'foreign' => 'property'];
         $labels = ['eliPriceDisplay' => 'Price / basis', 'eliTownDisplay' => 'Town',
@@ -287,6 +301,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if (isset($unique[$scope])) {
         $definition['indexes']['eliUnique'] = ['columns' => [$unique[$scope]], 'unique' => true];
+    }
+    if ($scope === 'EliMeetingNote') {
+        $definition['indexes']['eliMeetingNote'] = ['columns' => ['meetingId', 'propertyId', 'deleted']];
     }
     if ($scope === 'RealEstateProperty' || $scope === 'RealEstateRequest') {
         $definition['fields']['type'] = ['default' => $scope === 'RealEstateProperty' ? 'Warehouse' : null];
@@ -466,6 +483,7 @@ $write('layouts/EliQuickActivity/detail', [
         [['name' => 'contact'], ['name' => 'company']],
         [['name' => 'property'], ['name' => 'opportunity']],
         [['name' => 'interestStatus'], ['name' => 'followUpOn']],
+        [['name' => 'eliMeeting'], ['name' => 'eliMeetingPhotos']],
         [['name' => 'requirement']],
         [['name' => 'originalWording', 'fullWidth' => true]],
         [['name' => 'notes', 'fullWidth' => true]],
@@ -474,6 +492,42 @@ $write('layouts/EliQuickActivity/detail', [
 $write('layouts/EliQuickActivity/list', $quickList);
 $write('layouts/EliQuickActivity/listSmall', $quickList);
 $layoutLocation['Contact']['relationships'] = ['module' => 'EliIndustrialCRM'];
+$write('layouts/Lead/detail', [
+    ['label' => 'Overview', 'rows' => [
+        [['name' => 'name'], ['name' => 'accountName']],
+        [['name' => 'emailAddress'], ['name' => 'phoneNumber']],
+        [['name' => 'title'], ['name' => 'website']],
+        [['name' => 'address'], false],
+    ]],
+    ['label' => 'Details', 'rows' => [
+        [['name' => 'eliStage'], ['name' => 'status']],
+        [['name' => 'source'], ['name' => 'industry']],
+        [['name' => 'opportunityAmount'], ['name' => 'campaign']],
+        [['name' => 'description', 'fullWidth' => true]],
+    ]],
+]);
+$write('layouts/Lead/list', [
+    ['name' => 'name', 'link' => true], ['name' => 'eliStage', 'width' => 17], ['name' => 'status', 'width' => 15],
+    ['name' => 'emailAddress', 'notSortable' => true, 'width' => 20],
+    ['name' => 'phoneNumber', 'notSortable' => true, 'width' => 20, 'hidden' => true],
+    ['name' => 'source', 'notSortable' => true, 'width' => 15, 'hidden' => true],
+    ['name' => 'assignedUser', 'width' => 18], ['name' => 'createdAt', 'width' => 13],
+]);
+$write('layouts/Lead/filters', ['eliStage', 'assignedUser', 'teams', 'createdAt', 'createdBy', 'modifiedAt',
+    'streamUpdatedAt', 'address', 'accountName', 'campaign', 'emailAddress', 'phoneNumber', 'status', 'source',
+    'opportunityAmountConverted', 'industry', 'targetLists', 'createdAccount']);
+foreach (['detail', 'list', 'filters'] as $layout) {
+    $layoutLocation['Lead'][$layout] = ['module' => 'EliIndustrialCRM'];
+}
+$write('layouts/Meeting/filters', ['eliMeetingType', 'assignedUser', 'teams', 'createdAt', 'createdBy', 'modifiedAt',
+    'account', 'dateStart', 'status', 'parent', 'users', 'contacts', 'leads']);
+$write('layouts/Meeting/list', [
+    ['name' => 'name', 'link' => true], ['name' => 'eliMeetingType', 'width' => 13], ['name' => 'parent', 'width' => 20],
+    ['name' => 'status', 'width' => 13], ['name' => 'dateStart', 'width' => 15], ['name' => 'assignedUser', 'width' => 15],
+]);
+foreach (['list', 'filters'] as $layout) {
+    $layoutLocation['Meeting'][$layout] = ['module' => 'EliIndustrialCRM'];
+}
 $write('metadata/app/layouts', $layoutLocation);
 $quickPanel = ['create' => false, 'select' => false,
     'rowActionsView' => 'views/record/row-actions/empty'];
@@ -502,6 +556,17 @@ foreach (['Account', 'Contact', 'Lead'] as $phoneScope) {
         'fields' => ['phoneNumber' => ['view' => 'eli-industrial-crm:views/fields/phone']],
     ]));
 }
+$write('metadata/entityDefs/Lead', array_replace_recursive($files["$path/metadata/entityDefs/Lead.json"], [
+    'fields' => ['eliStage' => ['type' => 'enum', 'options' => DealStage::STAGES, 'default' => DealStage::NEW,
+        'view' => 'eli-industrial-crm:views/fields/pipeline-stage', 'inlineEditDisabled' => true]],
+]));
+$taskDef = $files["$path/metadata/entityDefs/Task.json"] ?? [];
+$taskDef['fields']['parent']['entityList'] = ['__APPEND__', 'RealEstateProperty'];
+$taskDef['fields']['eliFieldMeeting'] = $link('Meeting');
+$taskDef['links']['eliFieldMeeting'] = ['type' => 'belongsTo', 'entity' => 'Meeting'];
+$taskDef['indexes']['eliFieldMeetingProperty'] = ['columns' => ['eliFieldMeetingId', 'parentId', 'deleted']];
+$write('metadata/entityDefs/Task', $taskDef);
+$write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
 $write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel],
     'sidePanels' => ['detail' => $activityPanels(true)]]);
 $write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controllers/opening']);
@@ -521,6 +586,7 @@ $write('metadata/clientDefs/Opportunity', [
         0 => ['view' => 'eli-industrial-crm:views/panels/opportunity-quick-log-activities'],
     ])],
     'eliPipelines' => DealStage::PIPELINES,
+    'eliStageTransitions' => DealStage::TRANSITIONS,
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'eliShowings' => ['create' => false, 'select' => false,
         'rowActionsView' => 'views/record/row-actions/empty']],
 ]);
@@ -640,6 +706,14 @@ foreach (['Lead', 'Meeting', 'Call', 'Case', 'KnowledgeBaseArticle', 'Email', 'E
     if (in_array($scope, ['Meeting', 'Call'], true)) {
         $defs['views']['detail'] = 'eli-industrial-crm:views/demo-activity-detail';
         $defs['modalViews']['detail'] = 'eli-industrial-crm:views/demo-activity-modal';
+    }
+    if ($scope === 'Meeting') {
+        $defs['views']['list'] = 'eli-industrial-crm:views/meeting-list';
+        foreach (['eliFieldArea', 'eliFieldPartner'] as $field) {
+            $defs['dynamicLogic']['fields'][$field]['visible'] = ['conditionGroup' => [
+                ['type' => 'in', 'attribute' => 'eliMeetingType', 'value' => ['Canvass', 'Site Tour']],
+            ]];
+        }
     }
     $write("metadata/clientDefs/$scope", $defs);
 }

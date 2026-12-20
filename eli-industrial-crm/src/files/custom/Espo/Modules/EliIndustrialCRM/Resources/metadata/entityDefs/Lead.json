@@ -1,0 +1,18 @@
+{
+    "fields": {
+        "phoneNumber": {
+            "view": "eli-industrial-crm:views\/fields\/phone"
+        },
+        "eliStage": {
+            "type": "enum",
+            "options": [
+                "New leads",
+                "Qualified Leads",
+                "Unqualified Leads"
+            ],
+            "default": "New leads",
+            "view": "eli-industrial-crm:views\/fields\/pipeline-stage",
+            "inlineEditDisabled": true
+        }
+    }
+}

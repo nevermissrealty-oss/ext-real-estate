@@ -1,0 +1,26 @@
+[
+    {
+        "name": "name",
+        "link": true
+    },
+    {
+        "name": "eliMeetingType",
+        "width": 13
+    },
+    {
+        "name": "parent",
+        "width": 20
+    },
+    {
+        "name": "status",
+        "width": 13
+    },
+    {
+        "name": "dateStart",
+        "width": 15
+    },
+    {
+        "name": "assignedUser",
+        "width": 15
+    }
+]

@@ -141,6 +141,7 @@ final class ComposioClient
                 'mail' => ['FAKE Warehouse inquiry', '2026-12-09', 'Normal', 'FAKE tenant asks about available space.'],
                 'calendar' => ['FAKE Warehouse showing', '2026-12-09 10:00', '2026-12-09 11:00'],
                 'files' => ['FAKE Warehouse flyer', 'application/pdf', 'https://drive.google.com/file/d/fake-flyer/view'],
+                'linkedin-profile' => ['FAKE Eli', 'FAKE', 'Eli'],
                 'audiences' => ['FAKE Warehouse contacts', 4],
                 'campaigns' => ['FAKE Quarterly update', 'Draft'],
                 'envelopes' => ['FAKE Lease document', 'Created'],
@@ -158,6 +159,10 @@ final class ComposioClient
         $data = $result['data'] ?? [];
         $rows = $data['files'] ?? $data['value'] ?? $data['response_data']['value'] ??
             $data['response_data']['files'] ?? null;
+        if ($action === 'LINKEDIN_GET_MY_INFO') {
+            $profile = $data['response_data'] ?? $data;
+            $rows = is_string($profile['name'] ?? null) || is_string($profile['given_name'] ?? null) ? [$profile] : null;
+        }
         if (!is_array($rows) || !array_is_list($rows)) {
             throw new RuntimeException('The connector read returned an unsupported response.');
         }

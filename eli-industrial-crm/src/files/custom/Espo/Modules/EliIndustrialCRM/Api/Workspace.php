@@ -31,6 +31,9 @@ use Espo\Modules\EliIndustrialCRM\Tools\Reports;
 use Espo\Modules\EliIndustrialCRM\Tools\Showings;
 use Espo\Modules\EliIndustrialCRM\Tools\QuickLog;
 use Espo\Modules\EliIndustrialCRM\Tools\NaturalQuickLog;
+use Espo\Modules\EliIndustrialCRM\Tools\MeetingProperties;
+use Espo\Modules\EliIndustrialCRM\Tools\MeetingAccess;
+use Espo\Modules\EliIndustrialCRM\Tools\MeetingFieldNotes;
 
 final class Workspace implements Action
 {
@@ -55,6 +58,9 @@ final class Workspace implements Action
         private Inventory $inventory,
         private QuickLog $quickLog,
         private NaturalQuickLog $naturalQuickLog,
+        private MeetingProperties $meetingProperties,
+        private MeetingAccess $meetingAccess,
+        private MeetingFieldNotes $meetingFieldNotes,
         private \Espo\Modules\EliIndustrialCRM\Tools\OperationsAccess $operationsAccess,
         private \Espo\Modules\EliIndustrialCRM\Tools\AlertAcknowledgements $acknowledgements,
         private \Espo\Core\Select\Helpers\UserTimeZoneProvider $timeZone,
@@ -84,7 +90,8 @@ final class Workspace implements Action
                 'quick-log-search' => $this->quickLog->search(
                     $request->getQueryParam('kind') ?? '', $request->getQueryParam('q') ?? '',
                 ),
-                'calendar-meetings' => $this->calendarMeetings->list($request->getQueryParam('from'), $request->getQueryParam('to')),
+                'calendar-meetings' => $this->calendarMeetings->list($request->getQueryParam('from'), $request->getQueryParam('to'),
+                    $request->getQueryParam('typeIndex') === '1'),
                 'inventory' => $this->inventory->list(),
                 'import-batches' => $this->migration->batches(),
                 'choices' => $this->choices($request->getQueryParam('scope')),
@@ -93,6 +100,10 @@ final class Workspace implements Action
                 'company-counts' => $this->companyCounts(),
                 'showings' => $this->showings->list(),
                 'queue' => $this->approvals->queue(),
+                'meeting-properties' => $this->meetingProperties->overview($id, $request->getQueryParam('q')),
+                'property-meetings' => $this->meetingProperties->propertyMeetings($id),
+                'meeting-field-access' => ['allowed' => $this->meetingAccess->allowed()],
+                'meeting-field' => $this->meetingFieldNotes->overview($id),
                 'lease-missing-recipients' => $this->leaseExpiry->missingRecipients(),
                 'report' => $this->reports->run($request->getQueryParam('kind') ?? '', $id),
                 'report-pdf' => $this->reportPdf($request, $id),
@@ -126,6 +137,8 @@ final class Workspace implements Action
                 'assistant-apply' => $this->assistant->apply($input),
                 'acknowledge-task' => $this->acknowledgeTask($input['id'] ?? null),
                 'report-packet' => $this->reportPacket($input),
+                'meeting-properties' => $this->meetingProperties->change($input),
+                'meeting-field' => $this->meetingFieldNotes->update($input),
                 default => throw new BadRequest('Unknown workspace action.'),
             };
         }

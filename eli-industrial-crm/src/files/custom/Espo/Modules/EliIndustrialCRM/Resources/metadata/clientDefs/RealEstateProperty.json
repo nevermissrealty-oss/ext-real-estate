@@ -1,0 +1,62 @@
+{
+    "controller": "eli-industrial-crm:controllers\/inventory",
+    "views": {
+        "detail": "eli-industrial-crm:views\/property-detail",
+        "edit": "eli-industrial-crm:views\/industrial-edit",
+        "list": "eli-industrial-crm:views\/industrial-list"
+    },
+    "recordViews": {
+        "detail": "eli-industrial-crm:views\/industrial-detail",
+        "list": "eli-industrial-crm:views\/property-list"
+    },
+    "filterList": [],
+    "viewSetupHandlers": {
+        "list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/property-navigation"
+        ]
+    },
+    "sidePanels": {
+        "detail": [
+            {
+                "name": "activities",
+                "label": "Activities",
+                "aclScope": "Activities",
+                "view": "eli-industrial-crm:views\/panels\/quick-log-activities"
+            },
+            {
+                "name": "history",
+                "label": "History",
+                "aclScope": "Activities",
+                "view": "eli-industrial-crm:views\/panels\/quick-log-history"
+            },
+            {
+                "name": "tasks",
+                "label": "Tasks",
+                "view": "eli-industrial-crm:views\/panels\/refresh-tasks"
+            }
+        ]
+    },
+    "relationshipPanels": {
+        "eliQuickActivities": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views\/record\/row-actions\/empty"
+        }
+    },
+    "dynamicHandler": null,
+    "dynamicLogic": {
+        "panels": {
+            "matchingRequests": {
+                "visible": {
+                    "conditionGroup": [
+                        {
+                            "type": "isTrue",
+                            "attribute": "eliShowLegacyMatches"
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}

@@ -19,10 +19,20 @@ define('eli-industrial-crm:views/demo-calendar', ['crm:views/calendar/calendar',
                     timeout: 8000, error: xhr => { xhr.errorIsHandled = true; },
                 }).catch(() => null)
                 : Promise.resolve([]);
+            const types = this.meetingTypeFilter && this.enabledScopeList.includes('Meeting')
+                ? Espo.Ajax.getRequest('EliWorkspace/calendar-meetings', {from, to, typeIndex: '1'}, {
+                    timeout: 8000, error: xhr => { xhr.errorIsHandled = true; },
+                }).catch(() => null)
+                : Promise.resolve([]);
             super.fetchEvents(from, to, async events => {
-                const extra = await teamMeetings;
+                const [extra, typeRows] = await Promise.all([teamMeetings, types]);
                 const ids = new Set(events.map(event => event.id));
                 if (extra?.length) events.push(...this.convertToFcEvents(extra).filter(event => !ids.has(event.id)));
+                if (this.meetingTypeFilter && typeRows) {
+                    const byId = new Map(typeRows.map(row => [row.id, row.type]));
+                    events = events.filter(event => event.scope !== 'Meeting' ||
+                        byId.get(event.recordId) === this.meetingTypeFilter);
+                }
                 callback(events);
                 if (!this.el?.isConnected) return;
                 let guide = this.el.querySelector('.eli-calendar-guide');
@@ -35,6 +45,20 @@ define('eli-industrial-crm:views/demo-calendar', ['crm:views/calendar/calendar',
                 const hasRecords = events.some(event => event.recordId && event.display !== 'inverse-background');
                 guide.textContent = hasRecords ? 'Showings are marked in blue. ' : 'No CRM events in this date range. ';
                 if (extra === null) guide.append('Team meetings could not be loaded. ');
+                if (typeRows === null) guide.append('Meeting types could not be loaded. Showing unfiltered events. ');
+                if (this.enabledScopeList.includes('Meeting')) {
+                    const label = document.createElement('label');
+                    const filter = document.createElement('select');
+                    filter.append(new Option('All meeting types', ''),
+                        ...['General', 'Canvass', 'Site Tour'].map(type => new Option(type, type)));
+                    filter.value = this.meetingTypeFilter || '';
+                    filter.onchange = () => {
+                        this.meetingTypeFilter = filter.value;
+                        this.calendar.refetchEvents();
+                    };
+                    label.append(document.createTextNode('Meeting type '), filter);
+                    guide.append(label, document.createTextNode(' '));
+                }
                 if (this.getAcl().checkScope('Meeting', 'create')) {
                     const record = document.createElement('a');
                     record.href = '#EliWorkspace/showing';

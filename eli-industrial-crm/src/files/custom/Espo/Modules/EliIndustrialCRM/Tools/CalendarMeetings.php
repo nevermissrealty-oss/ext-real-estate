@@ -18,7 +18,7 @@ final class CalendarMeetings
     public function __construct(private Acl $acl, private Records $records, private User $user,
         private EntityManager $entities, private SelectBuilderFactory $select, private RelationQueryHelper $relations) {}
 
-    public function list(?string $from, ?string $to): array
+    public function list(?string $from, ?string $to, bool $typeIndex = false): array
     {
         if (!$this->acl->check('Calendar') || !$this->acl->checkScope('Meeting', 'read')) throw new Forbidden();
         $this->records->requireFields('Meeting', ['name', 'dateStart', 'dateEnd', 'status']);
@@ -35,15 +35,19 @@ final class CalendarMeetings
             throw new BadRequest('Choose a calendar date range of up to 45 days.');
         }
         $teams = $this->user->getTeamIdList();
-        if (!$teams) return [];
-        $query = $this->select->create()->from('Meeting')->withStrictAccessControl()
-            ->buildQueryBuilder()
-            ->where($this->relations->prepareLinkWhereMany('Meeting', 'teams', $teams))
-            ->select(['id', 'name', 'dateStart', 'dateEnd', 'status'])
-            ->where(['dateStart<' => $to, 'OR' => [['dateEnd>' => $from], ['dateEnd' => null, 'dateStart>=' => $from]]])
-            ->build();
+        if (!$teams && !$typeIndex) return [];
+        $fields = ['id', 'name', 'dateStart', 'dateEnd', 'status'];
+        if ($this->acl->checkField('Meeting', 'eliMeetingType')) $fields[] = 'eliMeetingType';
+        $builder = $this->select->create()->from('Meeting')->withStrictAccessControl()
+            ->buildQueryBuilder()->select($fields)
+            ->where(['dateStart<' => $to, 'OR' => [['dateEnd>' => $from], ['dateEnd' => null, 'dateStart>=' => $from]]]);
+        if (!$typeIndex) $builder->where($this->relations->prepareLinkWhereMany('Meeting', 'teams', $teams));
         $events = [];
-        foreach ($this->entities->getRDBRepository('Meeting')->clone($query)->find() as $meeting) {
+        foreach ($this->entities->getRDBRepository('Meeting')->clone($builder->build())->find() as $meeting) {
+            if ($typeIndex) {
+                $events[] = ['id' => $meeting->getId(), 'type' => $meeting->get('eliMeetingType') ?: 'General'];
+                continue;
+            }
             $events[] = ['scope' => 'Meeting', 'id' => $meeting->getId(), 'name' => $meeting->get('name'),
                 'dateStart' => $meeting->get('dateStart'), 'dateEnd' => $meeting->get('dateEnd'), 'status' => $meeting->get('status')];
         }

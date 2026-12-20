@@ -64,8 +64,8 @@ final class OpportunityPipelines implements Action
         $from = $input['from'] ?? null;
         $stage = $input['stage'] ?? null;
         if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id) ||
-            !DealStage::valid($pipeline, $from) || !DealStage::valid($pipeline, $stage)) {
-            throw new BadRequest('Choose a stage in the current pipeline.');
+            !DealStage::valid($pipeline, $from) || !DealStage::canMove($from, $stage)) {
+            throw new BadRequest('Move between New leads and Qualified or Unqualified Leads in the current pipeline.');
         }
         if (!$this->acl->checkField(self::SCOPE, 'eliStage', 'edit')) throw new Forbidden();
         return $this->entities->getTransactionManager()->run(function () use ($id, $pipeline, $from, $stage): array {
@@ -75,10 +75,8 @@ final class OpportunityPipelines implements Action
             if ($deal->get('eliPipeline') !== $pipeline || $deal->get('eliStage') !== $from) {
                 throw new Conflict('The opportunity changed. Refresh the board and try again.');
             }
-            if ($from !== $stage) {
-                $deal->set('eliStage', $stage);
-                $this->entities->saveEntity($deal);
-            }
+            $deal->set('eliStage', $stage);
+            $this->entities->saveEntity($deal);
             return ['stage' => $stage];
         });
     }

@@ -1,0 +1,114 @@
+{
+    "fields": {
+        "submissionKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "meeting": {
+            "type": "link",
+            "entity": "Meeting"
+        },
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty"
+        },
+        "activity": {
+            "type": "link",
+            "entity": "EliQuickActivity"
+        },
+        "task": {
+            "type": "link",
+            "entity": "Task"
+        },
+        "photoIds": {
+            "type": "array"
+        },
+        "outcome": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "newProperty": {
+            "type": "bool"
+        },
+        "occupancy": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "condition": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "signPhone": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "notedAt": {
+            "type": "datetime"
+        },
+        "body": {
+            "type": "text"
+        },
+        "revision": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "meeting": {
+            "type": "belongsTo",
+            "entity": "Meeting"
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty"
+        },
+        "activity": {
+            "type": "belongsTo",
+            "entity": "EliQuickActivity"
+        },
+        "task": {
+            "type": "belongsTo",
+            "entity": "Task"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "submissionKey"
+            ],
+            "unique": true
+        },
+        "eliMeetingNote": {
+            "columns": [
+                "meetingId",
+                "propertyId",
+                "deleted"
+            ]
+        }
+    }
+}
