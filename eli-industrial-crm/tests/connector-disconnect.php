@@ -117,10 +117,12 @@ namespace {
     $link = ['POST', "$base/connected_accounts/link", 200, ['redirect_url' => $linked['authorizationUrl']]];
     $denied = ['message' => 'A verified read-only authorization configuration is required.'];
     foreach ([
-        'outlook' => ['OUTLOOK', ['Mail.Read', 'Calendars.Read', 'offline_access'], ['Mail.Send', 'Calendars.ReadWrite']],
+         'outlook' => ['OUTLOOK', ['Calendars.Read', 'Mail.Read', 'MailboxSettings.Read', 'offline_access', 'User.Read'],
+             ['Mail.Send', 'Mail.ReadWrite', 'MailboxSettings.ReadWrite', 'Calendars.ReadWrite']],
         'googlesheets' => ['SHEETS', [$google . 'spreadsheets.readonly', 'openid'], [$google . 'spreadsheets']],
         'googlecalendar' => ['CALENDAR', [$google . 'calendar.readonly', 'email'], [$google . 'calendar.events']],
-        'googledrive' => ['DRIVE', [$google . 'drive.metadata.readonly', 'profile'], [$google . 'drive.file']],
+         'googledrive' => ['DRIVE', [$google . 'userinfo.email', $google . 'drive.readonly'],
+             [$google . 'drive.file', $google . 'drive', $google . 'drive.metadata']],
         'linkedin' => ['LINKEDIN', ['openid', 'profile', 'email'], ['w_member_social', 'w_organization_social']],
     ] as $toolkit => [$env, $bundle, $writeScopes]) {
         $variable = "COMPOSIO_{$env}_AUTH_CONFIG";
@@ -131,7 +133,19 @@ namespace {
         $extra = in_array('openid', $bundle, true) ? 'email' : 'openid';
         $check('connect', [$accounts(null), $authConfig([...$bundle, $extra], $toolkit)], $denied, $toolkit);
         $check('connect', [$accounts(null), $authConfig(null, $toolkit)], $denied, $toolkit);
-        $check('connect', [$accounts(null), $authConfig($bundle, $toolkit, false)], $denied, $toolkit);
+         $check('connect', [$accounts(null), $authConfig($bundle, $toolkit, false)], $denied, $toolkit);
+         if (in_array($toolkit, ['outlook', 'googledrive'], true)) {
+             $missingRequired = $toolkit === 'outlook' ? 'Mail.Read' : $google . 'drive.readonly';
+             $missing = array_values(array_diff($bundle, [$missingRequired]));
+             if ($toolkit === 'googledrive') $missing[] = $google . 'drive.metadata.readonly';
+             putenv($variable . '_READ_SCOPES=' . implode(',', $missing));
+             $check('connect', [$accounts(null), $authConfig($missing, $toolkit)], $denied, $toolkit);
+             if ($toolkit === 'googledrive') {
+                 $metadataBundle = [...$bundle, $google . 'drive.metadata.readonly'];
+                 putenv($variable . '_READ_SCOPES=' . implode(',', $metadataBundle));
+                 $check('connect', [$accounts(null), $authConfig($metadataBundle, $toolkit), $link], $linked, $toolkit);
+             }
+         }
         foreach ($writeScopes as $write) {
             $tampered = [...$bundle, $write];
             putenv($variable . '_READ_SCOPES=' . implode(',', $tampered));
@@ -141,6 +155,19 @@ namespace {
     putenv('COMPOSIO_GMAIL_AUTH_CONFIG=fake-config');
     $check('connect', [$accounts(null), $authConfig([$google . 'gmail.readonly'], 'gmail', false), $link], $linked, 'gmail');
     $check('connect', [$accounts(null), $authConfig([$google . 'gmail.readonly'], 'gmail')], $denied, 'gmail');
+    foreach (['OUTLOOK', 'SHEETS', 'CALENDAR', 'DRIVE', 'LINKEDIN', 'QUICKBOOKS'] as $env) {
+        putenv("COMPOSIO_{$env}_AUTH_CONFIG");
+    }
+    $GLOBALS['fakeComposioRequests'] = [$accounts('ACTIVE', 'gmail')];
+    $status = $action->process(new class extends RequestNull {
+        public function getMethod(): string { return 'GET'; }
+    });
+    $gmail = json_decode((string) $status->getBody(), true, flags: JSON_THROW_ON_ERROR)['gmail'];
+    if (!$gmail['connected'] || $gmail['pending'] || $gmail['message'] !== null || $GLOBALS['fakeComposioRequests']) {
+        throw new LogicException('The verified read-only Gmail fixture should be shown as Connected.');
+    }
+    $checks++;
+    putenv('COMPOSIO_LINKEDIN_AUTH_CONFIG=fake-config');
     putenv('COMPOSIO_LINKEDIN_AUTH_CONFIG_READ_SCOPES=openid,profile,email');
     $linkedin = $authConfig(['openid', 'profile', 'email'], 'linkedin');
     $check('read', [$accounts('ACTIVE', 'linkedin'), $linkedin, ['POST', "$base/tools/execute/LINKEDIN_GET_MY_INFO", 200, [
