@@ -1,0 +1,19 @@
+{
+    "fields": {
+        "submissionKey": "Submission Key",
+        "session": "Session",
+        "property": "Property",
+        "activity": "Activity",
+        "task": "Task",
+        "photo": "Photo",
+        "outcome": "Outcome",
+        "newProperty": "New Property",
+        "occupancy": "Occupancy",
+        "condition": "Condition",
+        "signPhone": "Sign Phone",
+        "visitedAt": "Visited At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

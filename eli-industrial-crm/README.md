@@ -217,6 +217,24 @@ Run `php tests/saturday-stages-fixture.php /path/to/disposable/fixture` with
 records. `node tests/opportunity-pipelines.mjs` also exercises the loopback API
 when given the disposable fixture settings and synthetic approver credential.
 
+### Field Canvass
+
+Open **Field Canvass** from Home as the configured Eli approver or designated
+Joseph administrator. Start with a CRM town name and an optional partner. Find a
+property in that town or add an unlisted site. Enter any observations, use **Dictate**
+for notes, optionally add a JPEG or PNG photo, and tap an outcome to save. A saved
+visit adds to the property's Quick Log history and creates a follow-up task for Eli.
+The summary counts distinct visited sites, conversations, and newly added sites.
+
+Device GPS fills coordinates. A unique, exact CRM pin can supply its recorded
+address for review; unmatched locations require a manually verified street address.
+An unlisted site starts Off Market without an inferred deal type. Canvassing does
+not change the availability of an existing property.
+
+Run `php tests/field-canvass-fixture.php /path/to/disposable/fixture` with
+`ELI_PRIVATE_FIXTURE=1`. The script rolls back the fixture records and removes its
+synthetic image.
+
 ### Matcher locations
 
 Enter specific towns or New Jersey counties on the Requirement. Lists separated by commas, slashes, dashes, or conjunctions count as alternatives. A regional label such as “Central New Jersey” can introduce concrete locations. A region alone, a blank location, and ambiguous combinations require review before anything can match. Use an explicit suffix for shared names such as “Middlesex County” or “Middlesex Borough.” A list made entirely of county names, such as “Middlesex / Somerset,” refers to counties.

@@ -28,6 +28,10 @@ define('eli-industrial-crm:controllers/workspace', ['controller'], Controller =>
             this.showWorkspace('queue');
         }
 
+        actionCanvass() {
+            this.main('eli-industrial-crm:views/canvass', {}, view => view.render());
+        }
+
         actionInquiry() {
             this.showWorkspace('inquiry');
         }

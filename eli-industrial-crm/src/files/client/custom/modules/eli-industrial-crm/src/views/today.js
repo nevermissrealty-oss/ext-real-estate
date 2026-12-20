@@ -46,6 +46,11 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                         ?.scrollIntoView({block: 'start'});
                 };
                 header.append(badge);
+                if (result.canvassAllowed) {
+                    const canvass = element('a', 'Field Canvass', 'btn btn-default');
+                    canvass.href = '#EliWorkspace/canvass';
+                    header.append(canvass);
+                }
                 queue.append(header);
                 const groups = [
                     ['My tasks due or overdue', result.tasks, '#Task/view/', 'No assigned tasks are due today or overdue.'],

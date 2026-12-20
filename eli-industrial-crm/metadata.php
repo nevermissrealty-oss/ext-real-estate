@@ -151,7 +151,7 @@ $custom = [
         'loggedOn' => $date + ['required' => true],
         'contact' => $link('Contact'),
         'property' => $link('RealEstateProperty') + ['view' => 'eli-industrial-crm:views/fields/log-property'],
-        'communicationType' => $enum('Showing', 'Email', 'Call', 'Text', 'Note'),
+        'communicationType' => $enum('Showing', 'Email', 'Call', 'Text', 'Note', 'Field Canvass'),
         'interestStatus' => $enum('Interested', 'Not Interested', 'Under Consideration'),
         'opportunity' => $link('Opportunity'),
         'requirement' => $link('RealEstateRequest'),
@@ -169,6 +169,15 @@ $custom = [
     ],
 ];
 $internal = [
+    'EliCanvassSession' => [
+        'area' => $string, 'partner' => $string, 'startedAt' => $dateTime, 'finishedAt' => $dateTime,
+    ],
+    'EliCanvassVisit' => [
+        'submissionKey' => $string, 'session' => $link('EliCanvassSession'), 'property' => $link('RealEstateProperty'),
+        'activity' => $link('EliQuickActivity'), 'task' => $link('Task'), 'photo' => $link('Attachment'),
+        'outcome' => $string, 'newProperty' => ['type' => 'bool'], 'occupancy' => $string, 'condition' => $string,
+        'signPhone' => $string, 'visitedAt' => $dateTime,
+    ],
     'EliAlertAcknowledgement' => ['ackKey' => $string, 'recordId' => $string, 'actor' => $link('User'),
         'actorName' => $string, 'acknowledgedAt' => $dateTime],
     'EliAccessRequest' => [
@@ -229,6 +238,7 @@ $internal = [
         'targets' => ['type' => 'array']],
 ];
 $unique = [
+    'EliCanvassVisit' => 'submissionKey',
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
@@ -286,6 +296,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if (isset($unique[$scope])) {
         $definition['indexes']['eliUnique'] = ['columns' => [$unique[$scope]], 'unique' => true];
+    }
+    if ($scope === 'EliCanvassVisit') {
+        $definition['indexes']['eliCanvassSession'] = ['columns' => ['sessionId', 'deleted']];
     }
     if ($scope === 'RealEstateProperty' || $scope === 'RealEstateRequest') {
         $definition['fields']['type'] = ['default' => $scope === 'RealEstateProperty' ? 'Warehouse' : null];
@@ -532,6 +545,9 @@ $write('metadata/entityDefs/Lead', array_replace_recursive($files["$path/metadat
     'fields' => ['eliStage' => ['type' => 'enum', 'options' => DealStage::STAGES, 'default' => DealStage::NEW,
         'view' => 'eli-industrial-crm:views/fields/pipeline-stage', 'inlineEditDisabled' => true]],
 ]));
+$taskDef = $files["$path/metadata/entityDefs/Task.json"] ?? [];
+$taskDef['fields']['parent']['entityList'] = ['__APPEND__', 'RealEstateProperty'];
+$write('metadata/entityDefs/Task', $taskDef);
 $write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
 $write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel],
     'sidePanels' => ['detail' => $activityPanels(true)]]);

@@ -1,0 +1,109 @@
+{
+    "fields": {
+        "submissionKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "session": {
+            "type": "link",
+            "entity": "EliCanvassSession"
+        },
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty"
+        },
+        "activity": {
+            "type": "link",
+            "entity": "EliQuickActivity"
+        },
+        "task": {
+            "type": "link",
+            "entity": "Task"
+        },
+        "photo": {
+            "type": "link",
+            "entity": "Attachment"
+        },
+        "outcome": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "newProperty": {
+            "type": "bool"
+        },
+        "occupancy": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "condition": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "signPhone": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "visitedAt": {
+            "type": "datetime"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "session": {
+            "type": "belongsTo",
+            "entity": "EliCanvassSession"
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty"
+        },
+        "activity": {
+            "type": "belongsTo",
+            "entity": "EliQuickActivity"
+        },
+        "task": {
+            "type": "belongsTo",
+            "entity": "Task"
+        },
+        "photo": {
+            "type": "belongsTo",
+            "entity": "Attachment"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "submissionKey"
+            ],
+            "unique": true
+        },
+        "eliCanvassSession": {
+            "columns": [
+                "sessionId",
+                "deleted"
+            ]
+        }
+    }
+}

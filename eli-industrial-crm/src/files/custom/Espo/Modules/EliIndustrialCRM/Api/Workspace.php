@@ -31,6 +31,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\Reports;
 use Espo\Modules\EliIndustrialCRM\Tools\Showings;
 use Espo\Modules\EliIndustrialCRM\Tools\QuickLog;
 use Espo\Modules\EliIndustrialCRM\Tools\NaturalQuickLog;
+use Espo\Modules\EliIndustrialCRM\Tools\FieldCanvass;
 
 final class Workspace implements Action
 {
@@ -55,6 +56,7 @@ final class Workspace implements Action
         private Inventory $inventory,
         private QuickLog $quickLog,
         private NaturalQuickLog $naturalQuickLog,
+        private FieldCanvass $canvass,
         private \Espo\Modules\EliIndustrialCRM\Tools\OperationsAccess $operationsAccess,
         private \Espo\Modules\EliIndustrialCRM\Tools\AlertAcknowledgements $acknowledgements,
         private \Espo\Core\Select\Helpers\UserTimeZoneProvider $timeZone,
@@ -93,6 +95,7 @@ final class Workspace implements Action
                 'company-counts' => $this->companyCounts(),
                 'showings' => $this->showings->list(),
                 'queue' => $this->approvals->queue(),
+                'canvass' => $this->canvass->overview($id),
                 'lease-missing-recipients' => $this->leaseExpiry->missingRecipients(),
                 'report' => $this->reports->run($request->getQueryParam('kind') ?? '', $id),
                 'report-pdf' => $this->reportPdf($request, $id),
@@ -126,6 +129,7 @@ final class Workspace implements Action
                 'assistant-apply' => $this->assistant->apply($input),
                 'acknowledge-task' => $this->acknowledgeTask($input['id'] ?? null),
                 'report-packet' => $this->reportPacket($input),
+                'canvass' => $this->canvass->update($input),
                 default => throw new BadRequest('Unknown workspace action.'),
             };
         }
@@ -236,7 +240,8 @@ final class Workspace implements Action
         }
         $from = (new DateTimeImmutable($start))->format('Y-m-d H:i:s');
         $until = (new DateTimeImmutable($end))->format('Y-m-d H:i:s');
-        $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => []];
+        $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => [],
+            'canvassAllowed' => $this->canvass->allowed()];
         $result = array_replace($result, $this->taskAlerts($day, $from, $until));
         if ($this->acl->checkScope('Meeting', 'read')) {
             $this->records->requireFields('Meeting', ['name', 'dateStart', 'dateEnd', 'status', 'eliShowing']);
