@@ -1,0 +1,71 @@
+{
+    "controller": "eli-industrial-crm:controllers\/opportunity-pipelines",
+    "progressBar": false,
+    "recordViews": {
+        "detail": "eli-industrial-crm:views\/opportunity-detail"
+    },
+    "sidePanels": {
+        "detail": [
+            {
+                "name": "activities",
+                "label": "Activities",
+                "reference": "activities",
+                "view": "eli-industrial-crm:views\/panels\/opportunity-quick-log-activities"
+            },
+            {
+                "name": "history",
+                "label": "History",
+                "reference": "history",
+                "view": "eli-industrial-crm:views\/panels\/quick-log-history"
+            },
+            {
+                "name": "tasks",
+                "label": "Tasks",
+                "reference": "tasks",
+                "view": "eli-industrial-crm:views\/panels\/refresh-tasks"
+            }
+        ]
+    },
+    "eliPipelines": {
+        "Tenant & Buyer Representation": [
+            "New leads",
+            "Qualified Leads",
+            "Unqualified Leads"
+        ],
+        "Landlord & Seller Representation": [
+            "New leads",
+            "Qualified Leads",
+            "Unqualified Leads"
+        ]
+    },
+    "eliStageTransitions": {
+        "New leads": [
+            "Qualified Leads",
+            "Unqualified Leads"
+        ],
+        "Qualified Leads": [
+            "New leads"
+        ],
+        "Unqualified Leads": [
+            "New leads"
+        ]
+    },
+    "relationshipPanels": {
+        "eliQuickActivities": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views\/record\/row-actions\/empty"
+        },
+        "eliShowings": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views\/record\/row-actions\/empty"
+        }
+    },
+    "viewSetupHandlers": {
+        "list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/lead-import"
+        ]
+    }
+}

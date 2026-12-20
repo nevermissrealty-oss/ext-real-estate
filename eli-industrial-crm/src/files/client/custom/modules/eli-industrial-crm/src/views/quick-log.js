@@ -95,7 +95,7 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             const fill = (select, rows, prior = '') => {
                 const choose = rows.length > 0 && !rows.some(row => row.id === prior);
                 select.replaceChildren(new Option(choose ? 'Choose a record' : 'None', ''),
-                    ...rows.map(row => new Option(row.name, row.id)));
+                    ...rows.map(row => new Option([row.name, row.stage].filter(Boolean).join(' · '), row.id)));
                 if (choose) select.add(new Option('None', '__none'));
                 select.value = choose ? '' : prior;
                 select.disabled = !rows.length;

@@ -204,27 +204,18 @@ been verified.
 ### Opportunity pipelines
 
 Open **Opportunities** for the Tenant & Buyer Representation and Landlord & Seller
-Representation boards. Drag a card or use its stage selector to move it within
-its pipeline. To change pipelines, open the Opportunity, choose **Edit**, then
-choose the new pipeline and its stage. Closed and Lost cards remain visible and
-are omitted from the board's open count.
+Representation boards. Every new Opportunity and Lead starts at **New leads**.
+From New leads, move to either **Qualified Leads** or **Unqualified Leads**. From
+either of those stages the only next move is back to New leads. Lead record status
+still tracks the native conversion lifecycle separately from lead stage.
 
-On install or upgrade, recognized legacy pipeline names map to the corresponding
-representation pipeline. An exact stage already present in that pipeline is kept.
-Tenant Qualified maps to Requirements qualified, and Tenant Tour scheduled maps
-to Property tour scheduled. Negotiation and Negotiation/Review map to Negotiations.
-Won and Closed Won map to Closed. Closed Lost maps to Lost only in the tenant
-pipeline. Ambiguous or unsupported pairs remain intact in **Needs review**.
-The separate requirement-to-opportunity conversion still creates a tenant
-representation Opportunity at Requirements qualified because its source is a
-qualified Requirement.
+Install and upgrade leave existing Opportunity stages unchanged. Historical
+stages are visible in **Needs review** and wait for an approved mapping.
 
-For the synthetic API regression, seed a disposable fixture and set three existing
-fake opportunities to the legacy pairs Landlord & Seller / Negotiation,
-Tenant & Buyer / Qualified, and Tenant & Buyer / Showing. Reinstall the companion
-ZIP so its upgrade mapping runs, then run `node tests/opportunity-pipelines.mjs`
-with the fixture port and synthetic approver credential. The test expects the
-first two pairs to migrate and Showing to remain available for review.
+Run `php tests/saturday-stages-fixture.php /path/to/disposable/fixture` with
+`ELI_PRIVATE_FIXTURE=1` to verify stage moves and preservation of existing
+records. `node tests/opportunity-pipelines.mjs` also exercises the loopback API
+when given the disposable fixture settings and synthetic approver credential.
 
 ### Matcher locations
 

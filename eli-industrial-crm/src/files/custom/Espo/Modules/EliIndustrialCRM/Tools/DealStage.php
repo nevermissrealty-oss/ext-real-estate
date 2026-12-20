@@ -8,7 +8,20 @@ final class DealStage
 {
     public const TENANT = 'Tenant & Buyer Representation';
     public const LANDLORD = 'Landlord & Seller Representation';
+    public const NEW = 'New leads';
+    public const QUALIFIED = 'Qualified Leads';
+    public const UNQUALIFIED = 'Unqualified Leads';
+    public const STAGES = [self::NEW, self::QUALIFIED, self::UNQUALIFIED];
+    public const TRANSITIONS = [
+        self::NEW => [self::QUALIFIED, self::UNQUALIFIED],
+        self::QUALIFIED => [self::NEW],
+        self::UNQUALIFIED => [self::NEW],
+    ];
     public const PIPELINES = [
+        self::TENANT => self::STAGES,
+        self::LANDLORD => self::STAGES,
+    ];
+    private const LEGACY_PIPELINES = [
         self::TENANT => ['New Leads', 'Requirements qualified', 'Property matching', 'Properties submitted',
             'Property tour scheduled', 'Property tour completed', 'LOI submitted', 'Negotiations', 'Contract', 'Closed', 'Lost'],
         self::LANDLORD => ['New owner prospect', 'Initial contact', 'Property information received', 'Valuation completed',
@@ -19,7 +32,8 @@ final class DealStage
 
     public static function options(): array
     {
-        return array_values(array_unique(array_merge(...array_values(self::PIPELINES))));
+        return array_values(array_unique([...self::STAGES, ...array_merge(...array_values(self::LEGACY_PIPELINES)),
+            'Qualified', 'Negotiation', 'Negotiation/Review', 'Won', 'Closed Won', 'Closed Lost', 'Tour scheduled']));
     }
 
     public static function valid(mixed $pipeline, mixed $stage): bool
@@ -27,33 +41,27 @@ final class DealStage
         return is_string($pipeline) && in_array($stage, self::PIPELINES[$pipeline] ?? [], true);
     }
 
-    /** A null result means the recorded values need human review. */
-    public static function legacy(mixed $pipeline, mixed $stage): ?array
+    public static function canMove(mixed $from, mixed $to): bool
+    {
+        return is_string($from) && in_array($to, self::TRANSITIONS[$from] ?? [], true);
+    }
+
+    /** Used for newly imported rows only. Historical CRM records require a separate reviewed mapping. */
+    public static function importPipeline(mixed $pipeline): ?string
     {
         $pipeline = match ($pipeline) {
             'Tenant & Buyer' => self::TENANT,
             'Landlord & Seller' => self::LANDLORD,
             default => $pipeline,
         };
-        $stage = match ($stage) {
-            'Qualified' => $pipeline === self::TENANT ? 'Requirements qualified' : null,
-            'Negotiation', 'Negotiation/Review' => 'Negotiations',
-            'Won', 'Closed Won' => 'Closed',
-            'Closed Lost' => 'Lost',
-            'Tour scheduled' => $pipeline === self::TENANT ? 'Property tour scheduled' : null,
-            default => $stage,
-        };
-        return self::valid($pipeline, $stage) ? [$pipeline, $stage] : null;
+        return is_string($pipeline) && isset(self::PIPELINES[$pipeline]) ? $pipeline : null;
     }
 
     public static function stock(string $stage): string
     {
         return match ($stage) {
-            'New Leads', 'New owner prospect' => 'Prospecting',
-            'LOI submitted', 'Listing proposal' => 'Proposal',
-            'Negotiations', 'Contract' => 'Negotiation',
-            'Closed' => 'Closed Won',
-            'Lost' => 'Closed Lost',
+            self::NEW => 'Prospecting',
+            self::UNQUALIFIED => 'Closed Lost',
             default => 'Qualification',
         };
     }

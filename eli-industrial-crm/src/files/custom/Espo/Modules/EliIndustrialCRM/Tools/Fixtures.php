@@ -122,9 +122,9 @@ final class Fixtures
             for ($i = 0; $i < 3; $i++) {
                 $this->create('Opportunity', [
                     'name' => 'FAKE Opportunity ' . ($i + 1), 'propertyId' => $properties[$i + 6]->getId(),
-                    'requestId' => $requests[0]->getId(), 'stage' => 'Qualification',
+                    'requestId' => $requests[0]->getId(),
                     'eliPipeline' => $i === 0 ? DealStage::LANDLORD : DealStage::TENANT,
-                    'eliStage' => $i === 0 ? 'Initial contact' : 'Requirements qualified',
+                    'eliStage' => DealStage::NEW,
                 ]);
             }
             return ['created' => true, 'registered' => $this->count(), 'listingId' => $listing->getId()];

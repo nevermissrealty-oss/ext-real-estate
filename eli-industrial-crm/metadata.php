@@ -99,9 +99,8 @@ $existing = [
     ],
     'Opportunity' => [
         'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'required' => true, 'inlineEditDisabled' => true],
-        'eliStage' => ['type' => 'enum', 'options' => DealStage::options(), 'required' => true, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
+        'eliStage' => ['type' => 'enum', 'options' => DealStage::options(), 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
             'inlineEditDisabled' => true],
-        'eliStagePipeline' => $string + ['notStorable' => true, 'utility' => true],
         'eliListing' => $link('EliListing'),
         'eliCommissionAmount' => $number('float'),
         'eliCommissionRate' => $number('float'),
@@ -474,6 +473,33 @@ $write('layouts/EliQuickActivity/detail', [
 $write('layouts/EliQuickActivity/list', $quickList);
 $write('layouts/EliQuickActivity/listSmall', $quickList);
 $layoutLocation['Contact']['relationships'] = ['module' => 'EliIndustrialCRM'];
+$write('layouts/Lead/detail', [
+    ['label' => 'Overview', 'rows' => [
+        [['name' => 'name'], ['name' => 'accountName']],
+        [['name' => 'emailAddress'], ['name' => 'phoneNumber']],
+        [['name' => 'title'], ['name' => 'website']],
+        [['name' => 'address'], false],
+    ]],
+    ['label' => 'Details', 'rows' => [
+        [['name' => 'eliStage'], ['name' => 'status']],
+        [['name' => 'source'], ['name' => 'industry']],
+        [['name' => 'opportunityAmount'], ['name' => 'campaign']],
+        [['name' => 'description', 'fullWidth' => true]],
+    ]],
+]);
+$write('layouts/Lead/list', [
+    ['name' => 'name', 'link' => true], ['name' => 'eliStage', 'width' => 17], ['name' => 'status', 'width' => 15],
+    ['name' => 'emailAddress', 'notSortable' => true, 'width' => 20],
+    ['name' => 'phoneNumber', 'notSortable' => true, 'width' => 20, 'hidden' => true],
+    ['name' => 'source', 'notSortable' => true, 'width' => 15, 'hidden' => true],
+    ['name' => 'assignedUser', 'width' => 18], ['name' => 'createdAt', 'width' => 13],
+]);
+$write('layouts/Lead/filters', ['eliStage', 'assignedUser', 'teams', 'createdAt', 'createdBy', 'modifiedAt',
+    'streamUpdatedAt', 'address', 'accountName', 'campaign', 'emailAddress', 'phoneNumber', 'status', 'source',
+    'opportunityAmountConverted', 'industry', 'targetLists', 'createdAccount']);
+foreach (['detail', 'list', 'filters'] as $layout) {
+    $layoutLocation['Lead'][$layout] = ['module' => 'EliIndustrialCRM'];
+}
 $write('metadata/app/layouts', $layoutLocation);
 $quickPanel = ['create' => false, 'select' => false,
     'rowActionsView' => 'views/record/row-actions/empty'];
@@ -502,6 +528,11 @@ foreach (['Account', 'Contact', 'Lead'] as $phoneScope) {
         'fields' => ['phoneNumber' => ['view' => 'eli-industrial-crm:views/fields/phone']],
     ]));
 }
+$write('metadata/entityDefs/Lead', array_replace_recursive($files["$path/metadata/entityDefs/Lead.json"], [
+    'fields' => ['eliStage' => ['type' => 'enum', 'options' => DealStage::STAGES, 'default' => DealStage::NEW,
+        'view' => 'eli-industrial-crm:views/fields/pipeline-stage', 'inlineEditDisabled' => true]],
+]));
+$write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
 $write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel],
     'sidePanels' => ['detail' => $activityPanels(true)]]);
 $write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controllers/opening']);
@@ -521,6 +552,7 @@ $write('metadata/clientDefs/Opportunity', [
         0 => ['view' => 'eli-industrial-crm:views/panels/opportunity-quick-log-activities'],
     ])],
     'eliPipelines' => DealStage::PIPELINES,
+    'eliStageTransitions' => DealStage::TRANSITIONS,
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'eliShowings' => ['create' => false, 'select' => false,
         'rowActionsView' => 'views/record/row-actions/empty']],
 ]);

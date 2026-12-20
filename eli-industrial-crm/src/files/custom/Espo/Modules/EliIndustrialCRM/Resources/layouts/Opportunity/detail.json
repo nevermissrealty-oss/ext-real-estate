@@ -1,0 +1,76 @@
+[
+    {
+        "label": "Pipeline",
+        "rows": [
+            [
+                {
+                    "name": "eliPipeline"
+                },
+                {
+                    "name": "eliStage"
+                }
+            ]
+        ]
+    },
+    {
+        "label": "Record information",
+        "rows": [
+            [
+                {
+                    "name": "name"
+                },
+                {
+                    "name": "account"
+                }
+            ],
+            [
+                {
+                    "name": "contacts"
+                },
+                {
+                    "name": "closeDate"
+                }
+            ],
+            [
+                {
+                    "name": "amount"
+                },
+                {
+                    "name": "property"
+                }
+            ],
+            [
+                {
+                    "name": "request"
+                },
+                {
+                    "name": "eliListing"
+                }
+            ],
+            [
+                {
+                    "name": "eliCommissionAmount"
+                },
+                {
+                    "name": "eliCommissionRate"
+                }
+            ],
+            [
+                {
+                    "name": "eliCommissionBasis"
+                },
+                {
+                    "name": "eliCommissionTerm"
+                }
+            ],
+            [
+                {
+                    "name": "eliCommissionSide"
+                },
+                {
+                    "name": "eliNextStep"
+                }
+            ]
+        ]
+    }
+]

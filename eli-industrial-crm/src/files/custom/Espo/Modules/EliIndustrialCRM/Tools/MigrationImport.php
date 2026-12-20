@@ -337,12 +337,15 @@ final class MigrationImport
             if (!isset($refs['accountId']) && !isset($refs['@contact'])) {
                 $errors[] = 'Link a Contact or Company to this opportunity.';
             }
-            $mapping = DealStage::legacy($values['eliPipeline'] ?? null, $values['eliStage'] ?? null);
-            if (!$mapping) {
-                $errors[] = 'Choose an exact representation pipeline and stage. Review ambiguous legacy stages.';
+            $pipeline = DealStage::importPipeline($values['eliPipeline'] ?? null);
+            if (!$pipeline) {
+                $errors[] = 'Choose an exact representation pipeline.';
             } else {
-                [$values['eliPipeline'], $values['eliStage']] = $mapping;
-                $values['stage'] = DealStage::stock($values['eliStage']);
+                if (!empty($values['eliStage']) && $values['eliStage'] !== DealStage::NEW) {
+                    $warnings[] = 'New opportunities enter at New leads. The spreadsheet stage will not be applied.';
+                }
+                $values['eliPipeline'] = $pipeline;
+                $values['eliStage'] = DealStage::NEW;
             }
         }
         if ($kind === 'requirements' && isset($values['eliMinSf'], $values['eliMaxSf']) &&

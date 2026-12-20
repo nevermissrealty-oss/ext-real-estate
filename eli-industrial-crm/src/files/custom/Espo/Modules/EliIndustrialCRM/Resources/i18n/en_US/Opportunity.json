@@ -1,0 +1,20 @@
+{
+    "fields": {
+        "eliPipeline": "Pipeline",
+        "eliStage": "Stage",
+        "eliListing": "Listing",
+        "eliCommissionAmount": "Commission Amount",
+        "eliCommissionRate": "Commission Rate",
+        "eliCommissionBasis": "Commission Basis",
+        "eliCommissionTerm": "Commission Term",
+        "eliCommissionSide": "Commission Side",
+        "eliNextStep": "Next Step",
+        "eliShowings": "Showing history",
+        "account": "Company"
+    },
+    "links": {
+        "account": "Company",
+        "eliShowings": "Showing history",
+        "eliQuickActivities": "Quick-log activity"
+    }
+}

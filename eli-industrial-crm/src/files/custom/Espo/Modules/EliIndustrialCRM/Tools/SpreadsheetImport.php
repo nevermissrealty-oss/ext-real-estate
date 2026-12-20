@@ -197,9 +197,6 @@ final class SpreadsheetImport
         if ($row['action'] === 'update') {
             $target = $this->records->read($scope, $row['target']);
             $changes = array_column($row['changes'], 'after', 'field');
-            if ($scope === 'Opportunity' && isset($changes['eliPipeline'])) {
-                $changes['eliStagePipeline'] = $row['values']['eliPipeline'];
-            }
             $target->set($changes);
             $this->entities->saveEntity($target, $options);
         } else {
@@ -328,6 +325,7 @@ final class SpreadsheetImport
                 foreach (array_intersect_key($values, $mapped) as $field => $after) {
                     // These values live in shared tables. Preserve them and all links during updates.
                     if (in_array($field, ['emailAddress', 'phoneNumber'], true)) continue;
+                    if ($scope === 'Opportunity' && in_array($field, ['eliStage', 'eliPipeline'], true)) continue;
                     $aclField = $this->aclField($field);
                     if (!$this->acl->checkField($scope, $aclField) || !$this->acl->checkField($scope, $aclField, 'edit')) continue;
                     $before = $record->get($field);

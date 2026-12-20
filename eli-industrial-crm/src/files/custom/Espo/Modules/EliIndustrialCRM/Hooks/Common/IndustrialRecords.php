@@ -74,22 +74,33 @@ final class IndustrialRecords
                 $entity->set('name', mb_substr($entity->get('tenantLegalName') . ' — Lease', 0, 255));
             }
         }
-        if ($type === 'Opportunity') {
-            $pipeline = $entity->get('eliPipeline');
-            $stage = $entity->get('eliStage');
-            $pipelineChanged = $entity->isAttributeChanged('eliPipeline');
-            $stageChanged = $entity->isAttributeChanged('eliStage');
-            if (!$entity->isNew() && !$pipelineChanged && !$stageChanged) {
-                if ($entity->isAttributeChanged('stage')) {
-                    throw new BadRequest('Use the stage from the selected representation pipeline.');
-                }
-                return;
+        if ($type === 'Lead' || $type === 'Opportunity') {
+            $this->leadStage($entity, $type === 'Opportunity');
+        }
+    }
+
+    private function leadStage(Entity $entity, bool $opportunity): void
+    {
+        if ($entity->isNew()) {
+            if ($opportunity && !DealStage::valid($entity->get('eliPipeline'), DealStage::NEW)) {
+                throw new BadRequest('Choose a representation pipeline.');
             }
-            if (!DealStage::valid($pipeline, $stage) ||
-                (!$entity->isNew() && $pipelineChanged && !$stageChanged && $entity->get('eliStagePipeline') !== $pipeline)) {
-                throw new BadRequest('Choose a pipeline and one of its stages together.');
+            $entity->set('eliStage', DealStage::NEW);
+        } elseif ($entity->isAttributeChanged('eliStage')) {
+            if (!DealStage::canMove($entity->getFetched('eliStage'), $entity->get('eliStage'))) {
+                throw new BadRequest('Only moves between New leads and Qualified or Unqualified Leads are allowed.');
             }
-            $entity->set('stage', DealStage::stock($stage));
+        } elseif (!$opportunity || !$entity->isAttributeChanged('eliPipeline')) {
+            if ($opportunity && $entity->isAttributeChanged('stage')) {
+                throw new BadRequest('Use the CRM lead stage to move an opportunity.');
+            }
+            return;
+        }
+        if ($opportunity) {
+            if (!DealStage::valid($entity->get('eliPipeline'), $entity->get('eliStage'))) {
+                throw new BadRequest('Choose a valid pipeline and stage. Historical stages need review.');
+            }
+            $entity->set('stage', DealStage::stock($entity->get('eliStage')));
         }
     }
 }

@@ -14,7 +14,7 @@ final class AssistTools
         'property' => 'RealEstateProperty', 'contact' => 'Contact', 'company' => 'Account',
         'requirement' => 'RealEstateRequest', 'listing' => 'EliListing', 'lease' => 'EliLease',
         'showing' => 'Meeting', 'task' => 'Task', 'opportunity' => 'Opportunity',
-        'activity' => 'EliQuickActivity', 'note' => 'EliNote',
+        'activity' => 'EliQuickActivity', 'note' => 'EliNote', 'lead' => 'Lead',
     ];
 
     private const FIELDS = [
@@ -30,13 +30,14 @@ final class AssistTools
         'showing' => ['status' => 'Status', 'dateStart' => 'Date', 'eliOutcome' => 'Outcome'],
         'task' => ['status' => 'Status', 'dateEndDate' => 'Due'],
         'opportunity' => ['eliStage' => 'Stage', 'closeDate' => 'Close date'],
+        'lead' => ['eliStage' => 'Stage'],
         'activity' => ['loggedOn' => 'Date', 'communicationType' => 'Communication', 'notes' => 'Notes'],
         'note' => ['body' => 'Note'],
     ];
 
     // Used for provider declarations and server-side validation.
     private const TOOLS = [
-        'search' => ['Search records; extract only meaningful name/address/city words and explicit filters.',
+        'search' => ['Search records by meaningful name/address/city words and explicit filters. For leads and opportunities, use status for New leads, Qualified Leads or Unqualified Leads.',
             ['scope', 'query', 'status', 'dealType', 'propertyType', 'minDocks', 'minSf', 'minHeight', 'minDriveIns']],
         'geocode' => ['Explain why a property is or is not pinned. Extract only the property name or address.', ['query']],
         'match' => ['Find or explain eligibility. Extract the requirement name in query and the property name in property.',
@@ -387,14 +388,16 @@ final class AssistTools
         $result = [];
         foreach (isset($args['scope']) ? [$args['scope']] : array_keys(self::SCOPES) as $scope) {
             foreach ($this->find($scope, $query) as $row) {
-                foreach (['status' => 'status', 'dealType' => 'eliOffering', 'propertyType' => 'type',
+                $statusField = in_array($scope, ['lead', 'opportunity'], true) ? 'eliStage' : 'status';
+                foreach (['status' => $statusField, 'dealType' => 'eliOffering', 'propertyType' => 'type',
                     'minDocks' => 'eliDocks', 'minSf' => 'eliAvailableSf', 'minHeight' => 'eliClearHeight',
                     'minDriveIns' => 'eliDriveIns'] as $filter => $field) {
                     if (!isset($args[$filter])) continue;
                     $value = $this->value($scope, $row, $field);
                     if ($value === null || $value === '' || (in_array($filter, self::NUMBERS, true)
                         ? !is_numeric($value) || $value < $args[$filter]
-                        : strcasecmp((string) $value, $args[$filter]) !== 0)) continue 2;
+                        : ($field === 'eliStage' ? $value !== $args[$filter]
+                            : strcasecmp((string) $value, $args[$filter]) !== 0))) continue 2;
                 }
                 $result[] = $this->present($scope, $row);
                 if (count($result) === 20) break 2;
