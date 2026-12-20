@@ -23,6 +23,16 @@ For the iPhone checkpoint use an existing private HTTPS endpoint with authentica
 
 ## Verify and demo
 
+### Read-only connector scopes
+
+Outlook Mail and Calendar share an auth config. For Outlook, Sheets, Calendar, and Drive, the
+server checks the Composio auth config's returned `credentials.scopes` before allowing a connection
+or read. Pin the reviewed full set with `COMPOSIO_OUTLOOK_AUTH_CONFIG_READ_SCOPES`,
+`COMPOSIO_SHEETS_AUTH_CONFIG_READ_SCOPES`, `COMPOSIO_CALENDAR_AUTH_CONFIG_READ_SCOPES`, or
+`COMPOSIO_DRIVE_AUTH_CONFIG_READ_SCOPES`, respectively. Each pin accepts a comma- or
+space-separated list. A missing pin, redacted scope list, mismatch, or scope outside that
+connector's catalog allowlist fails closed. Gmail keeps its existing custom configuration.
+
 ### Property PDF and selected packet
 
 On a Property record, **PDF spec sheet** downloads a client-facing one-page PDF. Reports offers the

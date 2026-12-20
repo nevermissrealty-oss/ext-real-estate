@@ -6,6 +6,9 @@ namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 final class ConnectorCatalog
 {
+    private const GOOGLE = 'https://www.googleapis.com/auth/';
+    private const GOOGLE_IDENTITY = ['openid', 'email', 'profile', self::GOOGLE . 'userinfo.email', self::GOOGLE . 'userinfo.profile'];
+
     public const ITEMS = [
         'gmail' => ['COMPOSIO_GMAIL_AUTH_CONFIG', ['https://www.googleapis.com/auth/gmail.readonly'],
             'Gmail', 'Read mail with a read-only Google connection.'],
@@ -23,6 +26,16 @@ final class ConnectorCatalog
             'Review audience and campaign summaries. Proposed campaigns stay in Approval Queue.'],
         'docusign' => ['', [], 'DocuSign',
             'Review envelope status. Proposed signature requests stay in Approval Queue.'],
+    ];
+
+    // Exact deployed bundles are pinned separately. This list limits which scopes a pin can authorize.
+    private const MANAGED_READ_SCOPES = [
+        'outlook' => ['Mail.Read', 'Calendars.Read', 'User.Read', 'openid', 'profile', 'email', 'offline_access'],
+        'googlesheets' => [self::GOOGLE . 'spreadsheets.readonly', self::GOOGLE . 'drive.readonly',
+            self::GOOGLE . 'drive.metadata.readonly', ...self::GOOGLE_IDENTITY],
+        'googlecalendar' => [self::GOOGLE . 'calendar.readonly', self::GOOGLE . 'calendar.events.readonly',
+            self::GOOGLE . 'calendar.calendarlist.readonly', ...self::GOOGLE_IDENTITY],
+        'googledrive' => [self::GOOGLE . 'drive.metadata.readonly', self::GOOGLE . 'drive.readonly', ...self::GOOGLE_IDENTITY],
     ];
 
     // A null action is fixture-only. There is no generic execution endpoint.
@@ -51,5 +64,38 @@ final class ConnectorCatalog
     public static function reads(string $key): array
     {
         return array_map(static fn (array $item) => $item[0], self::READS[$key] ?? []);
+    }
+
+    public static function verifiesAuthConfig(string $key, string $id, array $config): bool
+    {
+        if ($id === '' || ($config['id'] ?? null) !== $id || ($config['toolkit']['slug'] ?? null) !== $key ||
+            ($config['auth_scheme'] ?? null) !== 'OAUTH2' || ($config['status'] ?? null) !== 'ENABLED') {
+            return false;
+        }
+        [$variable, $required] = self::ITEMS[$key];
+        $actual = self::scopeList($config['credentials']['scopes'] ?? null);
+        if (!$actual) return false;
+        if ($key === 'gmail') {
+            return ($config['type'] ?? null) === 'custom' && ($config['is_composio_managed'] ?? null) === false &&
+                $actual === $required;
+        }
+
+        $readScopes = self::MANAGED_READ_SCOPES[$key] ?? [];
+        $pin = self::scopeList(getenv($variable . '_READ_SCOPES'));
+        return ($config['is_composio_managed'] ?? null) === true &&
+            in_array($config['type'] ?? null, ['default', 'custom'], true) &&
+            $pin === $actual && !array_diff($actual, $readScopes) && !array_diff($required, $actual);
+    }
+
+    private static function scopeList(mixed $value): array
+    {
+        if (is_string($value)) $value = preg_split('/[\s,]+/', trim($value));
+        if (!is_array($value) || !array_is_list($value)) return [];
+        foreach ($value as $scope) {
+            if (!is_string($scope) || $scope === '' || preg_match('/[\s,]/', $scope)) return [];
+        }
+        if (count($value) !== count(array_unique($value))) return [];
+        sort($value, SORT_STRING);
+        return $value;
     }
 }
