@@ -9,7 +9,7 @@ const adminPassword = process.env.ELI_FIXTURE_ADMIN_PASSWORD;
 assert.ok(password, 'Set the synthetic approver credential.');
 assert.ok(adminPassword, 'Set the synthetic fixture administrator credential for cleanup.');
 async function api(path, body, method = body ? 'POST' : 'GET', expected = 200) {
-    const auth = method === 'DELETE' || /^Lead(?:\/|$)/.test(path) ? `admin:${adminPassword}` : `eli.fixture:${password}`;
+    const auth = method === 'DELETE' || /^Lead(?:[/?]|$)/.test(path) ? `admin:${adminPassword}` : `eli.fixture:${password}`;
     const response = await fetch(`http://127.0.0.1:${port}/api/v1/${path}`, {
         method, headers: {
             'Espo-Authorization': Buffer.from(auth).toString('base64'),
@@ -27,39 +27,51 @@ execFileSync(process.env.ELI_TEST_PHP, [fileURLToPath(new URL('./saturday-stages
 const {user} = await api('App/user');
 const tenant = 'Tenant & Buyer Representation';
 const landlord = 'Landlord & Seller Representation';
+const stages = ['Unqualified Leads', 'New leads', 'Qualified Leads', 'Property matching', 'Properties submitted',
+    'Property tour completed', 'Listing agreement', 'Closed/Won', 'Lost'];
 const ownership = {assignedUserId: user.id, teamsIds: [user.defaultTeamId]};
 const token = Date.now();
 const created = [];
+let checks = 0;
 try {
     for (const [scope, fields] of [
         ['Opportunity', {name: `FAKE Saturday Opportunity ${token}`, eliPipeline: tenant, closeDate: '2027-01-12'}],
         ['Lead', {lastName: `FAKE Saturday Lead ${token}`}],
     ]) {
-        const record = await api(scope, {...fields, ...ownership});
+        const record = await api(scope, {...fields, ...ownership, eliStage: 'Closed/Won'});
         const path = `${scope}/${record.id}`;
         created.push(path);
         assert.equal(record.eliStage, 'New leads');
+        checks++;
         if (scope === 'Opportunity') {
             assert.equal(record.amount ?? null, null);
             const board = await api('EliOpportunityPipelines');
             assert.ok(board.deals.some(row => row.id === record.id && row.stage === 'New leads'));
+            checks += 2;
         }
         let from = 'New leads';
-        for (const stage of ['Qualified Leads', 'New leads', 'Unqualified Leads', 'New leads']) {
+        for (const stage of ['Unqualified Leads', 'New leads', ...stages.slice(2, -1)]) {
             if (scope === 'Opportunity') {
                 await api('EliOpportunityPipelines', {id: record.id, pipeline: tenant, from, stage});
             } else {
                 await api(path, {eliStage: stage}, 'PUT');
             }
             assert.equal((await api(path)).eliStage, stage);
+            checks++;
             from = stage;
         }
         if (scope === 'Opportunity') {
             await api('EliOpportunityPipelines',
                 {id: record.id, pipeline: landlord, from: 'New leads', stage: 'Qualified Leads'}, 'POST', 409);
+            checks++;
         }
     }
-    console.log('PASS: 13 HTTP assertions for opportunity and lead defaults, all four transitions, and board validation.');
 } finally {
     for (const path of created.reverse()) await api(path, null, 'DELETE');
+    for (const [scope, id] of created.map(path => path.split('/'))) {
+        const where = new URLSearchParams({'where[0][type]': 'equals', 'where[0][attribute]': 'id', 'where[0][value]': id});
+        assert.deepEqual((await api(`${scope}?${where}`)).list, [], `Cleaned up ${scope}/${id}.`);
+        checks++;
+    }
 }
+console.log(`PASS: ${checks} HTTP checks for forced defaults, pipeline moves, board validation and cleanup.`);

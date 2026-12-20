@@ -40,9 +40,9 @@ const deals = await request('EliOpportunityPipelines');
 const deal = deals.data.deals.find(item => item.pipeline === 'Landlord & Seller Representation');
 assert.ok(deal);
 const wrong = await request('EliOpportunityPipelines', {body: {
-    id: deal.id, pipeline: deal.pipeline, from: deal.stage, stage: 'Requirements qualified',
+    id: deal.id, pipeline: deal.pipeline, from: deal.stage, stage: 'Invalid stage',
 }});
-assert.ok([400, 409].includes(wrong.response.status), 'Cross-pipeline stage must be refused.');
+assert.ok([400, 409].includes(wrong.response.status), 'Invalid stage must be refused.');
 const latest = await request('Opportunity/' + deal.id);
 assert.equal(latest.data.eliStage, deal.stage);
 const counts = await request('EliWorkspace/match-counts');

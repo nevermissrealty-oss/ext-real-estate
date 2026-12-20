@@ -37,7 +37,7 @@ final class AssistTools
 
     // Used for provider declarations and server-side validation.
     private const TOOLS = [
-        'search' => ['Search records by meaningful name/address/city words and explicit filters. For leads and opportunities, use status for New leads, Qualified Leads or Unqualified Leads.',
+        'search' => ['Search records by meaningful name/address/city words and explicit filters.',
             ['scope', 'query', 'status', 'dealType', 'propertyType', 'minDocks', 'minSf', 'minHeight', 'minDriveIns']],
         'geocode' => ['Explain why a property is or is not pinned. Extract only the property name or address.', ['query']],
         'match' => ['Find or explain eligibility. Extract the requirement name in query and the property name in property.',
@@ -56,6 +56,9 @@ final class AssistTools
     {
         $result = [];
         foreach ($action ? ['match' => self::TOOLS['match']] : self::TOOLS as $name => [$description, $fields]) {
+            if ($name === 'search') {
+                $description .= ' For leads and opportunities, use an exact status: ' . implode(', ', DealStage::STAGES) . '.';
+            }
             $properties = [];
             foreach ($fields as $field) {
                 $properties[$field] = ['type' => in_array($field, self::NUMBERS, true) ? 'integer' : 'string'];
@@ -387,8 +390,9 @@ final class AssistTools
         $query = $args['query'] ?? '';
         $result = [];
         foreach (isset($args['scope']) ? [$args['scope']] : array_keys(self::SCOPES) as $scope) {
+            $statusField = in_array($scope, ['lead', 'opportunity'], true) ? 'eliStage' : 'status';
+            if ($statusField === 'eliStage' && isset($args['status']) && !in_array($args['status'], DealStage::STAGES, true)) continue;
             foreach ($this->find($scope, $query) as $row) {
-                $statusField = in_array($scope, ['lead', 'opportunity'], true) ? 'eliStage' : 'status';
                 foreach (['status' => $statusField, 'dealType' => 'eliOffering', 'propertyType' => 'type',
                     'minDocks' => 'eliDocks', 'minSf' => 'eliAvailableSf', 'minHeight' => 'eliClearHeight',
                     'minDriveIns' => 'eliDriveIns'] as $filter => $field) {

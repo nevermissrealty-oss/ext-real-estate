@@ -346,8 +346,9 @@ final class NaturalQuickLog
                 $this->entities->getRDBRepository('Opportunity')->getRelation($deal, 'contacts')
                     ->where(['id' => $contact->getId()])->findOne();
             if ($sameProperty || $sameContact) {
+                $stage = $this->acl->checkField('Opportunity', 'eliStage') ? $deal->get('eliStage') : null;
                 $rows[] = $this->choice($deal) + ['certain' => (!$contact || $sameContact) && (!$property || $sameProperty),
-                    'stage' => $this->acl->checkField('Opportunity', 'eliStage') ? $deal->get('eliStage') : null];
+                    'stage' => in_array($stage, DealStage::STAGES, true) ? $stage : null];
             }
         }
         return $rows;

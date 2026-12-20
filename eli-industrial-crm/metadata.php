@@ -99,7 +99,7 @@ $existing = [
     ],
     'Opportunity' => [
         'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'required' => true, 'inlineEditDisabled' => true],
-        'eliStage' => ['type' => 'enum', 'options' => DealStage::options(), 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
+        'eliStage' => ['type' => 'enum', 'options' => DealStage::STAGES, 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
             'inlineEditDisabled' => true],
         'eliListing' => $link('EliListing'),
         'eliCommissionAmount' => $number('float'),
@@ -574,10 +574,18 @@ $write('metadata/scopes/EliQuickLog', ['tab' => true, 'module' => 'EliIndustrial
 $write('metadata/clientDefs/EliQuickLog', ['controller' => 'eli-industrial-crm:controllers/opening', 'iconClass' => 'fas fa-pen']);
 
 $write('metadata/scopes/Opportunity', ['statusField' => 'eliStage', 'kanbanStatusIgnoreList' => []]);
-$write('metadata/entityDefs/Opportunity', array_replace_recursive(
-    $files["$path/metadata/entityDefs/Opportunity.json"],
-    ['fields' => ['name' => ['required' => true], 'amount' => ['view' => 'eli-industrial-crm:views/fields/opportunity-amount', 'required' => false]]]
-));
+$opportunity = $files["$path/metadata/entityDefs/Opportunity.json"];
+$opportunity['fields']['name']['required'] = true;
+$opportunity['fields']['amount'] = ['view' => 'eli-industrial-crm:views/fields/opportunity-amount', 'required' => false];
+$opportunity['fields']['stage'] = [
+    'options' => array_map([DealStage::class, 'stock'], DealStage::STAGES),
+    'default' => DealStage::NEW,
+    'layoutFiltersDisabled' => true,
+    'probabilityMap' => [DealStage::UNQUALIFIED => 0, DealStage::NEW => 10, DealStage::QUALIFIED => 20,
+        DealStage::MATCHING => 20, DealStage::SUBMITTED => 50, DealStage::TOUR_COMPLETED => 50,
+        DealStage::LISTING_AGREEMENT => 80, 'Closed Won' => 100, 'Closed Lost' => 0],
+];
+$write('metadata/entityDefs/Opportunity', $opportunity);
 $write('metadata/clientDefs/Opportunity', [
     'controller' => 'eli-industrial-crm:controllers/opportunity-pipelines',
     'progressBar' => false,
@@ -587,6 +595,7 @@ $write('metadata/clientDefs/Opportunity', [
     ])],
     'eliPipelines' => DealStage::PIPELINES,
     'eliStageTransitions' => DealStage::TRANSITIONS,
+    'eliTerminalStages' => DealStage::TERMINAL,
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'eliShowings' => ['create' => false, 'select' => false,
         'rowActionsView' => 'views/record/row-actions/empty']],
 ]);
