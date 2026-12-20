@@ -208,8 +208,8 @@ missing data explicitly. The preview does not import records.
 | Connector | Phase 1 authorization and reads |
 | --- | --- |
 | Excel | Graph workbook ranges require write-capable permissions for the relevant calls. Live authorization is disabled. Preview a local exported workbook instead. |
-| Outlook | A custom OAuth configuration must report exactly `Mail.Read` and `Calendars.Read`. The CRM allows only the contracted list operations. |
-| Google Drive / Docs | A custom OAuth configuration must report exactly Drive metadata read-only. The CRM lists and filters file metadata. A reference proposal stores the URL and CRM record reference in a draft. |
+| Outlook | The managed configuration must match its exact read-only pin. The supported bundle is `Calendars.Read`, `Mail.Read`, `MailboxSettings.Read`, `offline_access`, and `User.Read`. CRM operations remain limited to reading mail and calendar events. |
+| Google Drive / Docs | The managed configuration must match its exact read-only pin and include `https://www.googleapis.com/auth/drive.readonly`. The supported bundle pairs it with `https://www.googleapis.com/auth/userinfo.email`. The CRM lists file metadata and can draft a reference. |
 | Mailchimp | Live authorization is disabled until a read-only configuration can be verified. Audience and campaign views are available in the synthetic stub. |
 | DocuSign | Live authorization is disabled because the signature permission also allows sending. Envelope status is available in the synthetic stub. |
 

@@ -20,7 +20,7 @@ final class ConnectorCatalog
             'Preview a lease or property range from an XLSX export. Proposed workbook updates go to Approval Queue.'],
         'outlook' => ['COMPOSIO_OUTLOOK_AUTH_CONFIG', ['Mail.Read', 'Calendars.Read'],
             'Outlook mail and calendar', 'Read inquiries, alerts, showings and follow-ups. Proposed replies and calendar changes stay in Approval Queue.'],
-        'googledrive' => ['COMPOSIO_DRIVE_AUTH_CONFIG', ['https://www.googleapis.com/auth/drive.metadata.readonly'],
+        'googledrive' => ['COMPOSIO_DRIVE_AUTH_CONFIG', [self::GOOGLE . 'drive.readonly'],
             'Google Drive / Docs', 'Find flyers, leases and reports. Queue a reference to a CRM record without uploading a file.'],
         'quickbooks' => ['COMPOSIO_QUICKBOOKS_AUTH_CONFIG', [], 'QuickBooks',
             'Accounting access is unavailable: Intuit’s accounting scope also grants write access.'],
@@ -34,7 +34,7 @@ final class ConnectorCatalog
 
     // Exact deployed bundles are pinned separately. This list limits which scopes a pin can authorize.
     private const MANAGED_READ_SCOPES = [
-        'outlook' => ['Mail.Read', 'Calendars.Read', 'User.Read', 'openid', 'profile', 'email', 'offline_access'],
+        'outlook' => ['Mail.Read', 'Calendars.Read', 'MailboxSettings.Read', 'User.Read', 'openid', 'profile', 'email', 'offline_access'],
         'googlesheets' => [self::GOOGLE . 'spreadsheets.readonly', self::GOOGLE . 'drive.readonly',
             self::GOOGLE . 'drive.metadata.readonly', ...self::GOOGLE_IDENTITY],
         'googlecalendar' => [self::GOOGLE . 'calendar.readonly', self::GOOGLE . 'calendar.events.readonly',
