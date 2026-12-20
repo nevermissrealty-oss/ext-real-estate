@@ -1,0 +1,9 @@
+{
+    "entity": true,
+    "object": true,
+    "acl": true,
+    "module": "EliIndustrialCRM",
+    "type": "Base",
+    "layouts": true,
+    "tab": true
+}

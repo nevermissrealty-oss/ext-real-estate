@@ -1,0 +1,22 @@
+{
+    "fields": {
+        "emailAddress": "Email Address",
+        "requestedUsername": "Requested Username",
+        "companyRole": "Company Role",
+        "requestNote": "Request Note",
+        "pendingPasswordHash": "Pending Password Hash",
+        "verificationDigest": "Verification Digest",
+        "status": "Status",
+        "requestedAt": "Requested At",
+        "verifiedAt": "Verified At",
+        "reviewedAt": "Reviewed At",
+        "expiresAt": "Expires At",
+        "approvedUserId": "Approved User Id",
+        "reviewedById": "Reviewed By Id",
+        "chosenRoleId": "Chosen Role Id",
+        "chosenTeamId": "Chosen Team Id",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

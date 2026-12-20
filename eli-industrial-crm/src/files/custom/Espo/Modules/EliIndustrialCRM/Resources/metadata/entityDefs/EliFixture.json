@@ -1,0 +1,53 @@
+{
+    "fields": {
+        "recordType": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "recordId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "fixtureKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "importBatchId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "fixtureKey"
+            ],
+            "unique": true
+        }
+    }
+}

@@ -1,0 +1,9 @@
+{
+    "primaryFilterClassNameMap": {
+        "current": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\EliLease\\PrimaryFilters\\Current"
+    },
+    "additionalApplierClassNameList": [
+        "__APPEND__",
+        "Espo\\Modules\\EliIndustrialCRM\\Tools\\ExcludeFixtureRecords"
+    ]
+}

@@ -1,0 +1,77 @@
+{
+    "fields": {
+        "draft": {
+            "type": "link",
+            "entity": "EliApprovalDraft"
+        },
+        "runKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "revision": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "subject": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "body": {
+            "type": "text"
+        },
+        "event": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "actor": {
+            "type": "link",
+            "entity": "User"
+        },
+        "eventAt": {
+            "type": "datetime"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "draft": {
+            "type": "belongsTo",
+            "entity": "EliApprovalDraft"
+        },
+        "actor": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "runKey"
+            ],
+            "unique": true
+        }
+    }
+}

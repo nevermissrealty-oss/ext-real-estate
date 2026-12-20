@@ -199,6 +199,24 @@ $internal = [
     ],
     'EliWorkflowRun' => ['inquiry' => $link('EliInquiry'), 'flow' => $string],
     'EliConnectorFixture' => ['connectionKey' => $string, 'active' => ['type' => 'bool']],
+    'EliIntakeMessage' => [
+        'sourceKey' => $string, 'inboxKey' => $string, 'messageId' => $text, 'sender' => $string, 'subject' => $string,
+        'body' => $text + ['dbType' => 'mediumtext'], 'attachments' => ['type' => 'jsonArray'],
+        'fetchedAt' => $dateTime, 'parsedAt' => $dateTime, 'parseAttemptAt' => $dateTime,
+        'parseSkipReason' => $string,
+    ],
+    'EliIntakeCheckpoint' => [
+        'pollKey' => $string, 'cursor' => $text, 'windowSince' => $string, 'windowStartedAt' => $dateTime,
+    ],
+    'EliIntakeItem' => [
+        'itemKey' => $string, 'source' => $link('EliIntakeMessage'), 'sourceMessageId' => $text, 'sender' => $string,
+        'fields' => ['type' => 'jsonObject'], 'confidence' => $string, 'ambiguities' => ['type' => 'jsonArray'],
+        'matchedProperty' => $link('RealEstateProperty'), 'dedupeState' => $string,
+        'status' => ['type' => 'enum', 'options' => ['Pending', 'Expired', 'Rejected', 'Approved'], 'default' => 'Pending'],
+        'expiresAt' => $dateTime, 'revision' => $number(), 'decidedAt' => $dateTime, 'decisionBy' => $link('User'),
+        'approvedProperty' => $link('RealEstateProperty'), 'approvedContact' => $link('Contact'),
+        'approvedRequirement' => $link('RealEstateRequest'), 'propertyTask' => $link('Task'), 'shortlistTask' => $link('Task'),
+    ],
     'EliApprovalDraft' => [
         'connectorAction' => $string, 'connectorRequester' => $link('User'),
         'connectorRecordType' => $string, 'connectorRecordId' => $string, 'connectorReference' => $text,
@@ -242,6 +260,7 @@ $unique = [
     'EliMeetingNote' => 'submissionKey',
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
+    'EliIntakeMessage' => 'sourceKey', 'EliIntakeItem' => 'itemKey', 'EliIntakeCheckpoint' => 'pollKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey', 'EliSpreadsheetBatch' => 'confirmationKey',
@@ -311,6 +330,23 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'EliApprovalDraft') {
         $definition['indexes']['eliLeaseUnique'] = ['columns' => ['leaseId'], 'unique' => true];
+    }
+    if ($scope === 'RealEstateProperty') {
+        $definition['fields']['eliIntakeListingId'] = $string + [
+            'readOnly' => true, 'layoutDetailDisabled' => true, 'layoutListDisabled' => true,
+            'layoutMassUpdateDisabled' => true, 'layoutFiltersDisabled' => true,
+        ];
+        $definition['indexes']['eliIntakeListing'] = ['columns' => ['eliIntakeListingId']];
+    }
+    if ($scope === 'EliIntakeItem') {
+        $definition['indexes']['eliIntakeExpiry'] = ['columns' => ['status', 'expiresAt']];
+        $definition['indexes']['eliIntakeApprovedProperty'] = ['columns' => ['approvedPropertyId', 'status']];
+    }
+    if ($scope === 'EliIntakeMessage') {
+        $definition['indexes']['eliIntakeParse'] = ['columns' => ['inboxKey', 'parsedAt', 'fetchedAt']];
+    }
+    if ($scope === 'Task') {
+        $definition['fields']['parent'] = ['entityList' => ['__APPEND__', 'RealEstateProperty', 'RealEstateRequest']];
     }
     if ($scope === 'EliLease') {
         $definition['collection'] = ['orderBy' => 'endsOn', 'order' => 'asc'];
@@ -736,6 +772,8 @@ $write('metadata/selectDefs/EliListing', ['primaryFilterClassNameMap' => [
 ]]);
 $write('metadata/app/scheduledJobs', [
     'EliLeaseExpiry' => ['scheduling' => '0 8 * * *', 'isDefault' => false],
+    'EliEmailIntake' => ['scheduling' => '*/15 * * * *', 'isDefault' => false],
+    'EliEmailIntakeExpire' => ['scheduling' => '*/15 * * * *', 'isDefault' => true],
 ]);
 $write('metadata/selectDefs/EliLease', ['primaryFilterClassNameMap' => ['current' => Current::class]]);
 $write('metadata/selectDefs/Task', ['primaryFilterClassNameMap' => ['eliMyDue' => MyDue::class]]);

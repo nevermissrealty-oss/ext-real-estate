@@ -1,0 +1,4 @@
+{
+    "navbarView": "eli-industrial-crm:views\/navbar",
+    "loginView": "eli-industrial-crm:views\/account-login"
+}

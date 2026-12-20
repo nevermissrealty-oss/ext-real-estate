@@ -1,0 +1,86 @@
+{
+    "fields": {
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty",
+            "required": true
+        },
+        "name": {
+            "type": "varchar",
+            "maxLength": 255,
+            "required": false,
+            "readOnly": true
+        },
+        "tenantLegalName": {
+            "type": "varchar",
+            "maxLength": 255,
+            "required": true
+        },
+        "tenantContactName": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "tenantContactEmail": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "endsOn": {
+            "type": "date"
+        },
+        "tenant": {
+            "type": "link",
+            "entity": "Account"
+        },
+        "opportunity": {
+            "type": "link",
+            "entity": "Opportunity"
+        },
+        "leasedSf": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "startsOn": {
+            "type": "date"
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": false
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": false
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty",
+            "foreign": "eliLeases"
+        },
+        "tenant": {
+            "type": "belongsTo",
+            "entity": "Account"
+        },
+        "opportunity": {
+            "type": "belongsTo",
+            "entity": "Opportunity"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "collection": {
+        "orderBy": "endsOn",
+        "order": "asc"
+    }
+}

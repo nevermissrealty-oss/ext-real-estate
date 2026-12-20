@@ -1,0 +1,14 @@
+{
+    "EliLeaseExpiry": {
+        "scheduling": "0 8 * * *",
+        "isDefault": false
+    },
+    "EliEmailIntake": {
+        "scheduling": "*\/15 * * * *",
+        "isDefault": false
+    },
+    "EliEmailIntakeExpire": {
+        "scheduling": "*\/15 * * * *",
+        "isDefault": true
+    }
+}

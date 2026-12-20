@@ -1,9 +1,9 @@
 {
+    "primaryFilterClassNameMap": {
+        "eliMyDue": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\Task\\PrimaryFilters\\MyDue"
+    },
     "additionalApplierClassNameList": [
         "__APPEND__",
         "Espo\\Modules\\EliIndustrialCRM\\Tools\\ExcludeFixtureRecords"
-    ],
-    "primaryFilterClassNameMap": {
-        "eliMyDue": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\Task\\PrimaryFilters\\MyDue"
-    }
+    ]
 }

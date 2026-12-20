@@ -1,0 +1,21 @@
+{
+    "fields": {
+        "property": "Property",
+        "party": "Party",
+        "company": "Company",
+        "startsOn": "Starts On",
+        "endsOn": "Ends On",
+        "status": "Status",
+        "channel": "Channel",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    },
+    "labels": {
+        "Create EliListing": "Create Listing"
+    },
+    "presetFilters": {
+        "sale": "Sale",
+        "lease": "Lease"
+    }
+}

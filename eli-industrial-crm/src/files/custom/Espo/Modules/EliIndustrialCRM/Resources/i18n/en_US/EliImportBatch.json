@@ -1,0 +1,10 @@
+{
+    "fields": {
+        "recordCount": "Record Count",
+        "sourceLabel": "Source Label",
+        "importedAt": "Imported At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

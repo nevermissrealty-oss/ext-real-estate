@@ -1,0 +1,18 @@
+{
+    "fields": {
+        "sourceKey": "Source Key",
+        "inboxKey": "Inbox Key",
+        "messageId": "Message Id",
+        "sender": "Sender",
+        "subject": "Subject",
+        "body": "Body",
+        "attachments": "Attachments",
+        "fetchedAt": "Fetched At",
+        "parsedAt": "Parsed At",
+        "parseAttemptAt": "Parse Attempt At",
+        "parseSkipReason": "Parse Skip Reason",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

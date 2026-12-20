@@ -46,6 +46,11 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                         ?.scrollIntoView({block: 'start'});
                 };
                 header.append(badge);
+                if (Number.isInteger(result.intakePending)) {
+                    const intake = element('a', `Email intake · ${result.intakePending} pending`, 'btn btn-default');
+                    intake.href = '#EliWorkspace/intake';
+                    header.append(intake);
+                }
                 queue.append(header);
                 const groups = [
                     ['My tasks due or overdue', result.tasks, '#Task/view/', 'No assigned tasks are due today or overdue.'],

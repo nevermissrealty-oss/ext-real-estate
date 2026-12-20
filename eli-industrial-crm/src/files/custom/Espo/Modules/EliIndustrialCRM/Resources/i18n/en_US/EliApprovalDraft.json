@@ -1,0 +1,24 @@
+{
+    "fields": {
+        "connectorAction": "Connector Action",
+        "connectorRequester": "Connector Requester",
+        "connectorRecordType": "Connector Record Type",
+        "connectorRecordId": "Connector Record Id",
+        "connectorReference": "Connector Reference",
+        "run": "Run",
+        "inquiry": "Inquiry",
+        "requirement": "Requirement",
+        "lease": "Lease",
+        "shortlistPropertyIds": "Shortlist Property Ids",
+        "recipient": "Recipient",
+        "subject": "Subject",
+        "body": "Body",
+        "status": "Status",
+        "revision": "Revision",
+        "decisionBy": "Decision By",
+        "decidedAt": "Decided At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

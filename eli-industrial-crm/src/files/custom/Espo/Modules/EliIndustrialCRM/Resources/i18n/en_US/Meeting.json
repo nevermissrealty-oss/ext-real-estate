@@ -1,14 +1,14 @@
 {
     "fields": {
         "eliShowing": "Showing",
-        "eliMeetingType": "Meeting Type",
-        "eliProperties": "Properties",
-        "eliFieldArea": "Field Area",
-        "eliFieldPartner": "Field Partner",
         "eliOutcome": "Outcome",
         "eliRequirement": "Requirement",
         "eliOpportunity": "Opportunity",
-        "account": "Company"
+        "account": "Company",
+        "eliMeetingType": "Meeting Type",
+        "eliProperties": "Properties",
+        "eliFieldArea": "Field Area",
+        "eliFieldPartner": "Field Partner"
     },
     "links": {
         "account": "Company"

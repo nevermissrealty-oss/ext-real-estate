@@ -1,0 +1,12 @@
+{
+    "filterList": [
+        "__APPEND__",
+        "eliMyDue"
+    ],
+    "viewSetupHandlers": {
+        "list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/lead-import"
+        ]
+    }
+}

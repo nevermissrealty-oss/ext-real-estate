@@ -1,0 +1,10 @@
+{
+    "primaryFilterClassNameMap": {
+        "sale": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\EliListing\\PrimaryFilters\\Sale",
+        "lease": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\EliListing\\PrimaryFilters\\Lease"
+    },
+    "additionalApplierClassNameList": [
+        "__APPEND__",
+        "Espo\\Modules\\EliIndustrialCRM\\Tools\\ExcludeFixtureRecords"
+    ]
+}

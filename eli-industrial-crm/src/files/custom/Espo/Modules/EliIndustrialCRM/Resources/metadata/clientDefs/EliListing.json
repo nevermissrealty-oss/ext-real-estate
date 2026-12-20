@@ -1,0 +1,18 @@
+{
+    "viewSetupHandlers": {
+        "record\/list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/empty-list"
+        ],
+        "list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/property-navigation",
+            "eli-industrial-crm:handlers\/lead-import"
+        ]
+    },
+    "controller": "controllers\/record",
+    "filterList": [
+        "sale",
+        "lease"
+    ]
+}

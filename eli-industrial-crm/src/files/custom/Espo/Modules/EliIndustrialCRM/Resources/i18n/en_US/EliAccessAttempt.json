@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "ipHash": "Ip Hash",
+        "operation": "Operation",
+        "registeredAt": "Registered At",
+        "expiresAt": "Expires At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

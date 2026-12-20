@@ -1,0 +1,26 @@
+{
+    "fields": {
+        "itemKey": "Item Key",
+        "source": "Source",
+        "sourceMessageId": "Source Message Id",
+        "sender": "Sender",
+        "fields": "Fields",
+        "confidence": "Confidence",
+        "ambiguities": "Ambiguities",
+        "matchedProperty": "Matched Property",
+        "dedupeState": "Dedupe State",
+        "status": "Status",
+        "expiresAt": "Expires At",
+        "revision": "Revision",
+        "decidedAt": "Decided At",
+        "decisionBy": "Decision By",
+        "approvedProperty": "Approved Property",
+        "approvedContact": "Approved Contact",
+        "approvedRequirement": "Approved Requirement",
+        "propertyTask": "Property Task",
+        "shortlistTask": "Shortlist Task",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

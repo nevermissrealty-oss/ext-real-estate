@@ -1095,6 +1095,139 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             parent.append(card);
         }
 
+        async intake(parent, offset = 0) {
+            const {items, total} = await this.get('intake-tray', {offset});
+            if (!items.length && offset > 0) return this.intake(parent, Math.max(0, offset - 25));
+            parent.replaceChildren(this.pageHeading('Email intake', 'Pending email tray',
+                `${total} pending. Unreviewed items expire after 14 days.`));
+            const labels = {
+                address: 'Street address', city: 'City', state: 'State', postalCode: 'ZIP', sf: 'Available area',
+                docks: 'Docks', ceiling: 'Clear height', rent: 'Quoted rent', landlordContact: 'Landlord contact',
+                brokerContact: 'Broker contact', listingId: 'Listing ID',
+            };
+            for (const item of items) {
+                const card = this.card(item.fields.address || 'Property address unverified');
+                card.classList.add('eli-intake-item');
+                card.append(element('p', `${item.subject || 'No subject'} · ${item.sender}`),
+                    element('p', `Evidence confidence: ${item.confidence || 'Unverified'}`),
+                    element('p', `Duplicate check: ${{Match: 'Existing property', Ambiguous: 'Conflicting listing ID',
+                        AddressReview: 'Existing address; review and select the property',
+                        Incomplete: 'Missing identity fields', NoMatch: 'No exact match'}[item.dedupeState] || 'Not checked'}`));
+                if (item.matchedPropertyId) {
+                    const link = element('a', 'Open matching property');
+                    link.href = '#RealEstateProperty/view/' + encodeURIComponent(item.matchedPropertyId);
+                    card.append(link);
+                }
+                if (item.ambiguities?.length) card.append(element('p', item.ambiguities.join(' · ')));
+                const source = element('details');
+                source.append(element('summary', 'Source email'));
+                source.addEventListener('toggle', async () => {
+                    if (!source.open || source.dataset.loaded) return;
+                    source.dataset.loaded = 'true';
+                    try {
+                        const data = await this.get('intake-source', {id: item.id});
+                        const body = element('pre', data.body);
+                        body.style.whiteSpace = 'pre-wrap';
+                        source.append(element('p', `Message ID: ${item.messageId}`), body);
+                        if (data.truncated) source.append(element('p', 'Preview shortened.'));
+                        for (const file of data.attachments || []) source.append(element('p', `Attachment: ${file.name || 'Unnamed'}`));
+                    } catch (error) {
+                        delete source.dataset.loaded;
+                        this.notice(this.errorMessage(error), true);
+                    }
+                });
+                card.append(source);
+                const inputs = Object.fromEntries(Object.entries(labels).map(([key, label]) => {
+                    const input = this.field(card, label);
+                    input.value = item.fields[key] ?? '';
+                    input.maxLength = 255;
+                    return [key, input];
+                }));
+                const actions = element('div', null, 'eli-actions');
+                const approval = element('div');
+                actions.append(this.button('Approve…', async () => {
+                    if (Object.entries(inputs).some(([key, input]) => input.value !== (item.fields[key] ?? ''))) {
+                        throw new Error('Save the edited specs before approving.');
+                    }
+                    await this.intakeApproval(approval, item, () => {
+                        if (Object.entries(inputs).some(([key, input]) => input.value !== (item.fields[key] ?? ''))) {
+                            throw new Error('Save the edited specs before approving.');
+                        }
+                    }, () => this.intake(parent, offset));
+                }, true));
+                actions.append(this.button('Save edits', async () => {
+                    const fields = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]));
+                    await this.post('intake-update', {id: item.id, revision: item.revision, action: 'edit', fields});
+                    await this.intake(parent, offset);
+                }), this.button('Reject', async () => {
+                    if (!window.confirm('Reject this item? No CRM records will be created.')) return;
+                    await this.post('intake-update', {id: item.id, revision: item.revision, action: 'reject'});
+                    await this.intake(parent, offset);
+                }));
+                card.append(actions, approval);
+                parent.append(card);
+            }
+            if (!total) parent.append(element('p', 'No pending email items.'));
+            if (offset) parent.append(this.button('Previous', () => this.intake(parent, Math.max(0, offset - 25))));
+            if (offset + items.length < total) parent.append(this.button('Next', () => this.intake(parent, offset + 25)));
+        }
+
+        async intakeApproval(parent, item, checkEdits, refresh) {
+            const form = element('section');
+            form.append(element('h3', 'Review approval'));
+            const property = item.matchedPropertyId ? null :
+                await this.picker(form, 'Link an existing property (optional)', 'RealEstateProperty', true);
+            const offering = this.field(form, 'Deal type for a new property', 'select');
+            offering.append(new Option('Select a deal type', ''), ...['Sale', 'Lease', 'Both'].map(value => new Option(value, value)));
+            offering.parentElement.hidden = !!item.matchedPropertyId;
+            const rent = this.field(form, 'I verified the quoted rent, including its units and billing period');
+            rent.type = 'checkbox';
+            rent.parentElement.hidden = !!item.matchedPropertyId || !item.fields.rent;
+            const requirement = await this.picker(form, 'Link a requirement (optional)', 'RealEstateRequest', true);
+            const mode = this.field(form, 'Verified landlord or broker contact', 'select');
+            mode.append(new Option('Skip contact', ''), new Option('Link existing Contact', 'link'),
+                new Option('Create Contact', 'create'));
+            const existing = element('div');
+            const contact = await this.picker(existing, 'Contact', 'Contact', true);
+            const creation = element('div');
+            const firstName = this.field(creation, 'First name');
+            const lastName = this.field(creation, 'Last name');
+            const email = this.field(creation, 'Verified email');
+            email.type = 'email';
+            const role = this.field(creation, 'Contact role', 'select');
+            role.append(new Option('Select a verified role', ''),
+                ...['Broker', 'Landlord'].map(value => new Option(value, value)));
+            const confirmed = this.field(form, 'I verified the identity and role of this contact');
+            confirmed.type = 'checkbox';
+            form.insertBefore(existing, confirmed.parentElement);
+            form.insertBefore(creation, confirmed.parentElement);
+            mode.onchange = () => {
+                existing.hidden = mode.value !== 'link';
+                creation.hidden = mode.value !== 'create';
+                confirmed.parentElement.hidden = !mode.value;
+                confirmed.checked = false;
+            };
+            mode.onchange();
+            form.append(element('p', 'Approval saves CRM records and follow-up tasks. It does not send email.'),
+                this.button('Confirm approval', async () => {
+                    checkEdits();
+                    if (mode.value && (!confirmed.checked || (mode.value === 'link' && !contact.value))) {
+                        throw new Error('Verify and select a contact, or choose Skip contact.');
+                    }
+                    const result = await this.post('intake-update', {
+                        id: item.id, revision: item.revision, action: 'approve', propertyId: property?.value || '',
+                        offering: offering.value, requirementId: requirement.value, rentConfirmed: rent.checked,
+                        contactId: mode.value === 'link' ? contact.value : '', contactConfirmed: confirmed.checked,
+                        newContact: mode.value === 'create' ? {
+                            firstName: firstName.value, lastName: lastName.value, email: email.value, role: role.value,
+                        } : null,
+                    });
+                    await refresh();
+                    if (result.status === 'Approved') this.notice('Intake item approved.');
+                }, true));
+            parent.replaceChildren(form);
+        }
+
         async showings(parent) {
             parent.append(this.pageHeading('Activities / Showings', 'Showings',
                 'Review property visits recorded in the CRM. No invitations are sent.'));

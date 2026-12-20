@@ -1,0 +1,9 @@
+{
+    "fields": {
+        "requirement": "Requirement",
+        "propertyIds": "Property Ids",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

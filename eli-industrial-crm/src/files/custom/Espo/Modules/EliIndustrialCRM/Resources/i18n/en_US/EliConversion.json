@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "conversionKey": "Conversion Key",
+        "property": "Property",
+        "requirement": "Requirement",
+        "opportunity": "Opportunity",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

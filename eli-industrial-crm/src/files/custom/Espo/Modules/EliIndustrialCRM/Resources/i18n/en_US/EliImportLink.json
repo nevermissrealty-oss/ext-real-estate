@@ -1,0 +1,10 @@
+{
+    "fields": {
+        "sourceKey": "Source Key",
+        "targetId": "Target Id",
+        "targetType": "Target Type",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

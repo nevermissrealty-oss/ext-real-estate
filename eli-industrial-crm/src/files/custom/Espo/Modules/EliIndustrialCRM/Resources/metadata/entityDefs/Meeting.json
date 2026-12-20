@@ -4,6 +4,17 @@
             "type": "bool",
             "default": false
         },
+        "eliOutcome": {
+            "type": "text"
+        },
+        "eliRequirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "eliOpportunity": {
+            "type": "link",
+            "entity": "Opportunity"
+        },
         "eliMeetingType": {
             "type": "enum",
             "options": [
@@ -24,17 +35,6 @@
         "eliFieldPartner": {
             "type": "varchar",
             "maxLength": 255
-        },
-        "eliOutcome": {
-            "type": "text"
-        },
-        "eliRequirement": {
-            "type": "link",
-            "entity": "RealEstateRequest"
-        },
-        "eliOpportunity": {
-            "type": "link",
-            "entity": "Opportunity"
         }
     },
     "links": {

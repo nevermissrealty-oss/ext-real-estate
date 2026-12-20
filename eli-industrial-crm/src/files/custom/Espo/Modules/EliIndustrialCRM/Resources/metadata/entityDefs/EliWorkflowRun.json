@@ -1,0 +1,49 @@
+{
+    "fields": {
+        "inquiry": {
+            "type": "link",
+            "entity": "EliInquiry"
+        },
+        "flow": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "inquiry": {
+            "type": "belongsTo",
+            "entity": "EliInquiry"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "inquiryId"
+            ],
+            "unique": true
+        }
+    }
+}

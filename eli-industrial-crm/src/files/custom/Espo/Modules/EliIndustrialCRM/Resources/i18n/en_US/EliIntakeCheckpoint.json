@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "pollKey": "Poll Key",
+        "cursor": "Cursor",
+        "windowSince": "Window Since",
+        "windowStartedAt": "Window Started At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

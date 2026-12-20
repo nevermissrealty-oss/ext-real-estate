@@ -1,0 +1,160 @@
+{
+    "fields": {
+        "itemKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "source": {
+            "type": "link",
+            "entity": "EliIntakeMessage"
+        },
+        "sourceMessageId": {
+            "type": "text"
+        },
+        "sender": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "fields": {
+            "type": "jsonObject"
+        },
+        "confidence": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "ambiguities": {
+            "type": "jsonArray"
+        },
+        "matchedProperty": {
+            "type": "link",
+            "entity": "RealEstateProperty"
+        },
+        "dedupeState": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "status": {
+            "type": "enum",
+            "options": [
+                "Pending",
+                "Expired",
+                "Rejected",
+                "Approved"
+            ],
+            "default": "Pending"
+        },
+        "expiresAt": {
+            "type": "datetime"
+        },
+        "revision": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "decidedAt": {
+            "type": "datetime"
+        },
+        "decisionBy": {
+            "type": "link",
+            "entity": "User"
+        },
+        "approvedProperty": {
+            "type": "link",
+            "entity": "RealEstateProperty"
+        },
+        "approvedContact": {
+            "type": "link",
+            "entity": "Contact"
+        },
+        "approvedRequirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "propertyTask": {
+            "type": "link",
+            "entity": "Task"
+        },
+        "shortlistTask": {
+            "type": "link",
+            "entity": "Task"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "source": {
+            "type": "belongsTo",
+            "entity": "EliIntakeMessage"
+        },
+        "matchedProperty": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty"
+        },
+        "decisionBy": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "approvedProperty": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty"
+        },
+        "approvedContact": {
+            "type": "belongsTo",
+            "entity": "Contact"
+        },
+        "approvedRequirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest"
+        },
+        "propertyTask": {
+            "type": "belongsTo",
+            "entity": "Task"
+        },
+        "shortlistTask": {
+            "type": "belongsTo",
+            "entity": "Task"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "itemKey"
+            ],
+            "unique": true
+        },
+        "eliIntakeExpiry": {
+            "columns": [
+                "status",
+                "expiresAt"
+            ]
+        },
+        "eliIntakeApprovedProperty": {
+            "columns": [
+                "approvedPropertyId",
+                "status"
+            ]
+        }
+    }
+}

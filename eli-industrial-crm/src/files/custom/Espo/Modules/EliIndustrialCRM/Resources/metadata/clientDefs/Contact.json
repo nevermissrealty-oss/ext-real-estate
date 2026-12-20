@@ -1,0 +1,37 @@
+{
+    "relationshipPanels": {
+        "eliQuickActivities": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views\/record\/row-actions\/empty"
+        }
+    },
+    "sidePanels": {
+        "detail": [
+            {
+                "name": "activities",
+                "label": "Activities",
+                "reference": "activities",
+                "view": "eli-industrial-crm:views\/panels\/quick-log-activities"
+            },
+            {
+                "name": "history",
+                "label": "History",
+                "reference": "history",
+                "view": "eli-industrial-crm:views\/panels\/quick-log-history"
+            },
+            {
+                "name": "tasks",
+                "label": "Tasks",
+                "reference": "tasks",
+                "view": "eli-industrial-crm:views\/panels\/refresh-tasks"
+            }
+        ]
+    },
+    "viewSetupHandlers": {
+        "list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/lead-import"
+        ]
+    }
+}

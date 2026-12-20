@@ -1,0 +1,11 @@
+{
+    "textFilterUseContainsAttributeList": [
+        "__APPEND__",
+        "phoneNumber"
+    ],
+    "textFilterClassName": "Espo\\Modules\\EliIndustrialCRM\\Classes\\Select\\Contact\\TextFilter",
+    "additionalApplierClassNameList": [
+        "__APPEND__",
+        "Espo\\Modules\\EliIndustrialCRM\\Tools\\ExcludeFixtureRecords"
+    ]
+}

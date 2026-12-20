@@ -1,0 +1,52 @@
+{
+    "fields": {
+        "actionKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "targetId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "targetType": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "targets": {
+            "type": "array"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "actionKey"
+            ],
+            "unique": true
+        }
+    }
+}

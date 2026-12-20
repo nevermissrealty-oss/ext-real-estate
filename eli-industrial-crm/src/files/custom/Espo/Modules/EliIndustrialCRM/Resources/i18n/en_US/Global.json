@@ -1,0 +1,33 @@
+{
+    "scopeNames": {
+        "EliWorkspace": "Workspace",
+        "EliAssistant": "Bussel Assist",
+        "EliAssistActionPage": "Let AI Do It",
+        "RealEstateRequest": "Requirement",
+        "EliListing": "Listing",
+        "EliLease": "Lease",
+        "EliNote": "Working Note",
+        "Account": "Company",
+        "EliReports": "Reports",
+        "EliShowings": "Showings",
+        "EliQuickLog": "Quick Log",
+        "EliQuickActivity": "Logged Activity"
+    },
+    "scopeNamesPlural": {
+        "EliWorkspace": "Workspace",
+        "EliAssistant": "Bussel Assist",
+        "EliAssistActionPage": "Let AI Do It",
+        "RealEstateRequest": "Requirements",
+        "EliListing": "Listings",
+        "EliLease": "Leases",
+        "EliNote": "Working Notes",
+        "Account": "Companies",
+        "EliReports": "Reports",
+        "EliShowings": "Showings",
+        "EliQuickLog": "Quick Log",
+        "EliQuickActivity": "Logged Activity"
+    },
+    "labels": {
+        "No Data": "No results for this query"
+    }
+}

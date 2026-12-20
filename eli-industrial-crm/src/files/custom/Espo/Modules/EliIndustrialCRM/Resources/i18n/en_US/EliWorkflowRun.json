@@ -1,0 +1,9 @@
+{
+    "fields": {
+        "inquiry": "Inquiry",
+        "flow": "Flow",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

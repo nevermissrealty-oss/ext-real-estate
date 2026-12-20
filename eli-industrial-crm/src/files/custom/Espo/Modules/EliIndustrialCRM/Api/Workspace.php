@@ -34,6 +34,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\NaturalQuickLog;
 use Espo\Modules\EliIndustrialCRM\Tools\MeetingProperties;
 use Espo\Modules\EliIndustrialCRM\Tools\MeetingAccess;
 use Espo\Modules\EliIndustrialCRM\Tools\MeetingFieldNotes;
+use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeTray;
 
 final class Workspace implements Action
 {
@@ -61,6 +62,7 @@ final class Workspace implements Action
         private MeetingProperties $meetingProperties,
         private MeetingAccess $meetingAccess,
         private MeetingFieldNotes $meetingFieldNotes,
+        private EmailIntakeTray $intake,
         private \Espo\Modules\EliIndustrialCRM\Tools\OperationsAccess $operationsAccess,
         private \Espo\Modules\EliIndustrialCRM\Tools\AlertAcknowledgements $acknowledgements,
         private \Espo\Core\Select\Helpers\UserTimeZoneProvider $timeZone,
@@ -104,6 +106,8 @@ final class Workspace implements Action
                 'property-meetings' => $this->meetingProperties->propertyMeetings($id),
                 'meeting-field-access' => ['allowed' => $this->meetingAccess->allowed()],
                 'meeting-field' => $this->meetingFieldNotes->overview($id),
+                'intake-tray' => $this->intake->list((int) $request->getQueryParam('offset')),
+                'intake-source' => $this->intake->source($id),
                 'lease-missing-recipients' => $this->leaseExpiry->missingRecipients(),
                 'report' => $this->reports->run($request->getQueryParam('kind') ?? '', $id),
                 'report-pdf' => $this->reportPdf($request, $id),
@@ -139,6 +143,7 @@ final class Workspace implements Action
                 'report-packet' => $this->reportPacket($input),
                 'meeting-properties' => $this->meetingProperties->change($input),
                 'meeting-field' => $this->meetingFieldNotes->update($input),
+                'intake-update' => $this->intake->update($this->id($input, 'id'), $input['action'] ?? null, $input),
                 default => throw new BadRequest('Unknown workspace action.'),
             };
         }
@@ -249,7 +254,8 @@ final class Workspace implements Action
         }
         $from = (new DateTimeImmutable($start))->format('Y-m-d H:i:s');
         $until = (new DateTimeImmutable($end))->format('Y-m-d H:i:s');
-        $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => []];
+        $result = ['tasks' => [], 'teamTasks' => [], 'showings' => [], 'drafts' => [], 'matches' => [],
+            'intakePending' => $this->intake->count()];
         $result = array_replace($result, $this->taskAlerts($day, $from, $until));
         if ($this->acl->checkScope('Meeting', 'read')) {
             $this->records->requireFields('Meeting', ['name', 'dateStart', 'dateEnd', 'status', 'eliShowing']);

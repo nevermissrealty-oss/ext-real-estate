@@ -6,21 +6,21 @@
             "readOnly": true,
             "notSortable": true,
             "orderDisabled": true,
-            "view": "eli-industrial-crm:views\/fields\/match-count"
+            "view": "eli-industrial-crm:views/fields/match-count"
         },
         "eliPriceDisplay": {
             "type": "varchar",
             "notStorable": true,
             "readOnly": true,
             "notSortable": true,
-            "view": "eli-industrial-crm:views\/fields\/property-list-summary"
+            "view": "eli-industrial-crm:views/fields/property-list-summary"
         },
         "eliTownDisplay": {
             "type": "varchar",
             "notStorable": true,
             "readOnly": true,
             "notSortable": true,
-            "view": "eli-industrial-crm:views\/fields\/property-list-summary"
+            "view": "eli-industrial-crm:views/fields/property-list-summary"
         },
         "eliCounty": {
             "type": "varchar",
@@ -36,7 +36,7 @@
                 "Verify"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum",
+            "view": "eli-industrial-crm:views/fields/nullable-enum",
             "filterDisabled": true,
             "layoutListDisabled": true,
             "layoutDetailDisabled": true
@@ -50,19 +50,19 @@
                 "Both"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliAvailableSf": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliBuildingSf": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliDivisibility": {
             "type": "enum",
@@ -73,37 +73,37 @@
                 "Verify"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliDivisibleMin": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliDivisibleMax": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliClearHeight": {
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+            "view": "eli-industrial-crm:views/fields/nullable-float"
         },
         "eliDocks": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliDriveIns": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliSprinkler": {
             "type": "enum",
@@ -113,32 +113,32 @@
                 "No"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliPowerAmps": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliOfficePercent": {
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-float",
+            "view": "eli-industrial-crm:views/fields/nullable-float",
             "max": 100
         },
         "eliParking": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliTrailerParking": {
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "eliYard": {
             "type": "enum",
@@ -148,7 +148,7 @@
                 "No"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliRail": {
             "type": "enum",
@@ -158,7 +158,7 @@
                 "No"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliAvailableOn": {
             "type": "date"
@@ -172,7 +172,7 @@
             "layoutListDisabled": true,
             "layoutMassUpdateDisabled": true,
             "layoutFiltersDisabled": true,
-            "view": "eli-industrial-crm:views\/fields\/map-coordinate"
+            "view": "eli-industrial-crm:views/fields/map-coordinate"
         },
         "eliLongitude": {
             "type": "float",
@@ -183,7 +183,7 @@
             "layoutListDisabled": true,
             "layoutMassUpdateDisabled": true,
             "layoutFiltersDisabled": true,
-            "view": "eli-industrial-crm:views\/fields\/map-coordinate"
+            "view": "eli-industrial-crm:views/fields/map-coordinate"
         },
         "eliLeaseTerms": {
             "type": "enum",
@@ -194,19 +194,19 @@
                 "Modified Gross"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliGeocodeStatus": {
             "type": "varchar",
             "maxLength": 255,
             "readOnly": true,
-            "view": "eli-industrial-crm:views\/fields\/geocode-status"
+            "view": "eli-industrial-crm:views/fields/geocode-status"
         },
         "eliGeocodeSource": {
             "type": "varchar",
             "maxLength": 255,
             "readOnly": true,
-            "view": "eli-industrial-crm:views\/fields\/geocode-source"
+            "view": "eli-industrial-crm:views/fields/geocode-source"
         },
         "eliGeocodedAt": {
             "type": "datetime",
@@ -220,47 +220,47 @@
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+            "view": "eli-industrial-crm:views/fields/nullable-float"
         },
         "eliRentBasis": {
             "type": "enum",
             "options": [
                 "",
-                "USD\/SF\/year",
-                "USD\/month",
-                "USD\/year"
+                "USD/SF/year",
+                "USD/month",
+                "USD/year"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliTaxCam": {
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+            "view": "eli-industrial-crm:views/fields/nullable-float"
         },
         "eliTaxCamBasis": {
             "type": "enum",
             "options": [
                 "",
-                "USD\/SF\/year",
-                "USD\/month",
-                "USD\/year"
+                "USD/SF/year",
+                "USD/month",
+                "USD/year"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliSaleTotal": {
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+            "view": "eli-industrial-crm:views/fields/nullable-float"
         },
         "eliSalePerSf": {
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-float"
+            "view": "eli-industrial-crm:views/fields/nullable-float"
         },
         "eliSaleQuote": {
             "type": "varchar",
@@ -271,11 +271,11 @@
             "options": [
                 "",
                 "USD total",
-                "USD\/SF",
+                "USD/SF",
                 "Unverified"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/nullable-enum"
         },
         "eliListingExpires": {
             "type": "date"
@@ -298,9 +298,18 @@
         "requestType": {
             "default": null
         },
+        "eliIntakeListingId": {
+            "type": "varchar",
+            "maxLength": 255,
+            "readOnly": true,
+            "layoutDetailDisabled": true,
+            "layoutListDisabled": true,
+            "layoutMassUpdateDisabled": true,
+            "layoutFiltersDisabled": true
+        },
         "name": {
             "readOnly": false,
-            "view": "views\/fields\/varchar"
+            "view": "views/fields/varchar"
         },
         "status": {
             "options": [
@@ -319,12 +328,6 @@
         }
     },
     "links": {
-        "eliMeetings": {
-            "type": "hasMany",
-            "entity": "Meeting",
-            "relationName": "eliMeetingProperty",
-            "foreign": "eliProperties"
-        },
         "eliListings": {
             "type": "hasMany",
             "entity": "EliListing",
@@ -339,6 +342,19 @@
             "type": "hasMany",
             "entity": "EliQuickActivity",
             "foreign": "property"
+        },
+        "eliMeetings": {
+            "type": "hasMany",
+            "entity": "Meeting",
+            "relationName": "eliMeetingProperty",
+            "foreign": "eliProperties"
+        }
+    },
+    "indexes": {
+        "eliIntakeListing": {
+            "columns": [
+                "eliIntakeListingId"
+            ]
         }
     },
     "collection": {

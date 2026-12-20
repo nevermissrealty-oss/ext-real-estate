@@ -1,0 +1,133 @@
+{
+    "fields": {
+        "connectorAction": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "connectorRequester": {
+            "type": "link",
+            "entity": "User"
+        },
+        "connectorRecordType": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "connectorRecordId": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "connectorReference": {
+            "type": "text"
+        },
+        "run": {
+            "type": "link",
+            "entity": "EliWorkflowRun"
+        },
+        "inquiry": {
+            "type": "link",
+            "entity": "EliInquiry"
+        },
+        "requirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "lease": {
+            "type": "link",
+            "entity": "EliLease"
+        },
+        "shortlistPropertyIds": {
+            "type": "array"
+        },
+        "recipient": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "subject": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "body": {
+            "type": "text"
+        },
+        "status": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "revision": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+        },
+        "decisionBy": {
+            "type": "link",
+            "entity": "User"
+        },
+        "decidedAt": {
+            "type": "datetime"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "connectorRequester": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "run": {
+            "type": "belongsTo",
+            "entity": "EliWorkflowRun"
+        },
+        "inquiry": {
+            "type": "belongsTo",
+            "entity": "EliInquiry"
+        },
+        "requirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest"
+        },
+        "lease": {
+            "type": "belongsTo",
+            "entity": "EliLease"
+        },
+        "decisionBy": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "runId"
+            ],
+            "unique": true
+        },
+        "eliLeaseUnique": {
+            "columns": [
+                "leaseId"
+            ],
+            "unique": true
+        }
+    }
+}

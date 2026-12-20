@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "eliRole": "Role",
+        "eliContactCompleteness": "Contact Completeness",
+        "account": "Company"
+    },
+    "links": {
+        "account": "Company",
+        "eliQuickActivities": "Quick-log activity"
+    }
+}

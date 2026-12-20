@@ -1,0 +1,84 @@
+{
+    "fields": {
+        "submissionKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "payloadHash": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "listing": {
+            "type": "link",
+            "entity": "EliListing"
+        },
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty"
+        },
+        "contact": {
+            "type": "link",
+            "entity": "Contact"
+        },
+        "requirement": {
+            "type": "link",
+            "entity": "RealEstateRequest"
+        },
+        "recipient": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "message": {
+            "type": "text"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "listing": {
+            "type": "belongsTo",
+            "entity": "EliListing"
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty"
+        },
+        "contact": {
+            "type": "belongsTo",
+            "entity": "Contact"
+        },
+        "requirement": {
+            "type": "belongsTo",
+            "entity": "RealEstateRequest"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "submissionKey"
+            ],
+            "unique": true
+        }
+    }
+}

@@ -1,0 +1,15 @@
+{
+    "fields": {
+        "draft": "Draft",
+        "runKey": "Run Key",
+        "revision": "Revision",
+        "subject": "Subject",
+        "body": "Body",
+        "event": "Event",
+        "actor": "Actor",
+        "eventAt": "Event At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

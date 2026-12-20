@@ -2,6 +2,7 @@
     "fields": {
         "eliPipeline": "Pipeline",
         "eliStage": "Stage",
+        "eliStagePipeline": "Stage Pipeline",
         "eliListing": "Listing",
         "eliCommissionAmount": "Commission Amount",
         "eliCommissionRate": "Commission Rate",

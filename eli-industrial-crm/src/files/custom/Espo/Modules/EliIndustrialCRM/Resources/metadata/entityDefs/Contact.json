@@ -1,0 +1,34 @@
+{
+    "fields": {
+        "eliRole": {
+            "type": "enum",
+            "options": [
+                "",
+                "Landlord",
+                "Tenant",
+                "Prospect",
+                "Broker"
+            ],
+            "default": null,
+            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+        },
+        "eliContactCompleteness": {
+            "type": "varchar",
+            "notStorable": true,
+            "readOnly": true,
+            "notSortable": true,
+            "orderDisabled": true,
+            "view": "eli-industrial-crm:views\/fields\/contact-completeness"
+        },
+        "phoneNumber": {
+            "view": "eli-industrial-crm:views\/fields\/phone"
+        }
+    },
+    "links": {
+        "eliQuickActivities": {
+            "type": "hasMany",
+            "entity": "EliQuickActivity",
+            "foreign": "contact"
+        }
+    }
+}
