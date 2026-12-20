@@ -1,5 +1,5 @@
-define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-industrial-crm:views/inventory-filters'],
-    (L, rules) => {
+define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-industrial-crm:views/inventory-filters',
+    'eli-industrial-crm:views/inventory-area'], (L, rules, areas) => {
         const statusColor = row => {
             if (row.status === 'Leased') return 'leased';
             if (row.status !== 'Available') return 'mixed';
@@ -34,6 +34,107 @@ define('eli-industrial-crm:views/inventory-map', ['lib!eli-leaflet', 'eli-indust
 
             coords(row) {
                 return [Number(row.eliLatitude), Number(row.eliLongitude)];
+            }
+
+            attachAreaSearch(toolbar, applied, onChange) {
+                const overlay = L.layerGroup().addTo(this.map);
+                const draft = L.layerGroup().addTo(this.map);
+                const mapElement = this.map.getContainer();
+                const style = {color: '#245782', fillOpacity: 0.15, interactive: false};
+                const status = document.createElement('span');
+                status.setAttribute('role', 'status');
+                const buttons = {};
+                let kind = '';
+                let points = [];
+                const button = (text, action) => {
+                    const control = document.createElement('button');
+                    control.type = 'button';
+                    control.textContent = text;
+                    control.className = 'ei-button';
+                    control.onclick = action;
+                    toolbar.append(control);
+                    return control;
+                };
+                const paint = () => {
+                    overlay.clearLayers();
+                    if (!applied) return;
+                    if (applied.kind === 'circle') L.circle(applied.points[0], {...style, radius: applied.radius}).addTo(overlay);
+                    if (applied.kind === 'rectangle') L.rectangle(applied.points, style).addTo(overlay);
+                    if (applied.kind === 'polygon') L.polygon(applied.points, style).addTo(overlay);
+                };
+                const update = () => {
+                    mapElement.classList.toggle('ei-area-drawing', !!kind);
+                    if (kind) this.map.doubleClickZoom.disable();
+                    else this.map.doubleClickZoom.enable();
+                    for (const [key, control] of Object.entries(buttons)) control.setAttribute('aria-pressed', String(key === kind));
+                    finish.hidden = kind !== 'polygon';
+                    finish.disabled = points.length < 3;
+                    cancel.hidden = !kind;
+                    clear.hidden = !applied;
+                    this.map.invalidateSize({pan: false});
+                };
+                const stop = text => {
+                    kind = '';
+                    points = [];
+                    draft.clearLayers();
+                    status.textContent = text;
+                    update();
+                };
+                const apply = () => {
+                    const shape = areas.create(kind, points);
+                    if (!shape) {
+                        points.pop();
+                        drawDraft();
+                        status.textContent = 'That area is too small or has repeated points. Choose a different point.';
+                        update();
+                        return;
+                    }
+                    applied = shape;
+                    paint();
+                    stop(`${areas.labels[shape.kind]} area applied.`);
+                    onChange(shape);
+                };
+                const drawDraft = () => {
+                    draft.clearLayers();
+                    for (const point of points) L.circleMarker(point, {...style, radius: 4}).addTo(draft);
+                    if (points.length > 1) L.polyline(points, {...style, dashArray: '4 4'}).addTo(draft);
+                };
+                for (const [key, label] of Object.entries(areas.labels)) {
+                    buttons[key] = button(`Draw ${label.toLowerCase()}`, () => {
+                        kind = key;
+                        points = [];
+                        this.map.closePopup();
+                        drawDraft();
+                        status.textContent = key === 'circle' ? 'Tap the center, then tap the edge of the circle.' :
+                            key === 'rectangle' ? 'Tap two opposite corners.' : 'Tap the corners, then choose Finish polygon.';
+                        update();
+                    });
+                }
+                const finish = button('Finish polygon', apply);
+                const cancel = button('Cancel drawing', () => stop('Drawing canceled.'));
+                const clear = button('Clear map area', () => {
+                    applied = null;
+                    paint();
+                    stop('Map area cleared.');
+                    onChange(null);
+                });
+                toolbar.append(status);
+                this.clearAreaSearch = () => clear.click();
+                this.map.on('click', event => {
+                    if (!kind || points.length >= areas.maxVertices) return;
+                    const {lat, lng} = this.map.wrapLatLng(event.latlng);
+                    points.push([lat, lng]);
+                    if (kind !== 'polygon' && points.length === 2) {
+                        apply();
+                        return;
+                    }
+                    drawDraft();
+                    status.textContent = kind === 'polygon' ? `${points.length} points. Add a corner or finish the polygon.` :
+                        kind === 'circle' ? 'Tap the edge of the circle.' : 'Tap the opposite corner.';
+                    update();
+                });
+                paint();
+                update();
             }
 
             draw() {

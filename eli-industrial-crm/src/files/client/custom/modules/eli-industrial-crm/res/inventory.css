@@ -59,7 +59,17 @@
 .ei-location { align-self: start; max-width: 83px; text-align: right; color: #52616e; font-size: 11px; }
 .ei-row-details { font-size: 11px; text-decoration: underline; }
 .ei-empty { margin: 16px; }
-.ei-map-panel { min-width: 0; position: relative; border-left: 1px solid var(--ei-border); }
+.ei-map-panel { min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--ei-border); }
+.ei-map-surface { flex: 1; min-height: 0; position: relative; }
+.ei-map-area-controls { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 9px; align-items: center; }
+.ei-map-area-controls .ei-button { min-height: 36px; }
+.ei-map-area-controls .ei-button[aria-pressed=true] { background: #e6f4f4; border-color: #619195; }
+.ei-map-area-controls [hidden] { display: none; }
+.ei-map-area-controls [role=status] { flex-basis: 100%; }
+.ei-map-area-controls [role=status]:empty { display: none; }
+.ei-map-surface > .ei-map { min-height: 0; }
+.ei-area-drawing { cursor: crosshair; }
+.ei-area-drawing .ei-pin, .ei-area-drawing .ei-pin * { pointer-events: none !important; }
 .ei-map { width: 100%; height: 100%; min-height: 340px;
     background-color: #e9eff0; background-image: linear-gradient(#dce6e9 1px, transparent 1px), linear-gradient(90deg, #dce6e9 1px, transparent 1px);
     background-size: 32px 32px; z-index: 0; }
