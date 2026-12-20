@@ -69,9 +69,10 @@ namespace {
     $action = $container->getByClass(InjectableFactory::class)->createWith(Connectors::class, ['user' => $user]);
     $owner = hash_hmac('sha256', 'eli-composio:fake-owner', 'fake-connector-regression-key');
     $base = '/api/v3.1';
-    $accounts = static fn (?string $status) => ['GET', "$base/connected_accounts", 200, ['items' => $status === null ? [] : [[
+    $accounts = static fn (?string $status, string $toolkit = 'outlook') =>
+        ['GET', "$base/connected_accounts", 200, ['items' => $status === null ? [] : [[
         'id' => 'fake-account', 'status' => $status, 'user_id' => $owner,
-        'auth_config' => ['id' => 'fake-config'], 'toolkit' => ['slug' => 'outlook'],
+        'auth_config' => ['id' => 'fake-config'], 'toolkit' => ['slug' => $toolkit],
     ]]]];
     $authConfig = static fn (array|string|null $scopes, string $toolkit = 'outlook', bool $managed = true) =>
         ['GET', "$base/auth_configs/fake-config", 200, [
@@ -89,7 +90,7 @@ namespace {
             public function getMethod(): string { return 'POST'; }
             public function getParsedBody(): stdClass
             {
-                return (object) ['connector' => $this->toolkit, 'operation' => $this->operation];
+                return (object) ['connector' => $this->toolkit, 'operation' => $this->operation, 'kind' => 'linkedin-profile'];
             }
         });
         $actual = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
@@ -120,6 +121,7 @@ namespace {
         'googlesheets' => ['SHEETS', [$google . 'spreadsheets.readonly', 'openid'], [$google . 'spreadsheets']],
         'googlecalendar' => ['CALENDAR', [$google . 'calendar.readonly', 'email'], [$google . 'calendar.events']],
         'googledrive' => ['DRIVE', [$google . 'drive.metadata.readonly', 'profile'], [$google . 'drive.file']],
+        'linkedin' => ['LINKEDIN', ['openid', 'profile', 'email'], ['w_member_social', 'w_organization_social']],
     ] as $toolkit => [$env, $bundle, $writeScopes]) {
         $variable = "COMPOSIO_{$env}_AUTH_CONFIG";
         putenv("$variable=fake-config");
@@ -139,5 +141,17 @@ namespace {
     putenv('COMPOSIO_GMAIL_AUTH_CONFIG=fake-config');
     $check('connect', [$accounts(null), $authConfig([$google . 'gmail.readonly'], 'gmail', false), $link], $linked, 'gmail');
     $check('connect', [$accounts(null), $authConfig([$google . 'gmail.readonly'], 'gmail')], $denied, 'gmail');
+    putenv('COMPOSIO_LINKEDIN_AUTH_CONFIG_READ_SCOPES=openid,profile,email');
+    $linkedin = $authConfig(['openid', 'profile', 'email'], 'linkedin');
+    $check('read', [$accounts('ACTIVE', 'linkedin'), $linkedin, ['POST', "$base/tools/execute/LINKEDIN_GET_MY_INFO", 200, [
+        'successful' => true, 'data' => ['response_data' => [
+            'name' => 'FAKE Profile', 'given_name' => 'FAKE', 'family_name' => 'Profile', 'email' => 'fake@example.invalid',
+        ]],
+    ]]], ['rows' => [['name' => 'FAKE Profile', 'given_name' => 'FAKE', 'family_name' => 'Profile']]], 'linkedin');
+    $check('read', [$accounts('ACTIVE', 'linkedin'), $authConfig(['openid', 'profile', 'email', 'w_member_social'], 'linkedin')],
+        $denied, 'linkedin');
+    putenv('COMPOSIO_QUICKBOOKS_AUTH_CONFIG=fake-config');
+    putenv('COMPOSIO_QUICKBOOKS_AUTH_CONFIG_READ_SCOPES=openid,com.intuit.quickbooks.accounting');
+    $check('connect', [], ['message' => 'Live authorization is unavailable with read-only permissions.'], 'quickbooks');
     echo "PASS: $checks synthetic connector disconnect, reconnect, error and scope checks.\n";
 }

@@ -22,6 +22,10 @@ final class ConnectorCatalog
             'Outlook mail and calendar', 'Read inquiries, alerts, showings and follow-ups. Proposed replies and calendar changes stay in Approval Queue.'],
         'googledrive' => ['COMPOSIO_DRIVE_AUTH_CONFIG', ['https://www.googleapis.com/auth/drive.metadata.readonly'],
             'Google Drive / Docs', 'Find flyers, leases and reports. Queue a reference to a CRM record without uploading a file.'],
+        'quickbooks' => ['COMPOSIO_QUICKBOOKS_AUTH_CONFIG', [], 'QuickBooks',
+            'Accounting access is unavailable: Intuit’s accounting scope also grants write access.'],
+        'linkedin' => ['COMPOSIO_LINKEDIN_AUTH_CONFIG', ['openid', 'profile'], 'LinkedIn',
+            'Read the connected account’s own profile.'],
         'mailchimp' => ['', [], 'Mailchimp',
             'Review audience and campaign summaries. Proposed campaigns stay in Approval Queue.'],
         'docusign' => ['', [], 'DocuSign',
@@ -36,6 +40,7 @@ final class ConnectorCatalog
         'googlecalendar' => [self::GOOGLE . 'calendar.readonly', self::GOOGLE . 'calendar.events.readonly',
             self::GOOGLE . 'calendar.calendarlist.readonly', ...self::GOOGLE_IDENTITY],
         'googledrive' => [self::GOOGLE . 'drive.metadata.readonly', self::GOOGLE . 'drive.readonly', ...self::GOOGLE_IDENTITY],
+        'linkedin' => ['openid', 'profile', 'email'],
     ];
 
     // A null action is fixture-only. There is no generic execution endpoint.
@@ -46,6 +51,7 @@ final class ConnectorCatalog
             'calendar' => ['Read showings and follow-ups', 'OUTLOOK_LIST_EVENTS', ['subject', 'start', 'end']],
         ],
         'googledrive' => ['files' => ['List files', 'GOOGLEDRIVE_LIST_FILES', ['name', 'mimeType', 'webViewLink']]],
+        'linkedin' => ['linkedin-profile' => ['Read my profile', 'LINKEDIN_GET_MY_INFO', ['name', 'given_name', 'family_name']]],
         'mailchimp' => [
             'audiences' => ['Read audiences', null, ['Audience', 'Members']],
             'campaigns' => ['Read campaigns', null, ['Campaign', 'Status']],

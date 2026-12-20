@@ -32,6 +32,10 @@ or read. Pin the reviewed full set with `COMPOSIO_OUTLOOK_AUTH_CONFIG_READ_SCOPE
 `COMPOSIO_DRIVE_AUTH_CONFIG_READ_SCOPES`, respectively. Each pin accepts a comma- or
 space-separated list. A missing pin, redacted scope list, mismatch, or scope outside that
 connector's catalog allowlist fails closed. Gmail keeps its existing custom configuration.
+LinkedIn uses `COMPOSIO_LINKEDIN_AUTH_CONFIG` and `COMPOSIO_LINKEDIN_AUTH_CONFIG_READ_SCOPES`
+for profile-only access (`openid`, `profile`, optional `email`). The QuickBooks card recognizes
+`COMPOSIO_QUICKBOOKS_AUTH_CONFIG`, but accounting authorization is blocked: Intuit's accounting
+scope includes writes and the identity-only scopes don't provide accounting access.
 
 ### Property PDF and selected packet
 
