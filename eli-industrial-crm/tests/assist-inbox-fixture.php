@@ -186,6 +186,13 @@ namespace {
             $ai->status();
             throw new LogicException('The status endpoint is admin only.');
         } catch (Forbidden) { $checks++; }
+        $admin = $entities->getRDBRepository('User')->where(['userName' => 'admin'])->findOne();
+        $status = $factory->createWith(BusselAi::class, ['user' => $admin, 'mode' => new AssistMode($modelConfig, $admin)])->status();
+        $check($status['routes'] === [
+            'lookup' => ['model' => AssistMode::LITE, 'timeout' => AssistMode::timeout(AssistMode::LITE)],
+            'review' => ['model' => AssistMode::HYDROGEN, 'timeout' => 45],
+        ] && $status['timeout'] === 45 && $status['retries'] === 0, 'The status card reports both routes and the 45-second review timeout.');
+        $check($status['usage']['monthly']['spendCap'] <= 2, 'The monthly cap remains at or below $2.');
     } finally {
         putenv('ELI_PRIVATE_FIXTURE=1');
         $tx->rollback();

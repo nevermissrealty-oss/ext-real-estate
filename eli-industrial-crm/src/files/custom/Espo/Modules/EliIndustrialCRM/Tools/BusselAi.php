@@ -139,7 +139,10 @@ PROMPT;
                 $state['reason'] = 'Global usage limit reached';
             }
         }
-        return $state + ['usage' => $usage,
-            'timeout' => AssistMode::timeout(), 'retries' => AssistMode::retries()];
+        $reviewTimeout = AssistMode::timeout(AssistMode::HYDROGEN);
+        return $state + ['usage' => $usage, 'routes' => [
+            'lookup' => ['model' => AssistMode::LITE, 'timeout' => AssistMode::timeout(AssistMode::LITE)],
+            'review' => ['model' => AssistMode::HYDROGEN, 'timeout' => $reviewTimeout],
+        ], 'timeout' => $reviewTimeout, 'retries' => AssistMode::retries()];
     }
 }

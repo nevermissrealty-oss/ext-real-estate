@@ -84,9 +84,11 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
             try {
                 const state = await Espo.Ajax.getRequest('EliWorkspace/assistant-ai-status');
                 panel.append(element('p', (state.available ? 'Available' : 'Offline') + ' · ' +
-                    (state.enabled ? 'Enabled by operator' : 'Disabled') + ' · ' + state.provider + ' · ' + state.model),
+                     (state.enabled ? 'Enabled by operator' : 'Disabled') + ' · ' + state.provider),
                     element('p', state.reason || (state.stub ? 'Synthetic transport' : 'Server transport configured')),
-                    element('p', `Data tier: ${state.dataTier} · Timeout: ${state.timeout}s · Retries: ${state.retries}`));
+                     element('p', `Quick lookup: ${state.routes.lookup.model} · ${state.routes.lookup.timeout}s`),
+                     element('p', `Review and inbox questions: ${state.routes.review.model} · ${state.routes.review.timeout}s`),
+                     element('p', `Data tier: ${state.dataTier} · Review timeout: ${state.timeout}s · Retries: ${state.retries}`));
                 if (state.production && state.enabled && state.dataTier === 'free') {
                     panel.append(element('p', 'Free tier is for synthetic data only. Use an approved paid tier or provider before using real customer data.', 'alert alert-warning'));
                 }
