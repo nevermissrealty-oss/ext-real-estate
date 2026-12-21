@@ -42,6 +42,9 @@
             "create": false,
             "select": false,
             "rowActionsView": "views\/record\/row-actions\/empty"
+        },
+        "opportunities": {
+            "createHandler": "eli-industrial-crm:handlers\/create-context"
         }
     },
     "dynamicHandler": null,

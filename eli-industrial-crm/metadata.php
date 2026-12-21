@@ -456,6 +456,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
             $panels[] = ['label' => $label, 'rows' => array_chunk($cells, 2)];
         }
         $write("layouts/$scope/detail", $panels);
+        if ($scope === 'Opportunity') {
+            $panels[] = ['label' => 'Assignment', 'rows' => [[['name' => 'assignedUser']]]];
+        }
         if (in_array($scope, ['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'EliLease'], true)) {
             $write("layouts/$scope/detailSmall", $panels);
         }
@@ -508,7 +511,7 @@ $write('layouts/RealEstateProperty/relationships', ['eliQuickActivities', 'eliLi
 $layoutLocation['Opportunity']['kanban'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['Opportunity']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['RealEstateProperty']['relationships'] = ['module' => 'EliIndustrialCRM'];
-$write('layouts/Contact/relationships', ['eliQuickActivities', 'opportunities', 'cases', 'targetLists']);
+$write('layouts/Contact/relationships', ['eliQuickActivities', 'opportunities', 'requestsPrimary', 'targetLists']);
 $quickList = [
     ['name' => 'name', 'link' => true], ['name' => 'loggedOn'], ['name' => 'contact'],
     ['name' => 'property'], ['name' => 'interestStatus'],
@@ -603,8 +606,17 @@ $taskDef['links']['eliFieldMeeting'] = ['type' => 'belongsTo', 'entity' => 'Meet
 $taskDef['indexes']['eliFieldMeetingProperty'] = ['columns' => ['eliFieldMeetingId', 'parentId', 'deleted']];
 $write('metadata/entityDefs/Task', $taskDef);
 $write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
-$write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel],
+$relatedCreate = 'eli-industrial-crm:handlers/create-context';
+$write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel,
+    'opportunities' => ['link' => 'opportunities', 'createHandler' => $relatedCreate],
+    'requestsPrimary' => ['link' => 'requestsPrimary', 'createHandler' => $relatedCreate, 'select' => false]],
     'sidePanels' => ['detail' => $activityPanels(true)]]);
+$contactLabels = $files["$path/i18n/en_US/Contact.json"];
+$contactLabels['links']['requestsPrimary'] = 'Requirements';
+$write('i18n/en_US/Contact', $contactLabels);
+$write('metadata/clientDefs/Account', ['relationshipPanels' => [
+    'opportunities' => ['createHandler' => $relatedCreate],
+]]);
 $write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controllers/opening']);
 $write('metadata/scopes/EliQuickLog', ['tab' => true, 'module' => 'EliIndustrialCRM']);
 $write('metadata/clientDefs/EliQuickLog', ['controller' => 'eli-industrial-crm:controllers/opening', 'iconClass' => 'fas fa-pen']);
@@ -802,7 +814,7 @@ foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'ma
         'viewSetupHandlers' => $scope === 'RealEstateProperty'
             ? ['list' => ['__APPEND__', 'eli-industrial-crm:handlers/property-navigation']] : [],
         'sidePanels' => ['detail' => $activityPanels(false)],
-        'relationshipPanels' => ['eliQuickActivities' => $quickPanel],
+        'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'opportunities' => ['createHandler' => $relatedCreate]],
         'dynamicHandler' => null,
         'dynamicLogic' => ['panels' => [$panel => ['visible' => ['conditionGroup' => [['type' => 'isTrue', 'attribute' => 'eliShowLegacyMatches']]]]]],
     ]);

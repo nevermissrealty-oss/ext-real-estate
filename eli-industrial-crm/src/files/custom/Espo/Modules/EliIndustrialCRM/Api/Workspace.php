@@ -19,6 +19,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\Assistant;
 use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
 use Espo\Modules\EliIndustrialCRM\Tools\Inventory;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
+use Espo\Modules\EliIndustrialCRM\Tools\CreateContext;
 use Espo\Modules\EliIndustrialCRM\Tools\BusselAi;
 use Espo\Modules\EliIndustrialCRM\Classes\Select\Task\PrimaryFilters\MyDue;
 use Espo\Modules\EliIndustrialCRM\Tools\LeaseExpiry;
@@ -46,6 +47,7 @@ final class Workspace implements Action
         private Records $records,
         private Approvals $approvals,
         private Matching $matching,
+        private CreateContext $createContext,
         private Fixtures $fixtures,
         private Reports $reports,
         private Showings $showings,
@@ -99,6 +101,8 @@ final class Workspace implements Action
                 'choices' => $this->choices($request->getQueryParam('scope')),
                 'matches' => $this->matching->find($id),
                 'convert-defaults' => $this->matching->conversionDefaults($id, $request->getQueryParam('propertyId') ?? ''),
+                'create-defaults' => $this->createContext->defaults($request->getQueryParam('target') ?? '',
+                    $request->getQueryParam('source') ?? '', $id),
                 'match-counts' => $this->matching->counts(),
                 'company-counts' => $this->companyCounts(),
                 'showings' => $this->showings->list(),

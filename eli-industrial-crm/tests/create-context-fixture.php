@@ -66,6 +66,19 @@ try {
         $defaults['assignedUserId'] === $eli->getId() && $defaults['eliStage'] === 'New leads' &&
         $defaults['eliPipeline'] === 'Tenant & Buyer Representation' && str_contains($defaults['name'], 'FAKE Property'), 'All matcher defaults are resolved.');
     $check($context->opportunity($account)['contactsIds'] === [$contact->getId()], 'A sole company contact is included.');
+    $fromContact = $context->defaults('Opportunity', 'Contact', $contact->getId());
+    $check($fromContact['contactsIds'] === [$contact->getId()] && $fromContact['accountId'] === $account->getId() &&
+        $fromContact['assignedUserId'] === $eli->getId(), 'Contact opportunities preserve the contact, company and assignment.');
+    $fromRequest = $context->defaults('Opportunity', 'RealEstateRequest', $requestId);
+    $check($fromRequest['requestId'] === $requestId && $fromRequest['contactsIds'] === [$contact->getId()],
+        'Requirement opportunities retain the linked contact.');
+    $newRequest = $context->defaults('RealEstateRequest', 'Contact', $contact->getId());
+    $check($newRequest['contactId'] === $contact->getId() && $newRequest['eliCompanyId'] === $account->getId() &&
+        $newRequest['assignedUserId'] === $eli->getId() && str_ends_with($newRequest['name'], 'Requirement'),
+        'Creating a requirement from Contact carries contact, company, name and assignment.');
+    $direct = $context->defaults('Opportunity', '', '');
+    $check($direct['name'] === 'New opportunity' && $direct['eliStage'] === 'New leads' &&
+        $direct['assignedUserId'] === $eli->getId(), 'Board create is prefilled even without a source.');
     try {
         $matching->convert($requestId, $propertyId, ' ');
         $check(false, 'Blank name must fail.');

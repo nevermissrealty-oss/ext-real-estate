@@ -1,4 +1,9 @@
 {
+    "relationshipPanels": {
+        "opportunities": {
+            "createHandler": "eli-industrial-crm:handlers\/create-context"
+        }
+    },
     "viewSetupHandlers": {
         "list": [
             "__APPEND__",

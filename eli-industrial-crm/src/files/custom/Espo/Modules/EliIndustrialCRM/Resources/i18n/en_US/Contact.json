@@ -6,6 +6,7 @@
     },
     "links": {
         "account": "Company",
-        "eliQuickActivities": "Quick-log activity"
+        "eliQuickActivities": "Quick-log activity",
+        "requestsPrimary": "Requirements"
     }
 }

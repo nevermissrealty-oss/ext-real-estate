@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use Espo\Core\Acl;
+use Espo\Core\Exceptions\BadRequest;
 use Espo\Core\Exceptions\Forbidden;
 use Espo\Core\Utils\Config;
 use Espo\Entities\User;
@@ -15,6 +16,27 @@ final class CreateContext
 {
     public function __construct(private Records $records, private Acl $acl, private Config $config,
         private EntityManager $entities, private User $user) {}
+
+    public function defaults(string $target, string $scope, string $id): array
+    {
+        $sources = match ($target) {
+            'Opportunity' => ['', 'Contact', 'Account', 'RealEstateRequest', 'RealEstateProperty'],
+            'RealEstateRequest' => ['Contact', 'Account'],
+            default => [],
+        };
+        if (!in_array($scope, $sources, true) || ($scope !== '' && !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id))) {
+            throw new BadRequest('Choose a supported source record.');
+        }
+        $this->requireCreate($target);
+        $source = $scope === '' ? null : $this->records->read($scope, $id);
+        if ($target === 'Opportunity') return $this->opportunity($source);
+
+        $contact = $scope === 'Contact' ? $source : $this->soleContact($source);
+        $account = $scope === 'Account' ? $source : $this->linked($source, 'account', 'Account');
+        return $this->link('contact', $contact) + $this->link('eliCompany', $account) +
+            $this->link('assignedUser', $this->owner()) +
+            ['name' => mb_substr(implode(' — ', array_filter([$this->name($contact ?? $account), 'Requirement'])), 0, 255)];
+    }
 
     public function opportunity(?Entity $source, ?Entity $property = null): array
     {
