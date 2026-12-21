@@ -15,6 +15,8 @@ use InvalidArgumentException;
 
 final class Matching
 {
+    public const CONVERSION_SAVE_OPTION = 'eliMatcherConversion';
+
     public function __construct(
         private Records $records,
         private Matcher $matcher,
@@ -76,6 +78,7 @@ final class Matching
             throw new BadRequest('This property no longer satisfies the requirement.');
         }
         $values = $this->context->opportunity($request, $property);
+        $values['eliStage'] = DealStage::MATCHING;
         if (!isset($values['accountId']) && !isset($values['contactId'])) {
             throw new BadRequest('Link a readable Contact or Company to the requirement first.');
         }
@@ -109,7 +112,7 @@ final class Matching
                 'accountId' => $values['accountId'] ?? null, 'contactId' => $values['contactId'] ?? null,
                 'contactsIds' => $values['contactsIds'] ?? [],
                 'eliPipeline' => $values['eliPipeline'], 'eliStage' => $values['eliStage'],
-            ], $owner, $team);
+            ], $owner, $team, [self::CONVERSION_SAVE_OPTION => true]);
             $conversion = $this->records->save('EliConversion', [
                 'name' => 'Match conversion', 'conversionKey' => $key, 'propertyId' => $propertyId,
                 'requirementId' => $requestId, 'opportunityId' => $deal->getId(),
