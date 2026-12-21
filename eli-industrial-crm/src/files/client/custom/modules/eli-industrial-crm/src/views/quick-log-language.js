@@ -43,23 +43,41 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
         constructor(container, today) {
             this.container = container;
             this.today = today;
+            const composer = container.querySelector('.ql-composer');
+            const examples = composer.querySelector('.ql-examples');
             this.output = el('div', null, 'ql-language-output');
-            this.status = el('p', 'Checking AI availability…');
+            this.status = el('p', 'Checking AI availability…', 'ql-language-status');
             this.status.setAttribute('role', 'status');
-            container.append(el('h2', 'Log in your own words'), this.status);
-            this.inputBox = el('form');
-            this.input = field(this.inputBox, 'Type or dictate an activity');
+            this.inputBox = el('form', null, 'ql-language-compose');
+            this.input = field(this.inputBox, 'Type or dictate an activity', '', null, 'textarea');
+            this.input.classList.add('ql-language-source');
+            this.input.rows = 6;
             this.input.maxLength = 1500;
-            this.input.placeholder = 'Showed 30 Lake Drive to Acme, interested';
+            this.input.placeholder = 'Called a tenant about a property, follow up Monday…';
             this.previewButton = button('Review activity', () => this.parse(), true);
+            this.previewButton.setAttribute('aria-keyshortcuts', 'Control+Enter');
             this.inputBox.onsubmit = event => {
                 event.preventDefault();
                 this.parse();
             };
+            this.input.addEventListener('keydown', event => {
+                if (event.key !== 'Enter' || !event.ctrlKey || event.isComposing) return;
+                event.preventDefault();
+                if (!this.previewButton.hidden) this.inputBox.requestSubmit();
+            });
             this.disposeMic = mic(this.input, this.inputBox);
             this.inputBox.append(this.previewButton);
             this.inputBox.hidden = true;
-            container.append(this.inputBox, this.output);
+            composer.insertBefore(this.status, examples);
+            composer.insertBefore(this.inputBox, examples);
+            for (const chip of examples.querySelectorAll('[data-starter]')) {
+                chip.onclick = () => {
+                    this.input.value = chip.dataset.starter;
+                    this.input.dispatchEvent(new Event('input', {bubbles: true}));
+                    this.input.focus();
+                };
+            }
+            container.append(this.output);
             Espo.Ajax.getRequest(endpoint + 'status', {}, {timeout: 12000}).then(result => {
                 if (!result.available) return this.showOffline(result.message);
                 this.status.textContent = '';
