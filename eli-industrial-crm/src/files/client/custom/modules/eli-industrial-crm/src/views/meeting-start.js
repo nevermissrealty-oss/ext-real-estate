@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/meeting-start', [], () => {
+define('eli-industrial-crm:views/meeting-start', ['moment'], moment => {
     function node(tag, text = '') {
         const element = document.createElement(tag);
         element.textContent = text;
@@ -52,9 +52,23 @@ define('eli-industrial-crm:views/meeting-start', [], () => {
             name.maxLength = 150;
             const date = input(form, 'Start date and time', 'datetime-local');
             date.required = true;
+            const dateTime = view.getDateTime();
+            const format = 'YYYY-MM-DDTHH:mm';
+            date.value = dateTime.getNowMoment().format(format);
             const area = input(form, 'Area or town');
             area.required = type === 'Canvass';
-            typeChoice.onchange = () => { area.required = typeChoice.value === 'Canvass'; };
+            let suggestedName = '';
+            const suggestName = () => {
+                const title = typeChoice.value === 'General' ? 'Meeting' : typeChoice.value;
+                const next = [title, area.value.trim() || picked.values().next().value, date.value.slice(0, 10)]
+                    .filter(Boolean).join(' — ').slice(0, 150);
+                if (!name.value || name.value === suggestedName) name.value = next;
+                suggestedName = next;
+            };
+            typeChoice.onchange = () => {
+                area.required = typeChoice.value === 'Canvass';
+                suggestName();
+            };
             area.maxLength = 100;
             const partner = input(form, 'Partner (optional)');
             partner.maxLength = 100;
@@ -62,6 +76,8 @@ define('eli-industrial-crm:views/meeting-start', [], () => {
             const choices = node('ul');
             const selected = node('ul');
             const picked = new Map();
+            suggestName();
+            area.oninput = date.onchange = suggestName;
             const status = node('p');
             status.setAttribute('role', 'status');
             const run = async (control, action) => {
@@ -77,6 +93,7 @@ define('eli-industrial-crm:views/meeting-start', [], () => {
                 }
             };
             function displayPicked() {
+                suggestName();
                 selected.replaceChildren(...[...picked].map(([id, description]) => {
                     const item = node('li');
                     item.append(button(`Remove ${description}`, () => { picked.delete(id); displayPicked(); }));
@@ -112,7 +129,9 @@ define('eli-industrial-crm:views/meeting-start', [], () => {
                 event.preventDefault();
                 run(save, async () => {
                     if (quickLog && !picked.size) throw new Error('Select the properties to link before saving.');
-                    const start = new Date(date.value).toISOString().slice(0, 19).replace('T', ' ');
+                    const inZone = moment.tz(date.value, format, true, dateTime.getTimeZone());
+                    if (!inZone.isValid() || inZone.format(format) !== date.value) throw new Error('Choose a valid start time.');
+                    const start = inZone.utc().format('YYYY-MM-DD HH:mm:ss');
                     const {meetingId} = await Espo.Ajax.postRequest('EliWorkspace/meeting-field', {action: 'start', type: typeChoice.value,
                         name: name.value, start, area: area.value, partner: partner.value, propertyIds: [...picked.keys()]});
                     view.getRouter().navigate('#Meeting/view/' + encodeURIComponent(meetingId), {trigger: true});

@@ -90,6 +90,8 @@ final class Matcher
             'failed' => [], 'missing' => [], 'warnings' => [], 'score' => 0,
             'eligible' => false, 'comparablePrice' => null,
             'town' => $property['addressCity'] ?? null,
+            'street' => $property['addressStreet'] ?? null,
+            'state' => $property['addressState'] ?? null,
             'status' => $property['status'] ?? null,
             'offering' => $property['eliOffering'] ?? null,
             'clearHeight' => $property['eliClearHeight'] ?? null,

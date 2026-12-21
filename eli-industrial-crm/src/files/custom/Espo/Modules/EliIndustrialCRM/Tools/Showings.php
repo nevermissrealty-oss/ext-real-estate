@@ -73,11 +73,13 @@ final class Showings
             $this->records->read('Contact', $contact);
         }
         $feedback = $input['feedback'] ?? '';
+        $title = $input['name'] ?? '';
+        if (!is_string($title) || mb_strlen($title) > 255) throw new BadRequest('Use a name of at most 255 characters.');
         if (!is_string($feedback) || mb_strlen($feedback) > 4000) {
             throw new BadRequest('Showing feedback must be 4,000 characters or fewer.');
         }
         return $this->entities->getTransactionManager()->run(function () use (
-            $property, $propertyId, $start, $end, $due, $requirement, $contact, $feedback, $opportunity
+            $property, $propertyId, $start, $end, $due, $requirement, $contact, $feedback, $opportunity, $title
         ): array {
             // Serialize bookings for the same property, including concurrent submissions.
             $this->entities->getRDBRepository('RealEstateProperty')->forUpdate()->where(['id' => $propertyId])->findOne();
@@ -90,7 +92,8 @@ final class Showings
             }
             $name = $property->get('name');
             $showing = $this->records->save('Meeting', [
-                'name' => "Showing — $name", 'description' => "Property: $name", 'status' => 'Planned', 'eliShowing' => true,
+                'name' => trim($title) ?: mb_substr("Showing — $name", 0, 255), 'description' => "Property: $name",
+                'status' => 'Planned', 'eliShowing' => true,
                 'parentType' => 'RealEstateProperty', 'parentId' => $propertyId,
                 'dateStart' => $start, 'dateEnd' => $end, 'eliRequirementId' => $requirement,
                 'eliOpportunityId' => $opportunity, 'eliOutcome' => trim($feedback),
