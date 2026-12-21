@@ -294,6 +294,83 @@ final class ComposioClient
         return $result['data'];
     }
 
+    public function intakeSample(string $toolkit, string $owner, string $account, string $sender, float $deadline): ?array
+    {
+        $sender = EmailIntakeAllowlist::address($sender);
+        if ($toolkit === 'outlook') {
+            $result = $this->inboxRead('OUTLOOK_QUERY_EMAILS', $owner, $account, [
+                'folder' => 'inbox', 'top' => 1, 'orderby' => 'receivedDateTime desc',
+                'filter' => "from/emailAddress/address eq '$sender'",
+                'select' => ['from', 'subject', 'body', 'receivedDateTime'],
+            ], $deadline);
+            $data = $result['response_data'] ?? $result;
+            $rows = $data['value'] ?? null;
+            if ($rows === []) return null;
+            $row = $rows[0] ?? [];
+            return $this->sample($sender, $row['from']['emailAddress']['address'] ?? null,
+                $row['subject'] ?? '', $row['body']['content'] ?? null, $row['receivedDateTime'] ?? null);
+        }
+        if ($toolkit !== 'gmail') throw new RuntimeException('Unsupported intake mailbox.');
+
+        $result = $this->inboxRead('GMAIL_FETCH_EMAILS', $owner, $account, [
+            'query' => "from:$sender", 'user_id' => 'me', 'label_ids' => ['INBOX'],
+            'include_spam_trash' => false, 'ids_only' => true, 'max_results' => 1,
+        ], $deadline);
+        $data = $result['response_data'] ?? $result;
+        $messages = $data['messages'] ?? (($data['resultSizeEstimate'] ?? null) === 0 ? [] : null);
+        if ($messages === []) return null;
+        $id = $messages[0]['id'] ?? null;
+        if (!is_string($id) || !preg_match('/^[a-f0-9]{12,32}$/iD', $id)) {
+            throw new RuntimeException('The sample email could not be verified.');
+        }
+        $result = $this->inboxRead('GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID', $owner, $account,
+            ['user_id' => 'me', 'message_id' => $id, 'format' => 'full'], $deadline);
+        $row = $result['response_data'] ?? $result;
+        $payload = $row['payload'] ?? null;
+        if (($row['id'] ?? null) !== $id || !is_array($row['labelIds'] ?? null) ||
+            !in_array('INBOX', $row['labelIds'], true) || !is_array($payload) || !is_array($payload['headers'] ?? null)) {
+            throw new RuntimeException('The sample email could not be verified.');
+        }
+        $headers = [];
+        foreach ($payload['headers'] as $header) {
+            if (!is_string($header['name'] ?? null) || !is_string($header['value'] ?? null)) continue;
+            $headers[strtolower($header['name'])][] = $header['value'];
+        }
+        $from = count($headers['from'] ?? []) === 1 ? $headers['from'][0] : null;
+        if (is_string($from) && preg_match('/<([^<>]+)>\\s*$/D', $from, $address)) $from = $address[1];
+        $time = filter_var($row['internalDate'] ?? null, FILTER_VALIDATE_INT);
+        $body = $this->gmailSampleBody($payload, 'text/plain') ?? $this->gmailSampleBody($payload, 'text/html');
+        return $this->sample($sender, $from, $headers['subject'][0] ?? '', $body,
+            $time > 0 ? gmdate('c', intdiv($time, 1000)) : null);
+    }
+
+    private function sample(string $sender, mixed $from, mixed $subject, mixed $body, mixed $date): array
+    {
+        $time = is_string($date) ? strtotime($date) : false;
+        if (!is_string($from) || strtolower(trim($from)) !== $sender || !$time || !is_string($subject) ||
+            !mb_check_encoding($subject, 'UTF-8')) {
+            throw new RuntimeException('The sample email sender or received date could not be verified.');
+        }
+        $text = is_string($body) && strlen($body) <= 1_000_000 && mb_check_encoding($body, 'UTF-8') ? $body : '';
+        return ['sender' => $sender, 'subject' => mb_substr($subject, 0, 255), 'body' => $text,
+            'receivedAt' => gmdate('Y-m-d\TH:i:s\Z', $time)];
+    }
+
+    private function gmailSampleBody(array $part, string $mime, int $depth = 0): ?string
+    {
+        if ($depth > 5 || !empty($part['filename']) || !empty($part['body']['attachmentId'])) return null;
+        if (($part['mimeType'] ?? null) === $mime) {
+            $data = $part['body']['data'] ?? null;
+            if (!is_string($data) || strlen($data) > 1_333_336) return null;
+            return base64_decode(strtr($data, '-_', '+/'), true) ?: null;
+        }
+        if (!str_starts_with((string) ($part['mimeType'] ?? ''), 'multipart/')) return null;
+        foreach (array_slice(is_array($part['parts'] ?? null) ? $part['parts'] : [], 0, 20) as $child) {
+            if (is_array($child) && ($body = $this->gmailSampleBody($child, $mime, $depth + 1)) !== null) return $body;
+        }
+        return null;
+    }
+
     private function request(string $method, string $path, ?array $body = null, bool $disconnect = false,
         ?float $deadline = null): array
     {

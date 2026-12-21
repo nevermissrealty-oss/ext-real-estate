@@ -57,6 +57,10 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
                 this.showGoogleSignInStatus();
                 this.showAiStatus();
             }
+            const intake = this.el.querySelector('[data-role=intake-settings]');
+            Espo.Ajax.getRequest('EliWorkspace/summary').then(({canManageIntake}) => {
+                if (intake.isConnected && canManageIntake) intake.hidden = false;
+            }).catch(() => {});
             this.refresh();
         }
 

@@ -209,6 +209,10 @@ $internal = [
     'EliIntakeCheckpoint' => [
         'pollKey' => $string, 'cursor' => $text, 'windowSince' => $string, 'windowStartedAt' => $dateTime,
     ],
+    'EliIntakeAllowlist' => [
+        'stateKey' => $string, 'senders' => ['type' => 'jsonArray'],
+        'auditLog' => $text + ['dbType' => 'mediumtext'],
+    ],
     'EliIntakeItem' => [
         'itemKey' => $string, 'source' => $link('EliIntakeMessage'), 'sourceMessageId' => $text, 'sender' => $string,
         'fields' => ['type' => 'jsonObject'], 'confidence' => $string, 'ambiguities' => ['type' => 'jsonArray'],
@@ -262,6 +266,7 @@ $unique = [
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
     'EliIntakeMessage' => 'sourceKey', 'EliIntakeItem' => 'itemKey', 'EliIntakeCheckpoint' => 'pollKey',
+    'EliIntakeAllowlist' => 'stateKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey', 'EliSpreadsheetBatch' => 'confirmationKey',
@@ -342,6 +347,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'EliIntakeItem') {
         $definition['indexes']['eliIntakeExpiry'] = ['columns' => ['status', 'expiresAt']];
         $definition['indexes']['eliIntakeApprovedProperty'] = ['columns' => ['approvedPropertyId', 'status']];
+        $definition['indexes']['eliIntakeSenderDecision'] = ['columns' => ['sender', 'status', 'deleted']];
     }
     if ($scope === 'EliIntakeMessage') {
         $definition['indexes']['eliIntakeParse'] = ['columns' => ['inboxKey', 'parsedAt', 'fetchedAt']];

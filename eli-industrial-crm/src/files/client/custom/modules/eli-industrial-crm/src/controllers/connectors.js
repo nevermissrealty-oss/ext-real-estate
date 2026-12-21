@@ -6,5 +6,9 @@ define('eli-industrial-crm:controllers/connectors', ['controller'], Controller =
             if (this.getUser().isPortal()) return;
             this.main('eli-industrial-crm:views/connectors', {}, view => view.render());
         }
+
+        actionIntake() {
+            this.main('eli-industrial-crm:views/intake-settings', {}, view => view.render());
+        }
     };
 });

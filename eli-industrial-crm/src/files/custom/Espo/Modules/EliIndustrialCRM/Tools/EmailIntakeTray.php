@@ -23,7 +23,7 @@ final class EmailIntakeTray
 
     public function allowed(): bool
     {
-        $joseph = trim((string) (getenv('ELI_IMPORT_ADMIN_USERNAME') ?: getenv('ELI_GOOGLE_JOSEPH_USERNAME')));
+        $joseph = trim((string) getenv('ELI_GOOGLE_JOSEPH_USERNAME')) ?: trim((string) getenv('ELI_IMPORT_ADMIN_USERNAME'));
         return ($this->user->isAdmin() && $joseph !== '' && $this->user->get('userName') === $joseph) ||
             ($this->user->isRegular() && $this->user->getId() && $this->user->getId() === $this->config->get('eliApproverId'));
     }

@@ -30,6 +30,7 @@ namespace {
     use Espo\Modules\EliIndustrialCRM\Tools\AssistUsage;
     use Espo\Modules\EliIndustrialCRM\Tools\GeminiProvider;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeExtraction;
+    use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeAllowlist;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeFetch;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeParse;
     use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeStore;
@@ -50,6 +51,7 @@ namespace {
     putenv('COMPOSIO_API_KEY=fake-intake-provider-key');
     putenv('COMPOSIO_OUTLOOK_AUTH_CONFIG=fake-outlook');
     putenv('ELI_INTAKE_COSTAR_SENDERS=costar-search@example.invalid');
+    $app->getInjectableFactory()->create(EmailIntakeAllowlist::class)->migrate();
     $entities = $container->get('entityManager');
     $user = $entities->getNewEntity('User');
     $run = bin2hex(random_bytes(6));

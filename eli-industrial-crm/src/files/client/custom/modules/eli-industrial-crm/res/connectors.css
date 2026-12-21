@@ -30,6 +30,7 @@
 }
 .eli-connectors .ec-notice[hidden] { display: none; }
 .eli-connectors .ec-cards { display: grid; gap: 9px; }
+.eli-connectors [hidden] { display: none !important; }
 .eli-connectors .ec-card {
     min-width: 0;
     padding: 11px 13px;

@@ -13,13 +13,14 @@ use Throwable;
 final class EmailIntakeParse
 {
     public function __construct(private EntityManager $entities, private Config $config,
-        private AssistProvider $provider, private EmailIntakeStore $store, private Log $log) {}
+        private AssistProvider $provider, private EmailIntakeStore $store, private Log $log,
+        private EmailIntakeAllowlist $allowlist) {}
 
     public function run(User $approver, string $now): void
     {
         $state = (new AssistMode($this->config, $approver))->state();
         if (!$state['production'] || !$state['available'] || $state['dataTier'] !== 'paid') return;
-        $senders = EmailIntakeFetch::allowedSenders();
+        $senders = $this->allowlist->senders();
         if (!$senders) return;
         $usage = new AssistUsage($this->entities, $approver);
         $time = strtotime($now . ' UTC');

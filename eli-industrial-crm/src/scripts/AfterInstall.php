@@ -28,6 +28,9 @@ class AfterInstall
             ->apply();
 
         $manager = $container->get('entityManager');
+        $container->get('injectableFactory')
+            ->create(\Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeAllowlist::class)
+            ->migrate();
         // Convert legacy property states once. An unverified active record stays off the market.
         $active = ['New', 'Assigned', 'In Process'];
         $mappings = [

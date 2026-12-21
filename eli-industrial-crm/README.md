@@ -53,17 +53,25 @@ area** removes only the shape filter. Properties without a pin stay out of a dra
 area until it is cleared.
 ### Email intake
 
-The Outlook intake job is disabled by default. A hosted HTTPS installation would need the
+The Outlook intake job is disabled by default. When separately approved, it requires the
 existing verified read-only Outlook connection for the configured approver, the `EliEmailIntake`
-scheduled job, `ELI_EMAIL_INTAKE_ENABLED=1`, and `ELI_INTAKE_COSTAR_SENDERS` set to the exact approved
-CoStar saved-search sender mailbox addresses (comma-separated; an empty list reads nothing).
+scheduled job, `ELI_EMAIL_INTAKE_ENABLED=1`, and at least one stored sender.
+An empty allowlist reads nothing on scheduled runs. The installation imports valid exact
+addresses from `ELI_INTAKE_COSTAR_SENDERS` once, including recording an empty import; the
+setting in **Connectors → Email intake** is authoritative thereafter.
 Parsing also requires the approved paid Gemini tier and configured Hydrogen rates; it uses
 the same usage caps as Assist. The job copies allowlisted messages from the Inbox without
 changing mailbox state. It stores the returned body and attachment metadata, not attachment bytes.
 
+The settings page shows sender changes and the share of approved decisions out of approved
+and rejected items. Its separate test-parse reads the newest matching sample in the signed-in
+user’s verified Outlook or Gmail Inbox, with no paid model call or stored mail. It previews
+clearly labeled fields only. For a forwarded sample, verify the original `From` address
+independently before adding it; the envelope sender is only the address used to find the sample.
+
 Open **Email intake** from Home to review pending specs, the source email, and duplicate flags.
 The configured Eli approver and the designated Joseph administrator can open the tray. The
-administrator username reuses `ELI_IMPORT_ADMIN_USERNAME` (or `ELI_GOOGLE_JOSEPH_USERNAME`).
+administrator username uses `ELI_GOOGLE_JOSEPH_USERNAME` first and falls back to `ELI_IMPORT_ADMIN_USERNAME`.
 Save edits before approving. Exact dedupe uses the Property's stored `eliIntakeListingId` and
 normalized address; approval checks again and links an exact match. For a Property that lacks
 the intake ID, explicitly select it by address. Resolve conflicting identities before approval.
