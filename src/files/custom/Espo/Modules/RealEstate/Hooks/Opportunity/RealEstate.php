@@ -60,7 +60,8 @@ class RealEstate
             $entity->set('closeDate', date('Y-m-d'));
         }
 
-        if ($entity->get('requestId') && $entity->get('propertyId')) {
+        if ((!$entity->get('eliPipeline') || !$entity->get('name')) &&
+            $entity->get('requestId') && $entity->get('propertyId')) {
             $request = $this->entityManager
                 ->getEntityById(RealEstateRequest::ENTITY_TYPE, $entity->get('requestId'));
             $property = $this->entityManager

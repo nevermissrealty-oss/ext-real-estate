@@ -6,6 +6,7 @@ namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use Espo\Core\Acl;
 use Espo\Core\Exceptions\BadRequest;
+use Espo\Core\Exceptions\Conflict;
 use Espo\Core\Exceptions\Forbidden;
 use Espo\Core\Exceptions\NotFound;
 use Espo\ORM\Entity;
@@ -20,6 +21,7 @@ final class Matching
         private EntityManager $entities,
         private Acl $acl,
         private Fixtures $fixtures,
+        private CreateContext $context,
     ) {}
 
     public function find(string $id): array
@@ -47,54 +49,74 @@ final class Matching
         return $result;
     }
 
-    public function convert(string $requestId, string $propertyId): array
+    public function conversionDefaults(string $requestId, string $propertyId): array
     {
-        if (!$this->acl->checkScope('Opportunity', 'create')) {
+        $request = $this->records->read('RealEstateRequest', $requestId);
+        $property = $this->records->read('RealEstateProperty', $propertyId);
+        return $this->conversionContext($request, $property);
+    }
+
+    private function conversionContext(Entity $request, Entity $property): array
+    {
+        if (!$this->acl->checkScope('Opportunity', 'create') || !$this->acl->checkEntityEdit($request)) {
             throw new Forbidden();
         }
         $this->checkFields();
+        $existing = $this->entities->getRDBRepository('Opportunity')
+            ->where(['requestId' => $request->getId(), 'propertyId' => $property->getId()])->limit(0, 2)->find();
+        if (count($existing) > 1) throw new Conflict('More than one opportunity already links this requirement and property.');
+        foreach ($existing as $deal) {
+            if (!$this->acl->checkEntityRead($deal)) throw new Conflict('This requirement and property already have an opportunity.');
+            return ['id' => $deal->getId(), 'replayed' => true];
+        }
+        $criteria = (array) $request->getValueMap();
+        $this->missingCriteria($criteria);
+        if (!$this->matcher->evaluate($criteria, $this->propertyValues($property), gmdate('Y-m-d'))['eligible']) {
+            throw new BadRequest('This property no longer satisfies the requirement.');
+        }
+        $values = $this->context->opportunity($request, $property);
+        if (!isset($values['accountId']) && !isset($values['contactId'])) {
+            throw new BadRequest('Link a readable Contact or Company to the requirement first.');
+        }
+        foreach (['name', 'request', 'property', 'eliPipeline', 'eliStage', 'assignedUser', 'teams',
+            ...(isset($values['accountId']) ? ['account'] : []), ...(isset($values['contactId']) ? ['contacts'] : [])] as $field) {
+            if (!$this->acl->checkField('Opportunity', $field, 'edit')) throw new Forbidden();
+        }
+        return ['attributes' => $values];
+    }
 
-        return $this->entities->getTransactionManager()->run(function () use ($requestId, $propertyId): array {
+    public function convert(string $requestId, string $propertyId, mixed $name = null): array
+    {
+        return $this->entities->getTransactionManager()->run(function () use ($requestId, $propertyId, $name): array {
             $request = $this->locked('RealEstateRequest', $requestId);
             $property = $this->locked('RealEstateProperty', $propertyId);
-            if (!$this->acl->checkEntityEdit($request)) {
-                throw new Forbidden();
-            }
+            $context = $this->conversionContext($request, $property);
+            if (isset($context['id'])) return $context;
             $key = "$requestId:$propertyId";
             $prior = $this->entities->getRDBRepository('EliConversion')->where(['conversionKey' => $key])->findOne();
             if ($prior) {
-                $deal = $this->records->read('Opportunity', $prior->get('opportunityId'));
-                return ['id' => $deal->getId(), 'replayed' => true];
+                throw new Conflict('A previous conversion already exists. Review it before creating another opportunity.');
             }
-            $criteria = (array) $request->getValueMap();
-            $this->missingCriteria($criteria);
-            $match = $this->matcher->evaluate($criteria, $this->propertyValues($property), gmdate('Y-m-d'));
-            if (!$match['eligible']) {
-                throw new BadRequest('This property no longer satisfies the requirement.');
+            $values = $context['attributes'];
+            $name ??= $values['name'];
+            if (!is_string($name) || trim($name) === '' || mb_strlen($name) > 255) {
+                throw new BadRequest('Enter an opportunity name of at most 255 characters.');
             }
-            $accountId = $request->get('eliCompanyId');
-            $contactId = $request->get('contactId');
-            if (!$accountId && !$contactId) {
-                throw new BadRequest('Link a Contact or Company to the requirement first.');
-            }
-            if ($accountId) {
-                $this->records->read('Account', $accountId);
-            }
-            if ($contactId) {
-                $this->records->read('Contact', $contactId);
+            $owner = $this->context->owner();
+            $team = $owner->get('defaultTeamId');
+            if (!$team || !in_array($team, $owner->getTeamIdList(), true)) {
+                throw new BadRequest('The assigned user needs a default CRM team.');
             }
             $deal = $this->records->save('Opportunity', [
-                'name' => $property->get('name') . ' — ' . $request->get('name'),
-                'requestId' => $requestId, 'propertyId' => $propertyId, 'accountId' => $accountId,
-                'eliPipeline' => DealStage::TENANT, 'eliStage' => DealStage::NEW,
-            ]);
-            if ($contactId) {
-                $this->entities->getRDBRepository('Opportunity')->getRelation($deal, 'contacts')->relateById($contactId);
-            }
+                'name' => trim($name), 'requestId' => $requestId, 'propertyId' => $propertyId,
+                'accountId' => $values['accountId'] ?? null, 'contactId' => $values['contactId'] ?? null,
+                'contactsIds' => $values['contactsIds'] ?? [],
+                'eliPipeline' => $values['eliPipeline'], 'eliStage' => $values['eliStage'],
+            ], $owner->getId(), $team);
             $conversion = $this->records->save('EliConversion', [
                 'name' => 'Match conversion', 'conversionKey' => $key, 'propertyId' => $propertyId,
                 'requirementId' => $requestId, 'opportunityId' => $deal->getId(),
-            ]);
+            ], $owner->getId(), $team);
             if ($this->fixtures->contains('RealEstateProperty', $propertyId) &&
                 $this->fixtures->contains('RealEstateRequest', $requestId)) {
                 $this->fixtures->register($deal);

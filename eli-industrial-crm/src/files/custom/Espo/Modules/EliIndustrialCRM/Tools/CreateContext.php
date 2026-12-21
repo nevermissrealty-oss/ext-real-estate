@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Tools;
+
+use Espo\Core\Acl;
+use Espo\Core\Exceptions\Forbidden;
+use Espo\Core\Utils\Config;
+use Espo\Entities\User;
+use Espo\ORM\Entity;
+use Espo\ORM\EntityManager;
+
+final class CreateContext
+{
+    public function __construct(private Records $records, private Acl $acl, private Config $config,
+        private EntityManager $entities, private User $user) {}
+
+    public function opportunity(?Entity $source, ?Entity $property = null): array
+    {
+        $this->requireCreate('Opportunity');
+        $scope = $source?->getEntityType();
+        $request = $scope === 'RealEstateRequest' ? $source : null;
+        $property ??= $scope === 'RealEstateProperty' ? $source : null;
+        $contact = match ($scope) {
+            'Contact' => $source,
+            'RealEstateRequest' => $this->linked($source, 'contact', 'Contact') ?? $this->soleContact($source),
+            'Account', 'RealEstateProperty' => $this->soleContact($source),
+            default => null,
+        };
+        $account = match ($scope) {
+            'Account' => $source,
+            'RealEstateRequest' => $this->linked($source, 'eliCompany', 'Account'),
+            'RealEstateProperty' => $this->linked($source, 'account', 'Account'),
+            default => null,
+        };
+        $account ??= $contact ? $this->linked($contact, 'account', 'Account') : null;
+        $owner = $this->owner();
+        $subject = $this->name($request ?? $contact ?? $account);
+        $propertyName = $this->name($property);
+        $name = implode(' — ', array_filter([$propertyName, $subject])) ?: 'New opportunity';
+        $values = $this->link('request', $request) + $this->link('property', $property) + $this->link('account', $account);
+        if ($contact) {
+            $values += $this->link('contact', $contact) + ['contactsIds' => [$contact->getId()],
+                'contactsNames' => (object) [$contact->getId() => $this->name($contact)]];
+        }
+        return $values + $this->link('assignedUser', $owner) + [
+            'name' => mb_substr($name, 0, 255),
+            'eliPipeline' => $scope === 'RealEstateProperty' ? DealStage::LANDLORD : DealStage::TENANT,
+            'eliStage' => DealStage::NEW,
+        ];
+    }
+
+    public function owner(): User
+    {
+        $eli = $this->entities->getEntityById('User', (string) $this->config->get('eliApproverId'));
+        return $eli instanceof User && $eli->isActive() && $eli->isRegular() &&
+            $this->acl->checkAssignmentPermission($eli) ? $eli : $this->user;
+    }
+
+    private function requireCreate(string $type): void
+    {
+        if (!$this->acl->checkScope($type, 'create')) throw new Forbidden();
+    }
+
+    private function linked(Entity $source, string $field, string $type): ?Entity
+    {
+        if (!$this->acl->checkField($source->getEntityType(), $field) || !$source->get($field . 'Id')) return null;
+        $entity = $this->entities->getEntityById($type, $source->get($field . 'Id'));
+        return $entity && $this->acl->checkEntityRead($entity) ? $entity : null;
+    }
+
+    private function soleContact(Entity $source): ?Entity
+    {
+        $type = $source->getEntityType();
+        if (!$this->acl->checkField($type, 'contacts') || !$this->acl->checkScope('Contact', 'read')) return null;
+        $rows = $this->entities->getRDBRepository($type)->getRelation($source, 'contacts')->limit(0, 2)->find();
+        if (count($rows) !== 1) return null;
+        foreach ($rows as $contact) {
+            return $this->acl->checkEntityRead($contact) ? $contact : null;
+        }
+        return null;
+    }
+
+    private function name(?Entity $entity): ?string
+    {
+        return $entity && ($entity instanceof User || $this->acl->checkField($entity->getEntityType(), 'name')) ?
+            $entity->get('name') : null;
+    }
+
+    private function link(string $field, ?Entity $entity): array
+    {
+        return $entity ? [$field . 'Id' => $entity->getId(), $field . 'Name' => $this->name($entity)] : [];
+    }
+}

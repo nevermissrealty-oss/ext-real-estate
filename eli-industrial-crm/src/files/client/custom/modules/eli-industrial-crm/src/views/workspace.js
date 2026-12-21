@@ -1352,15 +1352,9 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                                 packet.disabled = selected.size === 0;
                             };
                             card.querySelector('.eli-match-header').append(choiceLabel);
-                            const create = this.button('Create opportunity', async () => {
-                                if (!window.confirm(`Create an opportunity for ${match.name}?`)) return;
-                                const deal = await this.post('convert', {requirementId, propertyId: match.id});
-                                const link = element('a', 'Opportunity created — open record');
-                                link.href = '#Opportunity/view/' + deal.id;
-                                create.replaceWith(link);
-                                this.notice(deal.replayed ? 'This opportunity already exists.' : 'Opportunity created.');
-                            }, true);
-                            card.querySelector('.eli-match-header').append(create);
+                            if (this.getAcl().checkScope('Opportunity', 'create')) {
+                                this.addMatchConversion(card, requirementId, match.id);
+                            }
                         }
                         cards.append(card);
                     }
@@ -1368,6 +1362,66 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 sections.push(section);
                 output.append(section);
             }
+        }
+
+        addMatchConversion(card, requirementId, propertyId) {
+            const feedback = element('div');
+            feedback.setAttribute('role', 'status');
+            const openDeal = deal => {
+                const message = deal.replayed ? 'This opportunity already exists.' : 'Opportunity created.';
+                const link = element('a', 'Open opportunity', 'btn btn-default');
+                link.href = '#Opportunity/view/' + encodeURIComponent(deal.id);
+                create.replaceWith(link);
+                feedback.replaceChildren(element('p', message));
+                Espo.Ui.notify(message, 'success');
+            };
+            const create = this.button('Create opportunity', async () => {
+                const result = await this.get('convert-defaults', {id: requirementId, propertyId});
+                if (result.id) {
+                    openDeal(result);
+                    return;
+                }
+                const attrs = result.attributes;
+                const form = element('form', null, 'eli-card');
+                form.append(element('h4', 'New opportunity'));
+                const name = this.field(form, 'Name');
+                name.value = attrs.name;
+                name.required = true;
+                name.maxLength = 255;
+                const details = element('dl');
+                for (const [label, key] of [['Requirement', 'requestName'], ['Property', 'propertyName'],
+                    ['Contact', 'contactName'], ['Company', 'accountName'], ['Pipeline', 'eliPipeline'],
+                    ['Stage', 'eliStage'], ['Assigned User', 'assignedUserName']]) {
+                    if (attrs[key]) details.append(element('dt', label), element('dd', attrs[key]));
+                }
+                const error = element('p');
+                error.setAttribute('role', 'alert');
+                const save = element('button', 'Save opportunity', 'btn btn-primary');
+                save.type = 'submit';
+                const cancel = this.button('Cancel', () => {
+                    form.remove();
+                    create.hidden = false;
+                    create.focus();
+                });
+                form.onsubmit = async event => {
+                    event.preventDefault();
+                    if (save.disabled) return;
+                    save.disabled = cancel.disabled = true;
+                    error.textContent = '';
+                    try {
+                        openDeal(await this.post('convert', {requirementId, propertyId, name: name.value.trim()}));
+                    } catch (failure) {
+                        error.textContent = this.errorMessage(failure);
+                        save.disabled = cancel.disabled = false;
+                    }
+                };
+                form.append(details, error, save, cancel);
+                feedback.replaceChildren(form);
+                create.hidden = true;
+                name.focus();
+            }, true, feedback);
+            card.querySelector('.eli-match-header').append(create);
+            card.append(feedback);
         }
 
         matchCard(match) {
