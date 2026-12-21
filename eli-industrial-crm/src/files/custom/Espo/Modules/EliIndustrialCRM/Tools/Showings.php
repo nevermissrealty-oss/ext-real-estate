@@ -18,6 +18,7 @@ final class Showings
         private Records $records,
         private Acl $acl,
         private Fixtures $fixtures,
+        private CreateContext $context,
     ) {}
 
     public function list(): array
@@ -91,20 +92,21 @@ final class Showings
                 throw new BadRequest('This property already has a showing during that time. Choose another time.');
             }
             $name = $property->get('name');
+            [$owner, $team] = $this->context->assignment();
             $showing = $this->records->save('Meeting', [
                 'name' => trim($title) ?: mb_substr("Showing — $name", 0, 255), 'description' => "Property: $name",
                 'status' => 'Planned', 'eliShowing' => true,
                 'parentType' => 'RealEstateProperty', 'parentId' => $propertyId,
                 'dateStart' => $start, 'dateEnd' => $end, 'eliRequirementId' => $requirement,
                 'eliOpportunityId' => $opportunity, 'eliOutcome' => trim($feedback),
-            ], options: ['silent' => true]);
+            ], $owner, $team, ['silent' => true]);
             if ($contact) {
                 $this->entities->getRDBRepository('Meeting')->getRelation($showing, 'contacts')->relateById($contact);
             }
             $task = $due ? $this->records->save('Task', [
                 'name' => "Showing follow-up — $name", 'status' => 'Not Started', 'dateEnd' => $due,
                 'parentType' => 'RealEstateProperty', 'parentId' => $propertyId,
-            ], options: ['silent' => true]) : null;
+            ], $owner, $team, ['silent' => true]) : null;
             if ($this->fixtures->contains('RealEstateProperty', $propertyId) &&
                 (!$requirement || $this->fixtures->contains('RealEstateRequest', $requirement)) &&
                 (!$opportunity || $this->fixtures->contains('Opportunity', $opportunity))) {

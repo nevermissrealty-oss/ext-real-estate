@@ -1068,7 +1068,11 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
         async showing(parent) {
             const card = this.card('Record showing');
             card.append(element('p', 'Save the showing in the CRM only. No calendar invitation is sent.'));
-            const property = await this.picker(card, 'Property', 'RealEstateProperty', true, this.options.recordId);
+            const initialId = this.options.recordId || '';
+            const defaults = await this.get('create-defaults', {target: 'Meeting', id: initialId,
+                source: initialId ? 'RealEstateProperty' : ''});
+            const property = await this.picker(card, 'Property', 'RealEstateProperty', true, initialId);
+            if (defaults.assignedUserName) card.append(element('p', 'Assigned User: ' + defaults.assignedUserName));
             const name = this.field(card, 'Name');
             name.maxLength = 255;
             let previousName = '';

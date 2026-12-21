@@ -103,21 +103,17 @@ final class Matching
             if (!is_string($name) || trim($name) === '' || mb_strlen($name) > 255) {
                 throw new BadRequest('Enter an opportunity name of at most 255 characters.');
             }
-            $owner = $this->context->owner();
-            $team = $owner->get('defaultTeamId');
-            if (!$team || !in_array($team, $owner->getTeamIdList(), true)) {
-                throw new BadRequest('The assigned user needs a default CRM team.');
-            }
+            [$owner, $team] = $this->context->assignment();
             $deal = $this->records->save('Opportunity', [
                 'name' => trim($name), 'requestId' => $requestId, 'propertyId' => $propertyId,
                 'accountId' => $values['accountId'] ?? null, 'contactId' => $values['contactId'] ?? null,
                 'contactsIds' => $values['contactsIds'] ?? [],
                 'eliPipeline' => $values['eliPipeline'], 'eliStage' => $values['eliStage'],
-            ], $owner->getId(), $team);
+            ], $owner, $team);
             $conversion = $this->records->save('EliConversion', [
                 'name' => 'Match conversion', 'conversionKey' => $key, 'propertyId' => $propertyId,
                 'requirementId' => $requestId, 'opportunityId' => $deal->getId(),
-            ], $owner->getId(), $team);
+            ], $owner, $team);
             if ($this->fixtures->contains('RealEstateProperty', $propertyId) &&
                 $this->fixtures->contains('RealEstateRequest', $requestId)) {
                 $this->fixtures->register($deal);

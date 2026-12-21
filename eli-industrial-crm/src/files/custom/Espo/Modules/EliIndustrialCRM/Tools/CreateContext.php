@@ -22,6 +22,7 @@ final class CreateContext
         $sources = match ($target) {
             'Opportunity' => ['', 'Contact', 'Account', 'RealEstateRequest', 'RealEstateProperty'],
             'RealEstateRequest' => ['Contact', 'Account'],
+            'Meeting' => ['', 'RealEstateProperty'],
             default => [],
         };
         if (!in_array($scope, $sources, true) || ($scope !== '' && !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id))) {
@@ -30,6 +31,7 @@ final class CreateContext
         $this->requireCreate($target);
         $source = $scope === '' ? null : $this->records->read($scope, $id);
         if ($target === 'Opportunity') return $this->opportunity($source);
+        if ($target === 'Meeting') return $this->link('property', $source) + $this->link('assignedUser', $this->owner());
 
         $contact = $scope === 'Contact' ? $source : $this->soleContact($source);
         $account = $scope === 'Account' ? $source : $this->linked($source, 'account', 'Account');
@@ -78,6 +80,16 @@ final class CreateContext
         $eli = $this->entities->getEntityById('User', (string) $this->config->get('eliApproverId'));
         return $eli instanceof User && $eli->isActive() && $eli->isRegular() &&
             $this->acl->checkAssignmentPermission($eli) ? $eli : $this->user;
+    }
+
+    public function assignment(): array
+    {
+        $owner = $this->owner();
+        $team = $owner->get('defaultTeamId');
+        if (!$team || !in_array($team, $owner->getTeamIdList(), true)) {
+            throw new BadRequest('The assigned user needs a default CRM team.');
+        }
+        return [$owner->getId(), $team];
     }
 
     private function requireCreate(string $type): void

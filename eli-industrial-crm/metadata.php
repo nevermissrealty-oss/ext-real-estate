@@ -98,7 +98,8 @@ $existing = [
         'eliMissingCriteria' => $text + ['readOnly' => true],
     ],
     'Opportunity' => [
-        'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'required' => true, 'inlineEditDisabled' => true],
+        'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'default' => DealStage::TENANT,
+            'required' => true, 'inlineEditDisabled' => true],
         'eliStage' => ['type' => 'enum', 'options' => DealStage::STAGES, 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
             'inlineEditDisabled' => true],
         'eliListing' => $link('EliListing'),

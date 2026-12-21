@@ -9,6 +9,7 @@ use Espo\Modules\EliIndustrialCRM\Api\OpportunityPipelines;
 use Espo\Modules\EliIndustrialCRM\Tools\CreateContext;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
 use Espo\Modules\EliIndustrialCRM\Tools\PropertyLocation;
+use Espo\Modules\EliIndustrialCRM\Tools\Showings;
 
 if (PHP_SAPI !== 'cli' || $argc !== 2 || getenv('ELI_PRIVATE_FIXTURE') !== '1') {
     throw new RuntimeException('Use a disposable fixture.');
@@ -38,7 +39,7 @@ $factory = $app->getInjectableFactory();
 $matching = $factory->create(Matching::class);
 $context = $factory->create(CreateContext::class);
 $pdo = $entities->getPDO();
-$tables = ['account', 'contact', 'real_estate_request', 'real_estate_property', 'opportunity', 'eli_conversion'];
+$tables = ['account', 'contact', 'real_estate_request', 'real_estate_property', 'opportunity', 'eli_conversion', 'meeting'];
 $snapshot = static fn () => array_map(
     static fn ($table) => $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn(), $tables
 );
@@ -55,11 +56,21 @@ try {
     $request = $entities->createEntity('RealEstateRequest', ['name' => "FAKE Requirement $token", 'contactId' => $contact->getId(),
         'eliTransaction' => 'Lease', 'eliTowns' => 'Edison', 'eliMinSf' => 40000] + $owned, ['silent' => true]);
     $property = $entities->createEntity('RealEstateProperty', ['name' => "FAKE Property $token", 'addressCity' => 'Edison',
+        'addressStreet' => '10 FAKE Lease Way',
         'addressState' => 'NJ', 'status' => 'Available', 'eliOffering' => 'Lease', 'eliAvailableSf' => 65000] + $owned,
+        ['silent' => true, PropertyLocation::SAVE_OPTION => true]);
+    $lookalike = $entities->createEntity('RealEstateProperty', ['name' => "FAKE Property $token", 'addressCity' => 'Dayton',
+        'addressStreet' => '20 FAKE Sale Way', 'addressState' => 'NJ', 'status' => 'Available', 'eliOffering' => 'Sale',
+        'eliAvailableSf' => 10000, 'eliSaleTotal' => 1950000, 'eliSaleBasis' => 'USD total'] + $owned,
         ['silent' => true, PropertyLocation::SAVE_OPTION => true]);
     $requestId = $request->getId();
     $propertyId = $property->getId();
-    $check(in_array($propertyId, array_column($matching->find($requestId)['matches'], 'id'), true), 'Synthetic property matches.');
+    $results = $matching->find($requestId);
+    $matches = array_column($results['matches'], null, 'id');
+    $rejected = array_column($results['rejected'], null, 'id');
+    $check(($matches[$propertyId]['street'] ?? '') === '10 FAKE Lease Way' &&
+        ($rejected[$lookalike->getId()]['street'] ?? '') === '20 FAKE Sale Way',
+        'Same-name lease and sale records are distinguished by ID, location and fit.');
     $defaults = $matching->conversionDefaults($requestId, $propertyId)['attributes'];
     $check($defaults['requestId'] === $requestId && $defaults['propertyId'] === $propertyId &&
         $defaults['contactsIds'] === [$contact->getId()] && $defaults['accountId'] === $account->getId() &&
@@ -103,6 +114,13 @@ try {
     $check(in_array($dealId, array_column($data['deals'], 'id'), true) &&
         $entities->getRDBRepository('RealEstateRequest')->getRelation($request, 'opportunities')->where(['id' => $dealId])->count() === 1,
         'The linked opportunity appears on the board and the requirement relation.');
+    $showing = $factory->create(Showings::class)->create(['propertyId' => $propertyId, 'opportunityId' => $dealId,
+        'name' => "FAKE Showing $token", 'start' => '2028-01-04T15:00:00Z', 'end' => '2028-01-04T15:30:00Z']);
+    $meeting = $entities->getEntityById('Meeting', $showing['showingId']);
+    $check($meeting->get('assignedUserId') === $eli->getId() && $meeting->get('name') === "FAKE Showing $token" &&
+        $meeting->get('eliRequirementId') === $requestId && $meeting->get('eliOpportunityId') === $dealId &&
+        $entities->getRDBRepository('Meeting')->getRelation($meeting, 'contacts')->where(['id' => $contact->getId()])->count() === 1,
+        'Showing inherits its known requirement, contact, opportunity and assigned user.');
 } finally {
     $tx->rollback();
 }
