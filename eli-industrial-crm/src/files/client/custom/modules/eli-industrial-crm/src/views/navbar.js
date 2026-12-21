@@ -28,6 +28,8 @@ define(['views/site/navbar', 'eli-industrial-crm:views/not-found'], (Navbar, Not
         Import: 'file-import',
     };
     const hidden = /^(Case|KnowledgeBaseArticle)$/i;
+    const approverTabs = ['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'Task', 'Contact', 'Account',
+        'Lead', 'Meeting', 'Call', 'Calendar'];
 
     return class extends Navbar {
         getTabList() {
@@ -53,7 +55,10 @@ define(['views/site/navbar', 'eli-industrial-crm:views/not-found'], (Navbar, Not
                 });
             };
 
-            return filter(super.getTabList());
+            const tabs = filter(super.getTabList());
+            if (!this.eliIsApprover) return tabs;
+            const available = tabs.flatMap(tab => typeof tab === 'string' ? [tab] : (tab.itemList || []));
+            return [...tabs, ...approverTabs.filter(scope => !available.includes(scope) && this.tabsHelper.checkTabAccess(scope))];
         }
 
         prepareTabItemDefs(params, tab, index, vars) {
@@ -68,8 +73,15 @@ define(['views/site/navbar', 'eli-industrial-crm:views/not-found'], (Navbar, Not
         afterRender() {
             super.afterRender();
             this.element.classList.remove('eli-operations-allowed');
-            Espo.Ajax.getRequest('EliWorkspace/summary').then(summary => {
-                if (summary.canViewOperations) this.element?.classList.add('eli-operations-allowed');
+            this.eliWorkspaceStatus ??= Espo.Ajax.getRequest('EliWorkspace/summary');
+            this.eliWorkspaceStatus.then(async summary => {
+                if (!this.element?.isConnected) return;
+                if (summary.canViewOperations) this.element.classList.add('eli-operations-allowed');
+                if (!summary.approver || this.eliIsApprover) return;
+                this.eliIsApprover = true;
+                this.setupTabDefsList();
+                await this.reRender();
+                this.selectTab(this.currentTab);
             }).catch(() => {});
             this.element.classList.remove('eli-import-allowed');
             Espo.Ajax.getRequest('EliSpreadsheetImport', {}, {error: xhr => { xhr.errorIsHandled = true; }}).then(() => {

@@ -7,6 +7,7 @@ namespace Espo\Modules\EliIndustrialCRM\Tools;
 use Espo\Core\Utils\Config;
 use Espo\Core\Utils\Config\ConfigWriter;
 use Espo\Entities\Attachment;
+use Espo\Entities\User;
 use Espo\ORM\EntityManager;
 use RuntimeException;
 
@@ -46,6 +47,8 @@ final class Branding
         $this->writer->set('companyLogoId', $logo->getId());
         $this->writer->set('companyLogoName', $logo->getName());
         $this->writer->set('applicationName', 'Bussel Realty CRM');
+        $this->writer->set('authAnotherUserDisabled', true);
+        $this->ensureApproverNavigation();
         $this->writer->set('dateFormat', 'MM/DD/YYYY');
         $this->writer->set('timeFormat', 'hh:mm a');
         $front = ['EliQuickLog', 'EliWorkspace', 'EliAssistant', 'RealEstateProperty', 'RealEstateRequest',
@@ -61,5 +64,31 @@ final class Branding
             ['id' => 'eli-today', 'name' => 'EliToday', 'x' => 0, 'y' => 0, 'width' => 4, 'height' => 6],
         ]]]);
         $this->writer->save();
+    }
+
+    private function ensureApproverNavigation(): void
+    {
+        $eli = $this->entities->getEntityById('User', (string) $this->config->get('eliApproverId'));
+        $previous = (string) $this->config->get('eliApproverNavigationUserId');
+        $roleId = (string) $this->config->get('eliApproverNavigationRoleId');
+        $users = $this->entities->getRDBRepository('User');
+        $role = $roleId !== '' ? $this->entities->getEntityById('Role', $roleId) : null;
+        $enabled = $eli instanceof User && $eli->isRegular() && $eli->isActive();
+        if ($role && $previous !== '' && (!$enabled || $previous !== $eli->getId())) {
+            $old = $users->getById($previous);
+            if ($old) $users->getRelation($old, 'roles')->unrelate($role);
+            $this->writer->set('eliApproverNavigationUserId', null);
+        }
+        if (!$enabled) return;
+
+        // Lead and Call are opt-in scopes. Leave the rest of Eli's role and permissions alone.
+        $read = (object) ['read' => 'team', 'create' => 'no', 'edit' => 'no', 'delete' => 'no', 'stream' => 'no'];
+        $role ??= $this->entities->getNewEntity('Role');
+        $role->set(['name' => 'Eli CRM: approver Lead and Call navigation', 'data' => (object) ['Lead' => $read, 'Call' => $read]]);
+        $this->entities->saveEntity($role);
+        $roles = $users->getRelation($eli, 'roles');
+        if (!$roles->isRelated($role)) $roles->relate($role);
+        $this->writer->set('eliApproverNavigationRoleId', $role->getId());
+        $this->writer->set('eliApproverNavigationUserId', $eli->getId());
     }
 }
