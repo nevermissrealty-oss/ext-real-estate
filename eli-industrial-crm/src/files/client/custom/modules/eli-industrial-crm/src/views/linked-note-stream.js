@@ -19,7 +19,7 @@ define('eli-industrial-crm:views/linked-note-stream', ['views/stream/panel'], Pa
             button.onclick = async () => {
                 const draft = textarea.value;
                 const modal = await this.createView('eliLinkedNoteModal', 'views/modals/edit', {
-                    scope: 'EliNote', fullFormDisabled: true,
+                    scope: 'EliNote', layoutName: 'detail', fullFormDisabled: true,
                     attributes: {[relatedField + 'Id']: this.model.id, [relatedField + 'Name']: this.model.get('name'),
                         name: draft.trim().split(/\r?\n/)[0].slice(0, 120), body: draft},
                 });
@@ -43,7 +43,7 @@ define('eli-industrial-crm:views/linked-note-stream', ['views/stream/panel'], Pa
     async loadLinkedNotes(section, results) {
         try {
             const {list} = await Espo.Ajax.getRequest(`${this.model.entityType}/${this.model.id}/eliWorkingNotes`,
-                {select: 'name,body', maxSize: 10, orderBy: 'createdAt', order: 'desc'},
+                {select: 'name,body', maxSize: 10, orderBy: 'name', order: 'asc'},
                 {error: xhr => { xhr.errorIsHandled = true; }});
             if (!section.isConnected) return;
             results.replaceChildren();
