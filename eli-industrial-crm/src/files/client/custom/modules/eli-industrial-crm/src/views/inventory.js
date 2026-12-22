@@ -373,7 +373,10 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                     item.append(node('span', 'No photo', 'ei-photo ei-no-photo'));
                 }
                 const body = node('div', null, 'ei-row-body');
-                const title = button(address(row), () => this.select(row), 'ei-row-title');
+                const locationLabel = address(row);
+                const title = node('a', row.name || locationLabel, 'ei-row-title');
+                title.href = '#RealEstateProperty/view/' + encodeURIComponent(row.id);
+                if (row.name && row.name !== locationLabel) title.append(node('small', locationLabel, 'ei-row-address'));
                 const pricing = node('div', null, 'ei-price');
                 const amount = price(row);
                 pricing.append(node('span', amount, amount === 'Missing Price' ? 'ei-missing' : ''),
@@ -384,7 +387,9 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 details.href = '#RealEstateProperty/view/' + row.id;
                 pricing.append(details);
                 body.append(title, stats(row, true), pricing);
-                const location = node('span', rules.location(row) ? 'Pin #' + ++pin : 'No map location yet', 'ei-location');
+                const location = rules.location(row) ?
+                    button('Pin #' + ++pin, () => this.select(row), 'ei-location ei-row-pin') :
+                    node('span', 'No map location yet', 'ei-location');
                 if (row.eliGeocodeStatus && !rules.location(row)) {
                     location.title = 'Check the address or place the pin on the map.';
                 }
