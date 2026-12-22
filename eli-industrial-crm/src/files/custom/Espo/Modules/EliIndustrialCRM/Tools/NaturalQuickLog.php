@@ -50,10 +50,14 @@ final class NaturalQuickLog
             ($facts['property'] === '' && $facts['street'] === '' &&
                 preg_match('/\b(?i:about|showed|at)\s+(?:\p{Lu}[\p{L}-]+|\d+\s+\p{L}+)/u', $sentence));
         if ($uncertain || $relativeDate || $omittedName || $result['ambiguous']) {
-            $result = $this->language->parse($sentence, $today, AssistMode::HYDROGEN);
-            if (!isset($result['facts'])) return $result;
-            $facts = $result['facts'];
-            $links = $this->reviewLinks($facts);
+            $review = $this->language->parse($sentence, $today, AssistMode::HYDROGEN);
+            if (isset($review['facts'])) {
+                $result = $review;
+                $facts = $result['facts'];
+                $links = $this->reviewLinks($facts);
+            } elseif (!($review['reservationDenied'] ?? false)) {
+                return $review;
+            }
             foreach ($links as $kind => &$link) {
                 if ($link['choices'] && ($result['ambiguous'] || in_array($kind, $uncertain, true))) {
                     $link['selected'] = '';

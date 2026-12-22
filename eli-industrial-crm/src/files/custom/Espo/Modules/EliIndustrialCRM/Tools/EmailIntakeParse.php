@@ -22,7 +22,7 @@ final class EmailIntakeParse
         if (!$state['production'] || !$state['available'] || $state['dataTier'] !== 'paid') return;
         $senders = $this->allowlist->senders();
         if (!$senders) return;
-        $usage = new AssistUsage($this->entities, $approver);
+        $usage = new AssistUsage($this->entities, $approver, $this->config);
         $time = strtotime($now . ' UTC');
         $messages = $this->entities->getRDBRepository('EliIntakeMessage')->where([
             'inboxKey' => 'outlook:' . EmailIntakeFetch::owner($approver, (string) $this->config->get('cryptKey')),

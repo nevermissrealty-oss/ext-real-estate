@@ -190,7 +190,7 @@ namespace {
     putenv('ELI_AI_HYDROGEN_INPUT_PER_MILLION');
     putenv('ELI_AI_HYDROGEN_OUTPUT_PER_MILLION');
     $denial = null;
-    $check((new AssistUsage($entities, $user))->reserve('gemini', AssistMode::HYDROGEN, $denial) === null &&
+    $check((new AssistUsage($entities, $user, $config))->reserve('gemini', AssistMode::HYDROGEN, $denial) === null &&
         str_contains($denial ?? '', 'pricing is not configured'), 'Unpriced Hydrogen calls are denied before dispatch.');
 
     $eli = $entities->getRDBRepository('User')->where(['userName' => 'eli.fixture'])->findOne();
