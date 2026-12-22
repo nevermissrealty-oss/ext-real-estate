@@ -288,6 +288,10 @@
             "type": "varchar",
             "maxLength": 255
         },
+        "eliLoopNetEvidence": {
+            "type": "text",
+            "readOnly": true
+        },
         "eliMissingData": {
             "type": "text",
             "readOnly": true

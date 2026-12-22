@@ -1,0 +1,15 @@
+{
+    "fields": {
+        "property": "Property",
+        "status": "Status",
+        "payload": "Payload",
+        "stagedBy": "Staged By",
+        "stagedAt": "Staged At",
+        "decidedBy": "Decided By",
+        "decidedAt": "Decided At",
+        "applied": "Applied",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

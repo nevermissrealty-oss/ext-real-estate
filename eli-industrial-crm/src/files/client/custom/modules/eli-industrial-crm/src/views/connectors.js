@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/connectors', ['view'], View => {
+define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views/loopnet-client'], (View, loopnet) => {
     const icons = {
         gmail: 'fas fa-envelope', googlesheets: 'fas fa-table', googlecalendar: 'far fa-calendar-alt',
         microsoft_excel: 'fas fa-file-excel', outlook: 'fas fa-envelope-open',
@@ -61,7 +61,52 @@ define('eli-industrial-crm:views/connectors', ['view'], View => {
             Espo.Ajax.getRequest('EliWorkspace/summary').then(({canManageIntake}) => {
                 if (intake.isConnected && canManageIntake) intake.hidden = false;
             }).catch(() => {});
+            this.showLoopNet();
             this.refresh();
+        }
+
+        async showLoopNet() {
+            if (!await loopnet.access() || !this.cards.isConnected) return;
+            const panel = element('section', null, 'ec-card ln-card');
+            const status = element('p', 'Not connected.');
+            status.setAttribute('role', 'status');
+            const label = element('label', 'Chrome extension ID');
+            const input = element('input', null, 'form-control');
+            input.maxLength = 32;
+            input.autocomplete = 'off';
+            label.append(input);
+            const key = loopnet.storageKey(this.getUser().id);
+            input.value = localStorage.getItem(key) || '';
+            const verify = async allow => {
+                allowButton.disabled = true;
+                try {
+                    const result = await loopnet.call(input.value.trim(), {type: 'ping'});
+                    if (result.status !== 'ready') throw new Error('The extension did not respond.');
+                    if (allow) localStorage.setItem(key, input.value.trim());
+                    status.textContent = 'Connected';
+                    unlink.hidden = false;
+                } catch (error) {
+                    status.textContent = error.message;
+                } finally {
+                    allowButton.disabled = false;
+                }
+            };
+            const allowButton = button('Allow', () => verify(true));
+            const unlink = button('Disconnect', () => {
+                localStorage.removeItem(key);
+                status.textContent = 'Not connected.';
+                unlink.hidden = true;
+            });
+            unlink.hidden = true;
+            const open = element('a', 'Open enrichment queue', 'btn ec-button');
+            open.href = '#EliConnectors/loopnet';
+            const actions = element('div', null, 'ln-actions');
+            actions.append(allowButton, unlink, open);
+            panel.append(element('h2', 'LoopNet enrichment', 'h4'),
+                element('p', 'Allow an unpacked extension in this browser. Public lookups start only from the enrichment queue.'),
+                label, actions, status);
+            this.cards.before(panel);
+            if (input.value) await verify(false);
         }
 
         async showGoogleSignInStatus() {

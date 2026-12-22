@@ -90,6 +90,16 @@
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GeocodeProperties"
     },
     {
+        "route": "EliLoopNet/:operation",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\LoopNet"
+    },
+    {
+        "route": "EliLoopNet/:operation",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\LoopNet"
+    },
+    {
         "route": "EliSpreadsheetImport",
         "method": "get",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\SpreadsheetImport"

@@ -79,6 +79,7 @@ $existing = [
         'eliListingExpires' => $date,
         'eliSource' => $string,
         'eliLoopNetId' => $string,
+        'eliLoopNetEvidence' => $text + ['readOnly' => true],
         'eliMissingData' => $text + ['readOnly' => true],
     ],
     'RealEstateRequest' => [
@@ -208,6 +209,11 @@ $internal = [
     ],
     'EliIntakeCheckpoint' => [
         'pollKey' => $string, 'cursor' => $text, 'windowSince' => $string, 'windowStartedAt' => $dateTime,
+    ],
+    'EliLoopNetProposal' => [
+        'property' => $link('RealEstateProperty'), 'status' => $string, 'payload' => $text + ['dbType' => 'mediumtext'],
+        'stagedBy' => $link('User'), 'stagedAt' => $dateTime, 'decidedBy' => $link('User'), 'decidedAt' => $dateTime,
+        'applied' => ['type' => 'jsonArray'],
     ],
     'EliIntakeAllowlist' => [
         'stateKey' => $string, 'senders' => ['type' => 'jsonArray'],
@@ -352,6 +358,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'EliIntakeMessage') {
         $definition['indexes']['eliIntakeParse'] = ['columns' => ['inboxKey', 'parsedAt', 'fetchedAt']];
     }
+    if ($scope === 'EliLoopNetProposal') {
+        $definition['indexes']['eliLoopNetPending'] = ['columns' => ['status', 'propertyId', 'deleted']];
+    }
     if ($scope === 'Task') {
         $definition['fields']['parent'] = ['entityList' => ['__APPEND__', 'RealEstateProperty', 'RealEstateRequest']];
     }
@@ -435,7 +444,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
                 'Overview' => ['name', 'address', 'type', 'eliOffering', 'status', 'eliMatchCount'],
                 'People' => ['account', 'contacts'],
                 'Industrial specifications' => ['eliAvailableSf', 'eliBuildingSf', 'eliDivisibility', 'eliDivisibleMin',
-                    'eliDivisibleMax', ...array_keys($specs)],
+                    'eliDivisibleMax', ...array_keys($specs), 'eliLoopNetEvidence'],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
                     'eliSaleBasis', 'eliTaxCam', 'eliTaxCamBasis', 'eliListingExpires', 'eliAvailableOn', 'eliLeaseTerms', 'eliCallBroker'],
                 'Geocoding' => ['eliGeocodeStatus', 'eliGeocodeSource', 'eliGeocodedAt'],

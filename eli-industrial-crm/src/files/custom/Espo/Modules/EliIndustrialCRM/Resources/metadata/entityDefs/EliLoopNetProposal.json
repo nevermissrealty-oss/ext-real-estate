@@ -1,0 +1,79 @@
+{
+    "fields": {
+        "property": {
+            "type": "link",
+            "entity": "RealEstateProperty"
+        },
+        "status": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "payload": {
+            "type": "text",
+            "dbType": "mediumtext"
+        },
+        "stagedBy": {
+            "type": "link",
+            "entity": "User"
+        },
+        "stagedAt": {
+            "type": "datetime"
+        },
+        "decidedBy": {
+            "type": "link",
+            "entity": "User"
+        },
+        "decidedAt": {
+            "type": "datetime"
+        },
+        "applied": {
+            "type": "jsonArray"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "property": {
+            "type": "belongsTo",
+            "entity": "RealEstateProperty"
+        },
+        "stagedBy": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "decidedBy": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliLoopNetPending": {
+            "columns": [
+                "status",
+                "propertyId",
+                "deleted"
+            ]
+        }
+    }
+}

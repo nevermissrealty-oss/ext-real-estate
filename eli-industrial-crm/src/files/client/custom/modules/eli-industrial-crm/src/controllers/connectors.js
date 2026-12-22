@@ -10,5 +10,9 @@ define('eli-industrial-crm:controllers/connectors', ['controller'], Controller =
         actionIntake() {
             this.main('eli-industrial-crm:views/intake-settings', {}, view => view.render());
         }
+
+        actionLoopnet(options) {
+            this.main('eli-industrial-crm:views/loopnet', {propertyId: options?.id}, view => view.render());
+        }
     };
 });
