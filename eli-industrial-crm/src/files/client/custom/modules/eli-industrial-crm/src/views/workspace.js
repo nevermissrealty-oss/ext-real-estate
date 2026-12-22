@@ -1415,6 +1415,23 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     return;
                 }
                 const attrs = result.attributes;
+                if (result.needsParty) {
+                    create.hidden = true;
+                    this.matchPartyPicker(feedback, attrs.requestName, (party, label) => {
+                        if (party.type === 'Contact') attrs.contactName = label;
+                        else attrs.accountName = label;
+                        showForm(attrs, party);
+                    }, close);
+                    return;
+                }
+                showForm(attrs);
+            }, true, feedback);
+            const close = () => {
+                feedback.replaceChildren();
+                create.hidden = false;
+                create.focus();
+            };
+            const showForm = (attrs, party) => {
                 const form = element('form', null, 'eli-card');
                 form.append(element('h4', 'New opportunity'));
                 const name = this.field(form, 'Name');
@@ -1431,18 +1448,14 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 error.setAttribute('role', 'alert');
                 const save = element('button', 'Save opportunity', 'btn btn-primary');
                 save.type = 'submit';
-                const cancel = this.button('Cancel', () => {
-                    form.remove();
-                    create.hidden = false;
-                    create.focus();
-                });
+                const cancel = this.button('Cancel', close);
                 form.onsubmit = async event => {
                     event.preventDefault();
                     if (save.disabled) return;
                     save.disabled = cancel.disabled = true;
                     error.textContent = '';
                     try {
-                        openDeal(await this.post('convert', {requirementId, propertyId, name: name.value.trim()}));
+                        openDeal(await this.post('convert', {requirementId, propertyId, name: name.value.trim(), party}));
                     } catch (failure) {
                         error.textContent = this.errorMessage(failure);
                         save.disabled = cancel.disabled = false;
@@ -1452,9 +1465,55 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 feedback.replaceChildren(form);
                 create.hidden = true;
                 name.focus();
-            }, true, feedback);
+            };
             card.querySelector('.eli-match-header').append(create);
             card.append(feedback);
+        }
+
+        matchPartyPicker(output, requirementName, next, cancel) {
+            const panel = element('section', null, 'eli-card');
+            panel.append(element('h4', 'Link a Contact or Company'),
+                element('p', 'Choose an exact record or enter a new name. The link is saved with the opportunity.'));
+            const scope = this.field(panel, 'Record type', 'select');
+            for (const [label, value] of [['Contact', 'Contact'], ['Company', 'Account']]) scope.add(new Option(label, value));
+            const search = this.field(panel, 'Search existing records');
+            search.value = requirementName || '';
+            const list = this.field(panel, 'Existing record', 'select');
+            const name = this.field(panel, 'Or create a new record with this exact name');
+            name.maxLength = 100;
+            const caches = new Map();
+            let generation = 0;
+            const load = async () => {
+                const turn = ++generation;
+                const type = scope.value;
+                list.replaceChildren(new Option('Choose a record', ''));
+                try {
+                    if (!caches.has(type)) caches.set(type, await this.get('choices', {scope: type}));
+                    if (turn !== generation) return;
+                    const query = search.value.trim().toLowerCase();
+                    for (const row of caches.get(type)) {
+                        const label = [row.name, row.company].filter(Boolean).join(' · ');
+                        if (!query || label.toLowerCase().includes(query)) list.add(new Option(label, row.id));
+                    }
+                } catch (error) {
+                    if (turn === generation) status.textContent = this.errorMessage(error);
+                }
+            };
+            const status = element('p');
+            status.setAttribute('role', 'alert');
+            scope.onchange = search.oninput = load;
+            panel.append(status, this.button('Confirm and continue', () => {
+                const id = list.value;
+                const text = name.value.trim();
+                if (Boolean(id) === Boolean(text)) {
+                    status.textContent = 'Choose one existing record or enter one exact new name.';
+                    return;
+                }
+                next({type: scope.value, id, name: text}, id ? list.selectedOptions[0].textContent : text);
+            }, true), this.button('Cancel', cancel));
+            output.replaceChildren(panel);
+            load();
+            search.focus();
         }
 
         matchCard(match) {

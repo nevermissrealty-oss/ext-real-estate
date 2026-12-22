@@ -4,6 +4,7 @@
         "eliPropertyCount": "Property Count",
         "eliPrimaryContactCount": "Primary Contact Count",
         "eliContactCompleteness": "Contact Completeness",
+        "eliRequirements": "Requirements",
         "billingAddressCity": "Town"
     },
     "labels": {

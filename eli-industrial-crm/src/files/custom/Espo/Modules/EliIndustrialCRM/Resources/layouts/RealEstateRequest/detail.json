@@ -1,0 +1,136 @@
+[
+    {
+        "label": "Overview",
+        "rows": [
+            [
+                {
+                    "name": "eliCompany"
+                },
+                {
+                    "name": "contact"
+                }
+            ],
+            [
+                {
+                    "name": "name"
+                },
+                {
+                    "name": "eliTransaction"
+                }
+            ],
+            [
+                {
+                    "name": "propertyType"
+                },
+                {
+                    "name": "status"
+                }
+            ],
+            [
+                {
+                    "name": "eliMatchCount"
+                }
+            ]
+        ]
+    },
+    {
+        "label": "Matching criteria",
+        "rows": [
+            [
+                {
+                    "name": "eliTowns"
+                },
+                {
+                    "name": "eliMinSf"
+                }
+            ],
+            [
+                {
+                    "name": "eliMaxSf"
+                },
+                {
+                    "name": "eliClearHeight"
+                }
+            ],
+            [
+                {
+                    "name": "eliDocks"
+                },
+                {
+                    "name": "eliDriveIns"
+                }
+            ],
+            [
+                {
+                    "name": "eliSprinkler"
+                },
+                {
+                    "name": "eliPowerAmps"
+                }
+            ],
+            [
+                {
+                    "name": "eliOfficePercent"
+                },
+                {
+                    "name": "eliParking"
+                }
+            ],
+            [
+                {
+                    "name": "eliTrailerParking"
+                },
+                {
+                    "name": "eliYard"
+                }
+            ],
+            [
+                {
+                    "name": "eliRail"
+                },
+                {
+                    "name": "eliPreferences"
+                }
+            ],
+            [
+                {
+                    "name": "eliBudget"
+                },
+                {
+                    "name": "eliBudgetBasis"
+                }
+            ],
+            [
+                {
+                    "name": "eliBudgetHard"
+                },
+                {
+                    "name": "eliBudgetNotes"
+                }
+            ],
+            [
+                {
+                    "name": "eliTiming"
+                }
+            ]
+        ]
+    },
+    {
+        "label": "Record information",
+        "rows": [
+            [
+                {
+                    "name": "assignedUser"
+                },
+                {
+                    "name": "teams"
+                }
+            ],
+            [
+                {
+                    "name": "eliMissingCriteria"
+                }
+            ]
+        ]
+    }
+]

@@ -2,6 +2,11 @@
     "relationshipPanels": {
         "opportunities": {
             "createHandler": "eli-industrial-crm:handlers\/create-context"
+        },
+        "eliRequirements": {
+            "link": "eliRequirements",
+            "select": false,
+            "createHandler": "eli-industrial-crm:handlers\/create-context"
         }
     },
     "viewSetupHandlers": {

@@ -142,7 +142,8 @@ final class Workspace implements Action
                 'inquiry' => $this->approvals->submit($input),
                 'showing' => $this->showings->create($input),
                 'decision' => $this->approvals->decide($input),
-                'convert' => $this->matching->convert($this->id($input, 'requirementId'), $this->id($input, 'propertyId'), $input['name'] ?? null),
+                'convert' => $this->matching->convert($this->id($input, 'requirementId'), $this->id($input, 'propertyId'),
+                    $input['name'] ?? null, $input['party'] ?? null),
                 'seed' => $this->fixtures->seed(),
                 'cleanup' => $this->cleanup($input),
                 'lease-preview' => $this->leasePreview->preview($input['csv'] ?? null),
@@ -183,7 +184,7 @@ final class Workspace implements Action
 
     private function choices(?string $scope): array
     {
-        if (!in_array($scope, ['RealEstateRequest', 'RealEstateProperty', 'EliListing', 'Contact', 'Opportunity', 'EliLease'], true)) {
+        if (!in_array($scope, ['RealEstateRequest', 'RealEstateProperty', 'EliListing', 'Contact', 'Account', 'Opportunity', 'EliLease'], true)) {
             throw new BadRequest('Unknown record picker.');
         }
         $this->records->requireFields($scope, ['name']);

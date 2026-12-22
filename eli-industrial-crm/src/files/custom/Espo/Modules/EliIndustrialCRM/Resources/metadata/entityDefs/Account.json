@@ -39,5 +39,12 @@
         "phoneNumber": {
             "view": "eli-industrial-crm:views\/fields\/phone"
         }
+    },
+    "links": {
+        "eliRequirements": {
+            "type": "hasMany",
+            "entity": "RealEstateRequest",
+            "foreign": "eliCompany"
+        }
     }
 }

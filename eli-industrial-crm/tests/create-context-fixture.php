@@ -127,6 +127,32 @@ try {
         ->where(['id' => $dealId])->findOne();
     $check(($onBoard[$dealId] ?? null) === 'Property matching' && $onRequirement?->get('eliStage') === 'Property matching',
         'The linked opportunity appears in the Property matching board column and on the Requirement panel.');
+    $unlinked = $entities->createEntity('RealEstateRequest', ['name' => "FAKE Wayne $token",
+        'eliTransaction' => 'Lease', 'eliTowns' => 'Edison', 'eliMinSf' => 40000] + $owned);
+    $check($matching->conversionDefaults($unlinked->getId(), $propertyId)['needsParty'] &&
+        !$entities->getEntityById('RealEstateRequest', $unlinked->getId())->get('contactId'),
+        'Opening and abandoning an unlinked matcher review does not change the requirement.');
+    $unblocked = $matching->convert($unlinked->getId(), $propertyId, "FAKE Wayne deal $token",
+        (object) ['type' => 'Contact', 'id' => $contact->getId()]);
+    $check($entities->getEntityById('RealEstateRequest', $unlinked->getId())->get('contactId') === $contact->getId() &&
+        $entities->getEntityById('Opportunity', $unblocked['id'])->get('eliStage') === 'Property matching',
+        'Confirming the contact saves the link and matcher opportunity.');
+    $companyDefaults = $context->defaults('RealEstateRequest', 'Account', $account->getId());
+    $check($companyDefaults['contactId'] === $contact->getId() && $companyDefaults['eliCompanyId'] === $account->getId(),
+        'Company requirement prefills its sole contact and company.');
+    $smart = $entities->createEntity('Account', ['name' => "FAKE Smart Logistics $token"] + $owned);
+    $elaine = $entities->createEntity('Contact', ['lastName' => "FAKE Elaine $token"] + $owned);
+    $elaineDefaults = $context->defaults('RealEstateRequest', 'Contact', $elaine->getId());
+    $check($elaineDefaults['contactId'] === $elaine->getId() && !isset($elaineDefaults['eliCompanyId']),
+        'A contact name does not imply a company.');
+    $elaineRequest = $entities->createEntity('RealEstateRequest',
+        ['eliCompanyId' => $smart->getId(), 'eliMinSf' => 15000, 'eliMaxSf' => 18000, 'eliTowns' => 'Edison',
+            'eliTransaction' => 'Lease'] + $elaineDefaults + $owned, ['api' => true]);
+    $savedReq = $entities->getEntityById('RealEstateRequest', $elaineRequest->getId());
+    $check($savedReq->get('eliMinSf') === 15000 && $savedReq->get('eliMaxSf') === 18000 &&
+        $savedReq->get('eliCompanyId') === $smart->getId() &&
+        $entities->getEntityById('Contact', $elaine->getId())->get('accountId') === $smart->getId(),
+        'Explicit company selection saves the criteria and fills the contact’s blank company.');
     $showing = $factory->create(Showings::class)->create(['propertyId' => $propertyId, 'opportunityId' => $dealId,
         'name' => "FAKE Showing $token", 'start' => '2028-01-04T15:00:00Z', 'end' => '2028-01-04T15:30:00Z']);
     $meeting = $entities->getEntityById('Meeting', $showing['showingId']);

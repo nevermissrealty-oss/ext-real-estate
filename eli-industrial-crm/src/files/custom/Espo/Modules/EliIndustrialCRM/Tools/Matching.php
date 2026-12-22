@@ -79,23 +79,26 @@ final class Matching
         }
         $values = $this->context->opportunity($request, $property);
         $values['eliStage'] = DealStage::MATCHING;
-        if (!isset($values['accountId']) && !isset($values['contactId'])) {
-            throw new BadRequest('Link a readable Contact or Company to the requirement first.');
-        }
         foreach (['name', 'request', 'property', 'eliPipeline', 'eliStage', 'assignedUser', 'teams',
             ...(isset($values['accountId']) ? ['account'] : []), ...(isset($values['contactId']) ? ['contacts'] : [])] as $field) {
             if (!$this->acl->checkField('Opportunity', $field, 'edit')) throw new Forbidden();
         }
-        return ['attributes' => $values];
+        return ['attributes' => $values, 'needsParty' => !isset($values['accountId']) && !isset($values['contactId'])];
     }
 
-    public function convert(string $requestId, string $propertyId, mixed $name = null): array
+    public function convert(string $requestId, string $propertyId, mixed $name = null, ?object $party = null): array
     {
-        return $this->entities->getTransactionManager()->run(function () use ($requestId, $propertyId, $name): array {
+        return $this->entities->getTransactionManager()->run(function () use ($requestId, $propertyId, $name, $party): array {
             $request = $this->locked('RealEstateRequest', $requestId);
             $property = $this->locked('RealEstateProperty', $propertyId);
             $context = $this->conversionContext($request, $property);
             if (isset($context['id'])) return $context;
+            if ($context['needsParty']) {
+                $this->context->linkRequirementParty($request, $party);
+                $context = $this->conversionContext($request, $property);
+            } elseif ($party !== null) {
+                throw new Conflict('This requirement was linked while the form was open. Reopen the opportunity form.');
+            }
             $key = "$requestId:$propertyId";
             $prior = $this->entities->getRDBRepository('EliConversion')->where(['conversionKey' => $key])->findOne();
             if ($prior) {

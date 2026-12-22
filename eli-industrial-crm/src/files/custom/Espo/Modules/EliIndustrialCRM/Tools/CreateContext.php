@@ -75,6 +75,40 @@ final class CreateContext
         ];
     }
 
+    public function linkRequirementParty(Entity $request, ?object $party): void
+    {
+        $type = $party->type ?? '';
+        $field = match ($type) {
+            'Contact' => 'contact',
+            'Account' => 'eliCompany',
+            default => throw new BadRequest('Choose a contact or company to link to this requirement.'),
+        };
+        if (!$this->acl->checkEntityEdit($request) || !$this->acl->checkField('RealEstateRequest', $field, 'edit') ||
+            !$this->acl->checkScope($type, 'read')) throw new Forbidden();
+        if ($request->get($field . 'Id')) throw new BadRequest('This requirement already has a link. Review it on the requirement first.');
+        $id = $party->id ?? '';
+        if ($id !== '') {
+            if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id)) throw new BadRequest('Choose a valid record.');
+            $entity = $this->records->read($type, $id);
+        } else {
+            $text = $party->name ?? null;
+            if (!is_string($text) || trim($text) === '' || mb_strlen($text) > 100) throw new BadRequest('Enter the exact new record name.');
+            $attribute = $type === 'Contact' ? 'lastName' : 'name';
+            $this->requireCreate($type);
+            foreach ([$attribute, 'assignedUser', 'teams'] as $key) {
+                if (!$this->acl->checkField($type, $key, 'edit')) throw new Forbidden();
+            }
+            [$owner, $team] = $this->assignment();
+            $entity = $this->records->save($type, [$attribute => trim($text)], $owner, $team);
+        }
+        $request->set($field . 'Id', $entity->getId());
+        if ($type === 'Contact' && !$request->get('eliCompanyId') &&
+            $this->acl->checkField('RealEstateRequest', 'eliCompany', 'edit')) {
+            $request->set('eliCompanyId', $this->linked($entity, 'account', 'Account')?->getId());
+        }
+        $this->entities->saveEntity($request);
+    }
+
     public function owner(): User
     {
         $eli = $this->entities->getEntityById('User', (string) $this->config->get('eliApproverId'));

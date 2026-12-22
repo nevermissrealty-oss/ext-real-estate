@@ -85,7 +85,7 @@ $existing = [
     'RealEstateRequest' => [
         'eliMatchCount' => $matchCount,
         'eliTransaction' => $enum('Buy', 'Lease'),
-        'eliCompany' => $link('Account'),
+        'eliCompany' => $link('Account') + ['createButton' => true],
         'eliMinSf' => $number(),
         'eliMaxSf' => $number(),
         'eliTowns' => $string,
@@ -311,6 +311,14 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $links['eliShowings'] = ['type' => 'hasMany', 'entity' => 'Meeting', 'foreign' => 'eliOpportunity'];
         $labels['eliShowings'] = 'Showing history';
     }
+    if ($scope === 'RealEstateRequest') {
+        $fields['contact'] = ['createButton' => true];
+        $links['eliCompany']['foreign'] = 'eliRequirements';
+    }
+    if ($scope === 'Account') {
+        $links['eliRequirements'] = ['type' => 'hasMany', 'entity' => 'RealEstateRequest', 'foreign' => 'eliCompany'];
+        $labels['eliRequirements'] = 'Requirements';
+    }
     if ($scope === 'Meeting') {
         $links['eliOpportunity']['foreign'] = 'eliShowings';
         $links['eliProperties'] = ['type' => 'hasMany', 'entity' => 'RealEstateProperty',
@@ -459,7 +467,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
                 'Geocoding' => ['eliGeocodeStatus', 'eliGeocodeSource', 'eliGeocodedAt'],
             ],
             'RealEstateRequest' => [
-                'Overview' => ['name', 'eliTransaction', 'propertyType', 'status', 'eliCompany', 'contact', 'eliMatchCount'],
+                'Overview' => ['eliCompany', 'contact', 'name', 'eliTransaction', 'propertyType', 'status', 'eliMatchCount'],
                 'Matching criteria' => ['eliTowns', 'eliMinSf', 'eliMaxSf', ...array_keys($specs),
                     'eliPreferences', 'eliBudget', 'eliBudgetBasis', 'eliBudgetHard', 'eliBudgetNotes', 'eliTiming'],
             ],
@@ -537,6 +545,8 @@ $layoutLocation['Opportunity']['kanban'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['Opportunity']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['RealEstateProperty']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $write('layouts/Contact/relationships', ['eliQuickActivities', 'opportunities', 'requestsPrimary', 'targetLists']);
+$write('layouts/Account/relationships', ['contacts', 'opportunities', 'eliRequirements', 'cases', 'documents', 'targetLists']);
+$layoutLocation['Account']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $quickList = [
     ['name' => 'name', 'link' => true], ['name' => 'loggedOn'], ['name' => 'contact'],
     ['name' => 'property'], ['name' => 'interestStatus'],
@@ -641,6 +651,7 @@ $contactLabels['links']['requestsPrimary'] = 'Requirements';
 $write('i18n/en_US/Contact', $contactLabels);
 $write('metadata/clientDefs/Account', ['relationshipPanels' => [
     'opportunities' => ['createHandler' => $relatedCreate],
+    'eliRequirements' => ['link' => 'eliRequirements', 'select' => false, 'createHandler' => $relatedCreate],
 ]]);
 $write('metadata/clientDefs/Home', ['controller' => 'eli-industrial-crm:controllers/opening']);
 $write('metadata/scopes/EliQuickLog', ['tab' => true, 'module' => 'EliIndustrialCRM']);

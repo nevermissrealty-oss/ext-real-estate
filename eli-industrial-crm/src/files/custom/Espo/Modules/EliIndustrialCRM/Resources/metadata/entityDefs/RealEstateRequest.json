@@ -20,7 +20,8 @@
         },
         "eliCompany": {
             "type": "link",
-            "entity": "Account"
+            "entity": "Account",
+            "createButton": true
         },
         "eliMinSf": {
             "type": "int",
@@ -159,6 +160,9 @@
             "type": "text",
             "readOnly": true
         },
+        "contact": {
+            "createButton": true
+        },
         "type": {
             "default": null
         },
@@ -173,7 +177,8 @@
     "links": {
         "eliCompany": {
             "type": "belongsTo",
-            "entity": "Account"
+            "entity": "Account",
+            "foreign": "eliRequirements"
         },
         "eliQuickActivities": {
             "type": "hasMany",
