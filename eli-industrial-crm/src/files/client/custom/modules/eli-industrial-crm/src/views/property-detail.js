@@ -3,7 +3,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
     const sections = [
         ['Overview', 'Overview'], ['People', 'People'], ['Specs', 'Industrial specifications'],
         ['Pricing', 'Pricing and terms'], ['Map', 'Geocoding'], ['Record Info', 'Record information'],
-        ['Stream', 'stream'], ['Quick Log', 'eliQuickActivities'], ['Listings', 'eliListings'],
+        ['Stream', 'stream'], ['Quick Log', 'eliQuickActivities'], ['Working notes', 'eliWorkingNotes'], ['Listings', 'eliListings'],
         ['Leases', 'eliLeases'], ['Opportunities', 'opportunities'], ['Showings', 'eliRecordShowings'], ['Documents', 'documents'],
         ['Activities', 'activities'], ['History', 'history'], ['Tasks', 'tasks'],
     ];

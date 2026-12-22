@@ -114,6 +114,7 @@ final class Workspace implements Action
                 'company-counts' => $this->companyCounts(),
                 'showings' => $this->showings->list(),
                 'record-showings' => $this->showings->forRecord($request->getQueryParam('scope') ?? '', $id),
+                'contact-properties' => $this->showings->contactProperties($id),
                 'queue' => $this->approvals->queue(),
                 'meeting-properties' => $this->meetingProperties->overview($id, $request->getQueryParam('q')),
                 'property-meetings' => $this->meetingProperties->propertyMeetings($id),

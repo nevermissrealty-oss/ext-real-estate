@@ -29,6 +29,11 @@
             "type": "hasMany",
             "entity": "EliQuickActivity",
             "foreign": "contact"
+        },
+        "eliWorkingNotes": {
+            "type": "hasMany",
+            "entity": "EliNote",
+            "foreign": "contact"
         }
     }
 }

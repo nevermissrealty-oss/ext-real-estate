@@ -170,6 +170,7 @@ $custom = [
         'submissionKey' => $string + ['readOnly' => true, 'layoutDetailDisabled' => true, 'layoutListDisabled' => true],
     ],
     'EliNote' => [
+        'contact' => $link('Contact'),
         'property' => $link('RealEstateProperty') + ['required' => true],
         'body' => $text + ['required' => true],
     ],
@@ -336,6 +337,13 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $links['eliQuickActivities'] = ['type' => 'hasMany', 'entity' => 'EliQuickActivity',
             'foreign' => match ($scope) {'Contact' => 'contact', 'Opportunity' => 'opportunity', 'RealEstateRequest' => 'requirement', default => 'property'}];
     }
+    if (in_array($scope, ['Contact', 'RealEstateProperty'], true)) {
+        $links['eliWorkingNotes'] = ['type' => 'hasMany', 'entity' => 'EliNote',
+            'foreign' => $scope === 'Contact' ? 'contact' : 'property'];
+    }
+    if ($scope === 'EliNote') {
+        $links['contact']['foreign'] = $links['property']['foreign'] = 'eliWorkingNotes';
+    }
     if ($scope === 'EliQuickActivity') {
         $links['requirement']['foreign'] = $links['opportunity']['foreign'] = $links['contact']['foreign'] = $links['property']['foreign'] = 'eliQuickActivities';
     }
@@ -386,6 +394,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     $write("metadata/entityDefs/$scope", $definition);
     $translation = ['fields' => $labels];
+    if (isset($links['eliWorkingNotes'])) $translation['links']['eliWorkingNotes'] = 'Working notes';
     if ($isPublicRecord) {
         $recordLabel = ['EliListing' => 'Listing', 'EliLease' => 'Lease', 'EliNote' => 'Working Note', 'EliQuickActivity' => 'Logged Activity'][$scope];
         $translation['labels'] = ["Create $scope" => "Create $recordLabel"];
@@ -540,11 +549,11 @@ $layoutLocation['RealEstateRequest']['relationships'] = ['module' => 'EliIndustr
 foreach (['RealEstateRequest', 'RealEstateProperty'] as $streamScope) {
     $write('metadata/scopes/' . $streamScope, ['stream' => true]);
 }
-$write('layouts/RealEstateProperty/relationships', ['eliQuickActivities', 'eliListings', 'eliLeases', 'opportunities', 'documents']);
+$write('layouts/RealEstateProperty/relationships', ['eliQuickActivities', 'eliWorkingNotes', 'eliListings', 'eliLeases', 'opportunities', 'documents']);
 $layoutLocation['Opportunity']['kanban'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['Opportunity']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['RealEstateProperty']['relationships'] = ['module' => 'EliIndustrialCRM'];
-$write('layouts/Contact/relationships', ['eliQuickActivities', 'opportunities', 'requestsPrimary', 'targetLists']);
+$write('layouts/Contact/relationships', ['eliQuickActivities', 'eliWorkingNotes', 'opportunities', 'requestsPrimary', 'targetLists']);
 $write('layouts/Account/relationships', ['contacts', 'opportunities', 'eliRequirements', 'cases', 'documents', 'targetLists']);
 $layoutLocation['Account']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $quickList = [

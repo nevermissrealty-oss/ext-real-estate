@@ -332,6 +332,12 @@
         }
     },
     "links": {
+        "eliMeetings": {
+            "type": "hasMany",
+            "entity": "Meeting",
+            "relationName": "eliMeetingProperty",
+            "foreign": "eliProperties"
+        },
         "eliListings": {
             "type": "hasMany",
             "entity": "EliListing",
@@ -347,11 +353,10 @@
             "entity": "EliQuickActivity",
             "foreign": "property"
         },
-        "eliMeetings": {
+        "eliWorkingNotes": {
             "type": "hasMany",
-            "entity": "Meeting",
-            "relationName": "eliMeetingProperty",
-            "foreign": "eliProperties"
+            "entity": "EliNote",
+            "foreign": "property"
         }
     },
     "indexes": {

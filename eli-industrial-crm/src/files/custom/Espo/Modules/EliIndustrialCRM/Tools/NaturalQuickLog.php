@@ -74,7 +74,7 @@ final class NaturalQuickLog
         foreach (self::SCOPES as $kind => $scope) {
             $query = $facts[$kind];
             if ($kind === 'contact' && $query === '') $query = $facts['company'];
-            if ($kind === 'property' && $facts['change'] === 'listing') $query = $facts['street'] ?: $query;
+            if ($kind === 'property') $query = $facts['street'] ?: $query;
             $choices = $query !== '' && $this->acl->checkScope($scope, 'read') ? $this->manual->search($kind, $query, wholeTokens: true) : [];
             $certain = count($choices) === 1 && $this->exact($query, $choices[0]);
             $links[$kind] = ['query' => $query, 'choices' => $choices,

@@ -1,5 +1,9 @@
 {
     "fields": {
+        "contact": {
+            "type": "link",
+            "entity": "Contact"
+        },
         "property": {
             "type": "link",
             "entity": "RealEstateProperty",
@@ -30,9 +34,15 @@
             "relationName": "entityTeam",
             "layoutRelationshipsDisabled": true
         },
+        "contact": {
+            "type": "belongsTo",
+            "entity": "Contact",
+            "foreign": "eliWorkingNotes"
+        },
         "property": {
             "type": "belongsTo",
-            "entity": "RealEstateProperty"
+            "entity": "RealEstateProperty",
+            "foreign": "eliWorkingNotes"
         },
         "assignedUser": {
             "type": "belongsTo",

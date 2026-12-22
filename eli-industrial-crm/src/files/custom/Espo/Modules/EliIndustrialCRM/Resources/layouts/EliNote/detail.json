@@ -1,0 +1,31 @@
+[
+    {
+        "label": "Overview",
+        "rows": [
+            [
+                {
+                    "name": "contact"
+                },
+                {
+                    "name": "property"
+                }
+            ],
+            [
+                {
+                    "name": "body"
+                },
+                {
+                    "name": "name"
+                }
+            ],
+            [
+                {
+                    "name": "assignedUser"
+                },
+                {
+                    "name": "teams"
+                }
+            ]
+        ]
+    }
+]

@@ -39,7 +39,7 @@ $factory = $app->getInjectableFactory();
 $matching = $factory->create(Matching::class);
 $context = $factory->create(CreateContext::class);
 $pdo = $entities->getPDO();
-$tables = ['account', 'contact', 'real_estate_request', 'real_estate_property', 'opportunity', 'eli_conversion', 'meeting'];
+$tables = ['account', 'contact', 'real_estate_request', 'real_estate_property', 'opportunity', 'eli_conversion', 'meeting', 'eli_note', 'note'];
 $snapshot = static fn () => array_map(
     static fn ($table) => $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn(), $tables
 );
@@ -172,6 +172,16 @@ try {
         $check($row['status'] === 'Held' && $row['outcome'] === 'FAKE fit review' &&
             $row['people'][0]['id'] === $contact->getId(), 'Held showing reloads on ' . $scope . '.');
     }
+    $properties = array_column($showings->contactProperties($contact->getId()), null, 'id');
+    $check(in_array('Showing', $properties[$propertyId]['links'], true) && in_array('Opportunity', $properties[$propertyId]['links'], true),
+        'Contact property results combine related showings and opportunities without duplicating the property.');
+    $note = $entities->createEntity('EliNote', ['name' => "FAKE Note $token", 'body' => 'FAKE talked about Division',
+        'contactId' => $contact->getId(), 'propertyId' => $propertyId] + $owned);
+    $streams = $entities->getRDBRepository('Note')->where(['relatedType' => 'EliNote', 'relatedId' => $note->getId()])->find();
+    $parents = [];
+    foreach ($streams as $row) $parents[$row->get('parentType')] = $row->get('parentId');
+    $check(($parents['Contact'] ?? null) === $contact->getId() && ($parents['RealEstateProperty'] ?? null) === $propertyId,
+        'A single Working Note is visible in both record streams.');
 } finally {
     $tx->rollback();
 }

@@ -1,5 +1,6 @@
 {
     "fields": {
+        "contact": "Contact",
         "property": "Property",
         "body": "Body",
         "name": "Name",

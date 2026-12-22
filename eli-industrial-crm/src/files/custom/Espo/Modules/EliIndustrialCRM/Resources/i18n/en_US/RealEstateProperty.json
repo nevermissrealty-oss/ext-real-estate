@@ -45,6 +45,7 @@
         "account": "Company"
     },
     "links": {
+        "eliWorkingNotes": "Working notes",
         "account": "Company",
         "eliListings": "Listings",
         "eliLeases": "Leases",
