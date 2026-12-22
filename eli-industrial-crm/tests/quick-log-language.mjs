@@ -84,6 +84,22 @@ const create = (p, original, fields = {}) => ({key: p.key, proof: p.proof, unres
 await tool('preview', {original: '  ', today}, {status: 400});
 const bare = await preview('Called');
 await tool('save', create(bare, 'Called'), {status: 400});
+const intentional = await tool('save', create(bare, 'Called', {notes: 'Logged a private follow-up reminder.',
+    confirmUnlinked: true}));
+assert.equal(intentional.contactId, null);
+assert.equal(intentional.propertyId, null);
+await tool('undo', intentional);
+await tool('save', create(await preview('Called'), 'Called', {contactId, notes: ' '}), {status: 400});
+for (const linked of [{contactId}, {propertyId}]) {
+    const one = await request(workspace + 'quick-log-save', {date: today, notes: 'FAKE manual single link',
+        submissionKey: linked.contactId ? 'quick-log-contact-only' : 'quick-log-property-only', ...linked}, {server: offline});
+    assert.equal(one.contactId || one.propertyId, linked.contactId || linked.propertyId);
+    await tool('undo', one);
+}
+await request(workspace + 'quick-log-save', {date: today, notes: 'FAKE no link',
+    submissionKey: 'quick-log-no-link'}, {server: offline, status: 400});
+await request(workspace + 'quick-log-save', {date: today, notes: ' ', contactId,
+    submissionKey: 'quick-log-no-notes'}, {server: offline, status: 400});
 await tool('save', create(ambiguous, 'Called FAKE Broker Contact'), {status: 400});
 const resolved = await tool('save', create(ambiguous, 'Called FAKE Broker Contact', {contactId}));
 assert.equal(resolved.contactId, contactId);

@@ -314,14 +314,12 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
 
         async save() {
             if (this.saving) return;
-            for (const kind of ['contact', 'property']) {
-                if (!this[kind].value) {
-                    this.feedback.textContent = 'Select or create a ' + names[kind] + ' first.';
-                    this[kind].search.focus();
-                    return;
-                }
-            }
             const {date, notes, communicationType, interestStatus, opportunityId, requirementId, followUp} = this.form.elements;
+            if ((!this.contact.value && !this.property.value) || !notes.value.trim()) {
+                this.feedback.textContent = 'Add who or what this was about before saving.';
+                (!notes.value.trim() ? notes : this.contact.search).focus();
+                return;
+            }
             if (this.checkingLinks) {
                 this.feedback.textContent = 'Wait for the related records to load, then save.';
                 return;
@@ -340,7 +338,7 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             try {
                 const result = await Espo.Ajax.postRequest(api + 'save', {date: date.value, notes: notes.value,
                     communicationType: communicationType.value, interestStatus: interestStatus.value,
-                    contactId: this.contact.value.id, propertyId: this.property.value.id, submissionKey: this.key,
+                    contactId: this.contact.value?.id ?? '', propertyId: this.property.value?.id ?? '', submissionKey: this.key,
                     opportunityId: opportunityId.value === '__none' ? '' : opportunityId.value,
                     requirementId: requirementId.value === '__none' ? '' : requirementId.value, followUp: followUp.value});
                 this.reset();

@@ -142,10 +142,7 @@ final class NaturalQuickLog
         if (empty($input['contactId']) && empty($input['propertyId'])) {
             throw new BadRequest('Add who or what this was about before saving.');
         }
-        if (!preg_match('/^[a-zA-Z0-9_-]+$/D', $key) ||
-            !$this->linked($input, 'contact', 'Contact') || !$this->linked($input, 'property', self::PROPERTY)) {
-            throw new BadRequest('Choose a contact and property.');
-        }
+        if (!preg_match('/^[a-zA-Z0-9_-]+$/D', $key)) throw new BadRequest('Open a new manual Quick Log form.');
         $fields = array_intersect_key($input, array_flip(['date', 'interestStatus', 'notes', 'contactId',
             'propertyId', 'opportunityId', 'requirementId', 'followUp']));
         $fields['type'] = $input['communicationType'] ?? 'Showing';
@@ -330,7 +327,8 @@ final class NaturalQuickLog
             ], $effects);
         }
         $notes = $this->text($input, 'notes', 10000);
-        if (!$contact && !$company && !$property && !$opportunity && !$requirement) {
+        if ((!$contact && !$company && !$property && !$opportunity && !$requirement &&
+            ($input['confirmUnlinked'] ?? false) !== true) || trim($notes) === '') {
             throw new BadRequest('Add who or what this was about before saving.');
         }
         if ($create && ($input['task'] ?? false) === true) {

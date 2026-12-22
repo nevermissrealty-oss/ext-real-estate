@@ -357,8 +357,10 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             selectors.property.onchange = () => refreshLinks(false, true);
             opportunity.onchange = () => refreshLinks(false, true);
             this.output.replaceChildren(form);
-            const save = button(saved ? 'Save changes' : 'Save activity', () => form.requestSubmit(), true);
-            form.append(save, button('Cancel', () => saved ? this.success(saved) : this.output.replaceChildren()));
+            const save = button(saved ? 'Save changes' : 'Save activity', null, true);
+            const unlinked = button('Save without linking', null);
+            save.type = unlinked.type = 'submit';
+            form.append(save, unlinked, button('Cancel', () => saved ? this.success(saved) : this.output.replaceChildren()));
             refreshLinks(true);
             form.onsubmit = event => {
                 event.preventDefault();
@@ -396,11 +398,16 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                         return;
                     }
                 }
-                if (![data.contactId, data.companyId, data.propertyId, data.opportunityId, data.requirementId,
-                    data.newContact, data.newCompany, data.newProperty, data.requirement].some(Boolean)) {
+                const linked = [data.contactId, data.companyId, data.propertyId, data.opportunityId, data.requirementId,
+                    data.newContact, data.newCompany, data.newProperty, data.requirement].some(Boolean);
+                if (!data.notes.trim() || (!linked && event.submitter !== unlinked)) {
                     error.textContent = contextMessage;
-                    selectors.contact.focus();
+                    if (!data.notes.trim()) notes.focus();
                     return;
+                }
+                if (!linked) {
+                    if (!window.confirm('Save this note without linking it to a CRM record?')) return;
+                    data.confirmUnlinked = true;
                 }
                 this.run(save, async () => {
                     let result;
