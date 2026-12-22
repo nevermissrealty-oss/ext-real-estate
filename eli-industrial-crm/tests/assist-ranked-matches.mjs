@@ -17,8 +17,8 @@ async function api(path, body) {
     assert.equal(result.status, 200, `${path}: ${result.headers.get('X-Status-Reason')}`);
     return result.json();
 }
-const ask = async question => {
-    const response = await api('EliWorkspace/assistant-ai', {question});
+const ask = async (question, requirementId) => {
+    const response = await api('EliWorkspace/assistant-ai', {question, requirementId});
     assert.equal(response.available, true, 'Matcher lookup must also work with AI disabled.');
     return response.answer;
 };
@@ -36,24 +36,34 @@ async function add(fields, scope = 'RealEstateRequest') {
 }
 
 try {
-    const lee = await add({name: `FAKE Lee & Associates ${unique}`, ...criteria});
+    const companyName = `Lee & Associates ${unique}`;
+    const company = await add({name: companyName}, 'Account');
+    const lee = await add({name: `FAKE Industrial Warehouse ${unique}`, eliCompanyId: company.id, ...criteria});
     const sparse = await add({name: `FAKE Unverified Sprinkler ${unique}`, type: 'Warehouse',
         status: 'Available', eliOffering: 'Lease', addressCity: 'Eli Demo Town', eliAvailableSf: 24000,
         eliClearHeight: 30, eliDocks: 3, eliAskingRent: 1, eliRentBasis: 'USD/SF/year'}, 'RealEstateProperty');
     const matcher = await api('EliWorkspace/matches?id=' + lee.id);
     assert.ok(matcher.matches.length >= 3, 'Seed synthetic warehouse inventory before running the test.');
-    const exact = await ask('Show the top 3 matches for Lee & Associates with criterion reasons');
+    const exact = await ask(`Show the top 3 matches for ${companyName} with criterion reasons`);
     assert.equal(exact.kind, 'rankedMatches');
     assert.equal(exact.source.id, lee.id);
     assert.equal(exact.total, matcher.matches.length);
     assert.deepEqual(exact.matches, matcher.matches.slice(0, 3));
     assert.ok(exact.matches.every(row => row.passed.length && !row.failed.length && !row.missing.length));
     assert.ok(exact.matches.find(row => row.id === sparse.id)?.unverified.includes('Sprinkler'));
+    for (const question of [`Top 3 Lee ${unique} matches why`, `Top 3 matches for ${companyName} and why`,
+        `Compare matches for ${companyName}`, `Best matches for ${lee.name}`]) {
+        assert.deepEqual((await ask(question)).matches, exact.matches);
+    }
+    const count = await ask(`How many matches does ${companyName} have?`);
+    assert.equal(count.countOnly, true);
+    assert.equal(count.total, matcher.matches.length);
+    assert.deepEqual(count.matches, []);
     console.log('PASS: exact Lee prompt returns three matcher-ranked rows with literal reasons and unverified specs.');
 
-    assert.equal((await ask('Show the best matches for Lee & Associates')).matches.length, 3);
-    assert.deepEqual((await ask('List top 2 matches for Lee & Associates')).matches, matcher.matches.slice(0, 2));
-    assert.deepEqual((await ask('List top 100 matches for Lee & Associates')).matches, matcher.matches.slice(0, 100));
+    assert.equal((await ask(`Show the best matches for ${companyName}`)).matches.length, 3);
+    assert.deepEqual((await ask(`List top 2 matches for ${companyName}`)).matches, matcher.matches.slice(0, 2));
+    assert.deepEqual((await ask(`List top 100 matches for ${companyName}`)).matches, matcher.matches.slice(0, 3));
     console.log('PASS: default and explicit counts.');
 
     const empty = await add({name: `FAKE Empty Criteria ${unique}`, eliTransaction: 'Lease', eliBudgetHard: true});
@@ -65,20 +75,26 @@ try {
     assert.deepEqual(noFit.matches, []);
     assert.equal(noFit.total, 0);
     assert.equal(noFit.rejected, undefined);
+    assert.ok(noFit.closest.failed.length || noFit.closest.missing.length);
+    assert.ok(Number.isInteger(noFit.nearMissCount));
     console.log('PASS: incomplete criteria and no eligible matcher data return no properties.');
 
     const absent = await ask(`Top 3 matches for FAKE Unknown ${unique}`);
     assert.equal(absent.kind, 'clarify');
     assert.deepEqual(absent.records, []);
-    await add({name: `FAKE Lee & Associates Second ${unique}`, ...criteria});
-    const ambiguous = await ask('Show the top 3 matches for Lee & Associates with criterion reasons');
+    await add({name: `FAKE Second Warehouse ${unique}`, eliCompanyId: company.id, ...criteria});
+    const ambiguous = await ask(`Show the top 3 matches for ${companyName} with criterion reasons`);
     assert.equal(ambiguous.kind, 'clarify');
     assert.equal(ambiguous.needsRequirement, true);
     assert.equal(ambiguous.records.length, 2);
     assert.ok(ambiguous.records.every(row => row.scope === 'RealEstateRequest'));
+    assert.deepEqual((await ask(`Top 3 Lee ${unique} matches why`, lee.id)).matches, exact.matches);
+    const tooLong = await api('EliWorkspace/assistant-ai', {question: 'x'.repeat(2000)});
+    assert.equal(tooLong.reviewFailed, true);
+    assert.match(tooLong.message, /300 characters/);
     console.log('PASS: absent and ambiguous requirement names ask for clarification.');
 } finally {
-    for (const path of created) {
+    for (const path of created.reverse()) {
         const response = await fetch(base + path, {method: 'DELETE',
             headers: {'Espo-Authorization': Buffer.from(`admin:${adminPassword}`).toString('base64')}});
         assert.equal(response.status, 200, `Clean up synthetic record ${path}.`);

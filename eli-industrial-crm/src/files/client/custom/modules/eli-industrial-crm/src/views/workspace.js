@@ -93,9 +93,9 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             return this.workspaceRequest(Espo.Ajax.getRequest('EliWorkspace/' + path, query, {timeout: 12000}));
         }
 
-        post(path, body) {
+        post(path, body, options = {}) {
             return this.workspaceRequest(Espo.Ajax.postRequest('EliWorkspace/' + path, body,
-                {timeout: path === 'assistant-ai' ? 65000 : path === 'assistant-preview' ? 50000 : 12000}));
+                {timeout: path === 'assistant-ai' ? 65000 : path === 'assistant-preview' ? 50000 : 12000, ...options}));
         }
 
         async workspaceRequest(request) {
@@ -451,15 +451,15 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 respond: async (text, topic, reply) => {
                     output.replaceChildren();
                     let response = null;
-                    const ranked = /^(?:(?:show(?: me)?|list|find|give me|what are) )?(?:the )?(?:top|best)(?: \d+)? matches\b/i.test(text);
+                    const ranked = /^(?:(?:show(?: me)?|list|find|give me|what are|which are) )?(?:the )?(?:top|best)\b|^how many\b|^(?:find|show(?: me)?|compare|list)\s+(?:the\s+)?(?:matches|properties|warehouses)\s+(?:for|against)\b/i.test(text);
                     if (!topic && (aiAvailable || ranked || /^(?:explain )?why\b/i.test(text))) {
                         try {
                             response = await this.post('assistant-ai', {
-                                question: text, propertyId: property.value,
+                                question: text,
                                 explain: /\b(why|failed|explain)\b/i.test(text),
-                            });
+                            }, {timeout: 18000});
                         } catch {
-                            reply.replaceChildren(element('p', 'The CRM could not complete the review. Your question is still here.'));
+                            reply.replaceChildren(element('p', 'The review failed or timed out. Your question is still here. Press Ask to retry.'));
                             return false;
                         }
                     }
@@ -471,16 +471,28 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     if (response?.available) {
                         this.renderAiEvidence(reply, response.answer);
                         if (response.answer.needsRequirement) {
-                            requirement.parentElement.hidden = false;
-                            reply.append(requirement.parentElement, this.button(ranked ? 'Show matches' : 'Compare property', async () => {
-                                if (!requirement.value) throw new Error('Choose a requirement.');
-                                const compared = await this.post('assistant-ai', {question: text, requirementId: requirement.value});
-                                const picker = requirement.parentElement;
-                                context.append(picker);
-                                reply.replaceChildren();
-                                if (compared.available) this.renderAiEvidence(reply, compared.answer);
-                                else reply.append(element('p', compared.message));
-                            }));
+                            const picker = this.field(reply, 'Requirement', 'select');
+                            picker.replaceChildren(...[...requirement.options].map(option => new Option(option.text, option.value)));
+                            picker.value = '';
+                            const status = element('p');
+                            status.setAttribute('role', 'status');
+                            reply.append(this.button(ranked ? 'Show matches' : 'Compare property', async () => {
+                                if (!picker.value) throw new Error('Choose a requirement.');
+                                status.textContent = 'Checking the CRM…';
+                                const id = picker.value;
+                                try {
+                                    const compared = await this.post('assistant-ai', {question: text, requirementId: id}, {timeout: 18000});
+                                    if (!reply.isConnected || picker.value !== id) return;
+                                    if (compared.available) {
+                                        reply.replaceChildren();
+                                        this.renderAiEvidence(reply, compared.answer);
+                                    } else {
+                                        status.textContent = compared.message;
+                                    }
+                                } catch {
+                                    status.textContent = 'The review failed or timed out. Retry the selected requirement.';
+                                }
+                            }), status);
                             return false;
                         }
                     } else {
@@ -597,6 +609,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             const route = this.button('↑', async () => {
                 const text = question.value.trim();
                 if (!text) throw new Error('Enter a request first.');
+                if (Array.from(text).length > 300) throw new Error('Use 300 characters or fewer, then retry.');
                 await send(text);
             }, true);
             route.setAttribute('aria-label', settings.verb);
@@ -623,7 +636,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             actions.append(element('span', settings.hint, 'eli-assist-search-hint'), route);
             composer.append(question, actions);
             const bottom = element('div', null, 'eli-assist-bottom');
-            bottom.append(composer, element('p', settings.footer));
+            bottom.append(composer, element('p', settings.footer + ' Questions: 300 characters max.'));
             parent.classList.add('eli-assist-conversation');
             parent.append(card, starters, conversation, bottom);
         }
@@ -634,6 +647,9 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 anchor.href = `#${record.scope}/view/${record.id}`;
                 return anchor;
             };
+            if (answer.kind === 'rankedMatches' && answer.countOnly) {
+                output.append(element('p', `${answer.total} eligible properties.`));
+            }
             if (answer.source) output.append(link(answer.source));
             if (answer.message) output.append(element('p', answer.message));
             if (answer.kind === 'emailSearch') {
@@ -651,11 +667,18 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 output.append(element('h3', 'CRM matcher results'));
                 if (answer.missingCriteria.length) {
                     output.append(element('p', 'Cannot rank matches: ' + answer.missingCriteria.join(' ')));
-                } else if (!answer.matches.length) {
+                } else if (!answer.total && !answer.countOnly) {
                     output.append(element('p', 'The CRM matcher found no eligible properties for this requirement.'));
-                } else {
+                } else if (!answer.countOnly) {
                     output.append(element('p', `Showing ${answer.matches.length} of ${answer.total} eligible properties in matcher order.`));
                 }
+                if (answer.closest) {
+                    const closest = element('p', 'Closest result: ');
+                    closest.append(link({...answer.closest, scope: 'RealEstateProperty'}),
+                        ' — ' + [...answer.closest.failed, ...answer.closest.missing].join(' '));
+                    output.append(closest);
+                }
+                output.append(element('p', `${answer.nearMissCount} near misses (one criterion failed or unverified).`));
                 if (answer.missingSpecCount) {
                     output.append(element('p', `${answer.missingSpecCount} excluded with unverified required criteria.`));
                 }

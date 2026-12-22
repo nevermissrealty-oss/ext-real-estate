@@ -96,13 +96,20 @@ final class AssistTools
         return match ($tool) {
             'search' => $this->lookup($args),
             'geocode' => $this->geocode($args['query'] ?? ''),
-            'match' => $this->match($args, $context, !$action),
+            'match' => $this->matchTool($args, $context, $action),
             'history' => $this->history($args),
             'leases' => $this->leaseDates(min(24, $args['months'] ?? 8)),
             'missing' => $this->missing($args),
             'tasks' => $this->assistant->ask(['kind' => 'tasks']),
             'email_search' => $this->inbox->search($args, $context['question']),
         };
+    }
+
+    private function matchTool(array $args, array $context, bool $action): array
+    {
+        $answer = $this->match($args, $context, !$action);
+        return !$action && $answer['kind'] === 'matches' && !isset($answer['verdict']) ?
+            $this->formatRankedMatches($answer, 3) : $answer;
     }
 
     private function match(array $args, array $context, bool $preferPopulatedDuplicate): array
@@ -315,13 +322,23 @@ final class AssistTools
     public function diagnostic(array $input): ?array
     {
         $question = trim((string) ($input['question'] ?? ''));
-        if (preg_match('/^(?:(?:show(?: me)?|list|find|give me|what are) )?(?:the )?(?:top|best)(?: (\d+))? matches\b(.*)$/iu',
+        $selected = $input['requirementId'] ?? '';
+        if (preg_match('/^how many (?:eligible )?matches (?:does|did) (.+?) (?:have|get)[?.!]*$/iu', $question, $parts) ||
+            preg_match('/^how many (?:(?:eligible )?(?:properties|warehouses) (?:match|fit)|(?:eligible )?matches(?: are there)?)(?:\s+(?:for|against))?\s*(.*?)[?.!]*$/iu',
             $question, $parts)) {
-            $detail = preg_replace('/\s+with (?:criterion(?:-level)? |matching )?reasons[?.!]*$/iu', '', rtrim($parts[2]));
-            $query = preg_replace('/^(?:for|against)\s+/iu', '', trim($detail, " \t?.!"));
-            $limit = $parts[1] === '' ? 3 : (int) $parts[1];
-
-            return $this->rankedMatches($query, $input['requirementId'] ?? '', max(1, $limit));
+            return $this->rankedMatches($parts[1], $selected, 0);
+        }
+        if (preg_match('/^(?:(?:show(?: me)?|list|find|give me|what are|which are) )?(?:the )?(?:top|best)(?: (\d+))?\s+(.+)$/iu',
+            $question, $parts)) {
+            $detail = preg_replace('/(?:[\s,;—-]+(?:and )?why|\s+with (?:criterion(?:-level)? |matching )?reasons)[?.!]*$/iu', '', $parts[2]);
+            $detail = trim($detail, " \t?.!");
+            $query = preg_replace('/^(?:matches|properties|warehouses)(?:\s+(?:for|against))?(?:\s+|$)|\s+(?:matches|properties|warehouses)$/iu', '', $detail);
+            $query = preg_replace('/^(?:for|against)\s+/iu', '', trim($query));
+            return $this->rankedMatches(trim($query), $selected, min(3, max(1, (int) ($parts[1] ?: 3))));
+        }
+        if (preg_match('/^(?:find|show(?: me)?|compare|list)\s+(?:the\s+)?(?:matches|properties|warehouses)\s+(?:for|against)\s+(.+?)[?.!]*$/iu',
+            $question, $parts)) {
+            return $this->rankedMatches($parts[1], $selected, 3);
         }
         if (preg_match('/^why (?:is|was) (.+?) (?:not (?:geocoded|on the map)|missing (?:a )?(?:map )?pin)[?.]*$/iu', $question, $parts)) {
             return $this->geocode(trim($parts[1]), $input['geocodePropertyId'] ?? '');
@@ -342,10 +359,25 @@ final class AssistTools
     {
         $answer = $this->match(['query' => $query], ['requirementId' => $selected], false);
         if ($answer['kind'] !== 'matches') return $answer;
+        return $this->formatRankedMatches($answer, $limit);
+    }
 
+    private function formatRankedMatches(array $answer, int $limit): array
+    {
         $answer['kind'] = 'rankedMatches';
+        $answer['countOnly'] = $limit === 0;
         $answer['matches'] = array_slice($answer['matches'], 0, $limit);
         $answer['missingSpecCount'] = count(array_filter($answer['rejected'], static fn (array $row) => $row['missing']));
+        $near = array_values(array_filter($answer['rejected'], static fn (array $row) =>
+            count($row['missing']) + count($row['failed']) === 1 && $row['passed']));
+        $answer['nearMissCount'] = count($near);
+        if (!$answer['total'] && !$answer['missingCriteria'] && $answer['rejected']) {
+            $rejected = $answer['rejected'];
+            usort($rejected, static fn (array $a, array $b) =>
+                [!empty($a['missing']), count($a['failed']) + count($a['missing']), -count($a['passed'])] <=>
+                [!empty($b['missing']), count($b['failed']) + count($b['missing']), -count($b['passed'])]);
+            $answer['closest'] = array_intersect_key($rejected[0], array_flip(['id', 'name', 'failed', 'missing']));
+        }
         unset($answer['rejected']);
         return $answer;
     }

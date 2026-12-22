@@ -30,7 +30,9 @@ PROMPT;
     {
         $offline = ['available' => false, 'message' => 'AI is offline. Direct CRM search, matching and confirmation previews still work.'];
         $question = $input['question'] ?? null;
-        if (!is_string($question) || trim($question) === '' || mb_strlen($question) > 300) return $offline;
+        if (!is_string($question) || trim($question) === '') return $offline;
+        if (mb_strlen($question) > 300) return ['available' => false, 'reviewFailed' => true,
+            'message' => 'Use 300 characters or fewer, then retry.'];
         $action = ($input['mode'] ?? '') === 'action';
         $email = !$action && AssistInboxSearch::requested($question);
         $diagnostic = null;
@@ -106,7 +108,8 @@ PROMPT;
                     'The AI provider could not complete the review.';
                 return ['available' => false, 'reviewFailed' => true, 'message' => $message . ' Your question is still here.'];
             }
-            return $offline;
+            return ['available' => false, 'reviewFailed' => true,
+                'message' => 'The review could not finish. Your question is still here. Press Ask to retry.'];
         } finally {
             if ($usage) {
                 try {
