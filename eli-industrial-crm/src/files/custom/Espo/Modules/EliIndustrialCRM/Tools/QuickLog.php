@@ -78,10 +78,11 @@ final class QuickLog
         $role = $this->option($input, 'role', self::ROLES);
         $newCompany = ($input['newCompany'] ?? false) === true;
         return $this->entities->getTransactionManager()->run(function () use ($input, $first, $last, $role, $newCompany): array {
+            $confirmed = (array) ($input['confirmDuplicates'] ?? []);
             if ($newCompany) {
                 $this->requireAccess('Account', 'create', ['name']);
                 $name = $this->text($input, 'companyName', 150, true);
-                $this->records->warnDuplicate('Account', ['name' => $name], $input['confirmDuplicates']['Account'] ?? false);
+                $this->records->warnDuplicate('Account', ['name' => $name], $confirmed['Account'] ?? false);
                 $company = $this->records->save('Account', ['name' => $name], options: ['silent' => true]);
                 $this->registerDemo($company);
             } else {
@@ -91,7 +92,7 @@ final class QuickLog
             $values = [
                 'firstName' => $first, 'lastName' => $last, 'accountId' => $company->getId(), 'eliRole' => $role,
             ];
-            $this->records->warnDuplicate('Contact', $values, $input['confirmDuplicates']['Contact'] ?? false);
+            $this->records->warnDuplicate('Contact', $values, $confirmed['Contact'] ?? false);
             $contact = $this->records->save('Contact', $values, options: ['silent' => true]);
             $this->entities->getRDBRepository('Contact')->getRelation($contact, 'accounts')->relateById($company->getId());
             $this->registerDemo($contact);
@@ -103,6 +104,7 @@ final class QuickLog
     {
         $this->requireAccess('RealEstateProperty', 'create', ['name', 'address']);
         return $this->entities->getTransactionManager()->run(function () use ($input): array {
+            $confirmed = (array) ($input['confirmDuplicates'] ?? []);
             $values = [
                 'name' => $this->text($input, 'name', 150, true),
                 'addressStreet' => $this->text($input, 'street', 250, true),
@@ -110,8 +112,7 @@ final class QuickLog
                 'addressState' => $this->text($input, 'state', 50, true),
                 'status' => null, 'type' => null, 'eliOffering' => null,
             ];
-            $this->records->warnDuplicate('RealEstateProperty', $values,
-                $input['confirmDuplicates']['RealEstateProperty'] ?? false);
+            $this->records->warnDuplicate('RealEstateProperty', $values, $confirmed['RealEstateProperty'] ?? false);
             $property = $this->records->save('RealEstateProperty', $values, options: ['silent' => true]);
             $this->registerDemo($property);
             return $this->choice($property);

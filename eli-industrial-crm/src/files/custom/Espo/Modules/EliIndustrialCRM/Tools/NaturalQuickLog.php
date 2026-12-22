@@ -243,6 +243,7 @@ final class NaturalQuickLog
 
     private function values(array $input, array &$effects, bool $create): array
     {
+        $confirmed = (array) ($input['confirmDuplicates'] ?? []);
         $date = $this->date($input, 'date', true);
         $type = $this->option($input, 'type', self::TYPES);
         $interest = $this->option($input, 'interest', self::INTEREST);
@@ -258,7 +259,7 @@ final class NaturalQuickLog
         if ($create && is_array($input['newCompany'] ?? null)) {
             $name = trim($this->text($input['newCompany'], 'name', 150));
             if ($company || $name === '') throw new BadRequest('Enter a name for the new company or select an existing company.');
-            $company = $this->createdEffect('Account', ['name' => $name], $effects, $input['confirmDuplicates']['Account'] ?? false);
+            $company = $this->createdEffect('Account', ['name' => $name], $effects, $confirmed['Account'] ?? false);
         }
         if ($create && !$contact && is_array($input['newContact'] ?? null)) {
             $new = $input['newContact'];
@@ -267,7 +268,7 @@ final class NaturalQuickLog
             $contact = $this->createdEffect('Contact', ['firstName' => $this->text($new, 'firstName', 100),
                 'lastName' => $last, 'accountId' => $company?->getId(),
                 'eliRole' => $this->option($new, 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])], $effects,
-                $input['confirmDuplicates']['Contact'] ?? false);
+                $confirmed['Contact'] ?? false);
             if ($company) {
                 $this->entities->getRDBRepository('Contact')->getRelation($contact, 'accounts')->relateById($company->getId());
             }
@@ -298,7 +299,7 @@ final class NaturalQuickLog
             }
             if ($values['addressState'] === null) throw new BadRequest('Enter the state for the new property.');
             $property = $this->createdEffect(self::PROPERTY, $values, $effects,
-                $input['confirmDuplicates'][self::PROPERTY] ?? false);
+                $confirmed[self::PROPERTY] ?? false);
         }
         if ($create && !empty($input['status'])) {
             if (!$property || !in_array($input['status'], ['Leased', 'Off Market'], true)) {
