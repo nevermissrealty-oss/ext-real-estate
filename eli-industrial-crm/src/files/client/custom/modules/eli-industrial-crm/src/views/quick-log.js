@@ -1,6 +1,7 @@
 define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/quick-log-language',
-    'eli-industrial-crm:views/quick-log-requirement', 'eli-industrial-crm:views/meeting-start'],
-    (View, Language, requirementSearch, startMeeting) => {
+    'eli-industrial-crm:views/quick-log-requirement', 'eli-industrial-crm:views/meeting-start',
+    'eli-industrial-crm:views/duplicate-warning'],
+    (View, Language, requirementSearch, startMeeting, confirmDuplicates) => {
     const api = 'EliWorkspace/quick-log-';
     const labels = {contact: 'Customer company / customer name', property: 'Property shown', company: 'Company'};
     const names = {contact: 'customer', property: 'property', company: 'company'};
@@ -265,7 +266,8 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
                 editor.append(...fields.map(([label]) => label), companyBox);
                 if (this.getAcl().checkScope('Account', 'create')) editor.append(addCompany, companyName);
             } else {
-                fields = [field('Property name', 'name'), field('Street address', 'street'), field('City', 'city')];
+                fields = [field('Property name', 'name'), field('Street address', 'street'), field('City', 'city'),
+                    field('State', 'state')];
                 editor.append(...fields.map(([label]) => label));
             }
 
@@ -291,14 +293,18 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
                         feedback.textContent = data.newCompany ? 'Enter the new company name.' : 'Select an existing company or create a new one.';
                         return;
                     }
-                } else if (!data.name || !data.street || !data.city) {
-                    feedback.textContent = 'Enter the property name, street address, and city.';
+                } else if (!data.name || !data.street || !data.city || !data.state) {
+                    feedback.textContent = 'Enter the property name, street address, city, and state.';
                     return;
                 }
                 commit.disabled = cancel.disabled = true;
                 feedback.textContent = 'Saving…';
                 try {
-                    picker.select(await Espo.Ajax.postRequest(api + kind, data));
+                    const record = await confirmDuplicates(confirmed => Espo.Ajax.postRequest(api + kind,
+                        {...data, confirmDuplicates: confirmed}, {error: xhr => { xhr.errorIsHandled = true; }}));
+                    feedback.textContent = '';
+                    if (!record) return;
+                    picker.select(record);
                     this.feedback.textContent = (kind === 'contact' ? 'Customer' : 'Property') + ' created and selected.';
                 } catch {
                     feedback.textContent = 'Could not create the ' + names[kind] + '. Check the fields and try again.';

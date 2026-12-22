@@ -99,7 +99,9 @@ final class CreateContext
                 if (!$this->acl->checkField($type, $key, 'edit')) throw new Forbidden();
             }
             [$owner, $team] = $this->assignment();
-            $entity = $this->records->save($type, [$attribute => trim($text)], $owner, $team);
+            $values = [$attribute => trim($text)];
+            $this->records->warnDuplicate($type, $values, $party->confirmDuplicate ?? false);
+            $entity = $this->records->save($type, $values, $owner, $team);
         }
         $request->set($field . 'Id', $entity->getId());
         if ($type === 'Contact' && !$request->get('eliCompanyId') &&

@@ -10,6 +10,8 @@ use Espo\Core\Exceptions\Conflict;
 use Espo\Core\Exceptions\Forbidden;
 use Espo\Core\Utils\Config;
 use Espo\Entities\User;
+use Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\ContactIdentity;
+use Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\PropertyAddress;
 use Espo\ORM\Entity;
 use Espo\ORM\EntityManager;
 use PDOException;
@@ -319,9 +321,10 @@ final class SpreadsheetImport
             $changes = [];
             $version = null;
             $targetName = null;
-            if ($record && $this->acl->checkEntityRead($record) && $this->acl->checkEntityEdit($record)) {
+            $visibleTarget = $record && $this->acl->checkEntityRead($record) ? $record->getId() : null;
+            if ($visibleTarget && $this->acl->checkField($scope, 'name')) $targetName = $record->get('name');
+            if ($visibleTarget && $this->acl->checkEntityEdit($record)) {
                 $version = $this->journal->fingerprint($this->journal->row($scope, $target, $lock));
-                $targetName = $this->acl->checkField($scope, 'name') ? $record->get('name') : null;
                 foreach (array_intersect_key($values, $mapped) as $field => $after) {
                     // These values live in shared tables. Preserve them and all links during updates.
                     if (in_array($field, ['emailAddress', 'phoneNumber'], true)) continue;
@@ -355,7 +358,7 @@ final class SpreadsheetImport
                 $selectedUpdates[$target] = true;
             }
             $rows[] = compact('line', 'values', 'links', 'linkedNames', 'errors', 'warnings', 'duplicate',
-                'action', 'target', 'targetName', 'version', 'changes');
+                'action', 'target', 'targetName', 'visibleTarget', 'version', 'changes');
         }
         if ($lock) $this->records->team();
         $digest = hash('sha256', $contents);
@@ -395,12 +398,12 @@ final class SpreadsheetImport
         if ($email !== '') $keys[] = 'email:' . $email;
         if (strlen($phone) >= 7) $keys[] = 'phone:' . $phone;
         if ($kind === 'properties') {
-            $street = $this->normalize((string) ($values['addressStreet'] ?? ''));
-            $town = $this->normalize((string) ($values['addressCity'] ?? ''));
-            $street = preg_replace_callback('/\b(street|avenue|road|drive|boulevard|lane)\b/u', static fn ($part) =>
-                ['street' => 'st', 'avenue' => 'ave', 'road' => 'rd', 'drive' => 'dr', 'boulevard' => 'blvd', 'lane' => 'ln'][$part[0]], $street);
-            if ($street !== '' && $town !== '') $keys[] = 'address:' . $street . '|' . $town;
-        } elseif ($kind !== 'contacts' && isset($values['name'])) {
+            $key = PropertyAddress::key($values);
+            if ($key !== null) $keys[] = 'address:' . $key;
+        } elseif ($kind === 'contacts') {
+            $name = ContactIdentity::nameKey($values);
+            if ($name !== '') $keys[] = 'name:' . $name;
+        } elseif (isset($values['name'])) {
             $keys[] = 'name:' . $this->normalize($values['name']);
         }
         return $keys;
@@ -434,7 +437,7 @@ final class SpreadsheetImport
         }
         unset($row);
         $fields = array_map(static fn ($aliases) => explode('|', $aliases)[0], $plan['allowed']);
-        return ['file' => $plan['file'], 'sheet' => $plan['sheet'], 'headers' => $plan['headers'],
+        return ['file' => $plan['file'], 'scope' => $plan['scope'], 'sheet' => $plan['sheet'], 'headers' => $plan['headers'],
             'mapping' => (object) $plan['mapping'], 'fields' => $fields, 'rows' => $rows, 'empty' => $plan['empty']];
     }
 

@@ -6,7 +6,9 @@ namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use Espo\Core\Acl;
 use Espo\Core\Exceptions\Forbidden;
+use Espo\Core\Exceptions\ConflictSilent;
 use Espo\Core\Exceptions\NotFound;
+use Espo\Core\Record\ServiceFactory;
 use Espo\Core\Select\SelectBuilderFactory;
 use Espo\Entities\User;
 use Espo\ORM\Entity;
@@ -19,6 +21,7 @@ final class Records
         private SelectBuilderFactory $select,
         private Acl $acl,
         private User $user,
+        private ServiceFactory $services,
     ) {}
 
     public function read(string $type, string $id): Entity
@@ -69,6 +72,22 @@ final class Records
             throw new Forbidden('A default CRE team is required.');
         }
         return $id;
+    }
+
+    public function warnDuplicate(string $type, array $values, mixed $confirmed): void
+    {
+        if ($confirmed === true) return;
+        $entity = $this->entities->getNewEntity($type);
+        $entity->set($values);
+        $service = $this->services->create($type);
+        $duplicates = $service->findDuplicates($entity);
+        if (!$duplicates || count($duplicates) === 0) return;
+        $list = [];
+        foreach ($duplicates as $record) {
+            $service->prepareEntityForOutput($record);
+            $list[] = ['id' => $record->getId(), 'name' => $record->get('name')];
+        }
+        throw ConflictSilent::createWithBody('eli-duplicate', json_encode(['scope' => $type, 'list' => $list], JSON_THROW_ON_ERROR));
     }
 
     public function save(string $type, array $values, ?string $owner = null, ?string $team = null, array $options = []): Entity

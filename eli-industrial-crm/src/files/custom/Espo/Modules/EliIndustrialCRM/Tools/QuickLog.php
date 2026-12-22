@@ -81,15 +81,18 @@ final class QuickLog
             if ($newCompany) {
                 $this->requireAccess('Account', 'create', ['name']);
                 $name = $this->text($input, 'companyName', 150, true);
+                $this->records->warnDuplicate('Account', ['name' => $name], $input['confirmDuplicates']['Account'] ?? false);
                 $company = $this->records->save('Account', ['name' => $name], options: ['silent' => true]);
                 $this->registerDemo($company);
             } else {
                 $this->requireAccess('Account', 'read', ['name']);
                 $company = $this->records->read('Account', $this->id($input, 'companyId'));
             }
-            $contact = $this->records->save('Contact', [
+            $values = [
                 'firstName' => $first, 'lastName' => $last, 'accountId' => $company->getId(), 'eliRole' => $role,
-            ], options: ['silent' => true]);
+            ];
+            $this->records->warnDuplicate('Contact', $values, $input['confirmDuplicates']['Contact'] ?? false);
+            $contact = $this->records->save('Contact', $values, options: ['silent' => true]);
             $this->entities->getRDBRepository('Contact')->getRelation($contact, 'accounts')->relateById($company->getId());
             $this->registerDemo($contact);
             return $this->choice($contact, $company->get('name'));
@@ -100,12 +103,16 @@ final class QuickLog
     {
         $this->requireAccess('RealEstateProperty', 'create', ['name', 'address']);
         return $this->entities->getTransactionManager()->run(function () use ($input): array {
-            $property = $this->records->save('RealEstateProperty', [
+            $values = [
                 'name' => $this->text($input, 'name', 150, true),
                 'addressStreet' => $this->text($input, 'street', 250, true),
                 'addressCity' => $this->text($input, 'city', 100, true),
+                'addressState' => $this->text($input, 'state', 50, true),
                 'status' => null, 'type' => null, 'eliOffering' => null,
-            ], options: ['silent' => true]);
+            ];
+            $this->records->warnDuplicate('RealEstateProperty', $values,
+                $input['confirmDuplicates']['RealEstateProperty'] ?? false);
+            $property = $this->records->save('RealEstateProperty', $values, options: ['silent' => true]);
             $this->registerDemo($property);
             return $this->choice($property);
         });

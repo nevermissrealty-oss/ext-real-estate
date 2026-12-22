@@ -87,10 +87,14 @@ final class EmailIntakeApproval
             }
             return $property;
         }
-        if ($found['dedupeState'] === 'AddressReview') {
+        if ($found['dedupeState'] === 'AddressReview' && ($input['confirmDuplicates']['RealEstateProperty'] ?? false) !== true) {
+            $this->records->warnDuplicate('RealEstateProperty', ['addressStreet' => $fields->address,
+                'addressCity' => $fields->city, 'addressState' => $fields->state], false);
             throw new Conflict('A Property already has this address. Explicitly choose the existing record to link it.');
         }
-        if ($found['dedupeState'] !== 'NoMatch') throw new BadRequest('Confirm valid Property identity fields.');
+        if (!in_array($found['dedupeState'], ['NoMatch', 'AddressReview'], true)) {
+            throw new BadRequest('Confirm valid Property identity fields.');
+        }
         $offering = $input['offering'] ?? null;
         if (!in_array($offering, ['Sale', 'Lease', 'Both'], true)) throw new BadRequest('Choose the offering for the new Property.');
         $values = [
@@ -141,11 +145,13 @@ final class EmailIntakeApproval
                 !filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($role, ['Landlord', 'Broker'], true)) {
                 throw new BadRequest('Enter a verified landlord or broker name and email, or skip the contact.');
             }
-            if ($this->entities->getRDBRepository('EmailAddress')->where(['lower' => $email])->count()) {
+            $values = ['firstName' => $first, 'lastName' => $last, 'emailAddress' => $email, 'eliRole' => $role];
+            $confirmedDuplicate = ($input['confirmDuplicates']['Contact'] ?? false) === true;
+            $this->records->warnDuplicate('Contact', $values, $confirmedDuplicate);
+            if (!$confirmedDuplicate && $this->entities->getRDBRepository('EmailAddress')->where(['lower' => $email])->count()) {
                 throw new Conflict('That email already exists. Explicitly select the existing Contact.');
             }
-            $id = $this->records->save('Contact', ['firstName' => $first, 'lastName' => $last, 'emailAddress' => $email,
-                'eliRole' => $role], $owner, $team, ['silent' => true])->getId();
+            $id = $this->records->save('Contact', $values, $owner, $team, ['silent' => true])->getId();
         }
         $relation = $this->entities->getRDBRepository('RealEstateProperty')->getRelation($property, 'contacts');
         if (!$relation->where(['id' => $id])->findOne()) $relation->relateById($id);

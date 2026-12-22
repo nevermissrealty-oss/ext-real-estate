@@ -1,4 +1,5 @@
-define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) => {
+define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-crm:views/duplicate-warning'],
+    (View, moment, confirmDuplicates) => {
     const base = 'client/custom/modules/eli-industrial-crm/res/';
 
     function element(tag, text, className) {
@@ -1276,14 +1277,16 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     if (mode.value && (!confirmed.checked || (mode.value === 'link' && !contact.value))) {
                         throw new Error('Verify and select a contact, or choose Skip contact.');
                     }
-                    const result = await this.post('intake-update', {
+                    const result = await confirmDuplicates(confirmedDuplicates => this.post('intake-update', {
                         id: item.id, revision: item.revision, action: 'approve', propertyId: property?.value || '',
                         offering: offering.value, requirementId: requirement.value, rentConfirmed: rent.checked,
                         contactId: mode.value === 'link' ? contact.value : '', contactConfirmed: confirmed.checked,
                         newContact: mode.value === 'create' ? {
                             firstName: firstName.value, lastName: lastName.value, email: email.value, role: role.value,
                         } : null,
-                    });
+                        confirmDuplicates: confirmedDuplicates,
+                    }));
+                    if (!result) return;
                     await refresh();
                     if (result.status === 'Approved') this.notice('Intake item approved.');
                 }, true));
@@ -1484,9 +1487,14 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     save.disabled = cancel.disabled = true;
                     error.textContent = '';
                     try {
-                        openDeal(await this.post('convert', {requirementId, propertyId, name: name.value.trim(), party}));
+                        const result = await confirmDuplicates(confirmed => this.post('convert', {
+                            requirementId, propertyId, name: name.value.trim(),
+                            party: party && {...party, confirmDuplicate: confirmed[party.type] === true},
+                        }));
+                        if (result) openDeal(result);
                     } catch (failure) {
                         error.textContent = this.errorMessage(failure);
+                    } finally {
                         save.disabled = cancel.disabled = false;
                     }
                 };

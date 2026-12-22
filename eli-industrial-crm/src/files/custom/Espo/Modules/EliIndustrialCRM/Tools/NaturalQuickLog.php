@@ -258,7 +258,7 @@ final class NaturalQuickLog
         if ($create && is_array($input['newCompany'] ?? null)) {
             $name = trim($this->text($input['newCompany'], 'name', 150));
             if ($company || $name === '') throw new BadRequest('Enter a name for the new company or select an existing company.');
-            $company = $this->createdEffect('Account', ['name' => $name], $effects);
+            $company = $this->createdEffect('Account', ['name' => $name], $effects, $input['confirmDuplicates']['Account'] ?? false);
         }
         if ($create && !$contact && is_array($input['newContact'] ?? null)) {
             $new = $input['newContact'];
@@ -266,7 +266,8 @@ final class NaturalQuickLog
             if ($last === '') throw new BadRequest('Enter a name for the new contact.');
             $contact = $this->createdEffect('Contact', ['firstName' => $this->text($new, 'firstName', 100),
                 'lastName' => $last, 'accountId' => $company?->getId(),
-                'eliRole' => $this->option($new, 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])], $effects);
+                'eliRole' => $this->option($new, 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])], $effects,
+                $input['confirmDuplicates']['Contact'] ?? false);
             if ($company) {
                 $this->entities->getRDBRepository('Contact')->getRelation($contact, 'accounts')->relateById($company->getId());
             }
@@ -295,7 +296,9 @@ final class NaturalQuickLog
                 };
                 $values += $priceFields;
             }
-            $property = $this->createdEffect(self::PROPERTY, $values, $effects);
+            if ($values['addressState'] === null) throw new BadRequest('Enter the state for the new property.');
+            $property = $this->createdEffect(self::PROPERTY, $values, $effects,
+                $input['confirmDuplicates'][self::PROPERTY] ?? false);
         }
         if ($create && !empty($input['status'])) {
             if (!$property || !in_array($input['status'], ['Leased', 'Off Market'], true)) {
@@ -419,11 +422,12 @@ final class NaturalQuickLog
         return $this->records->read($scope, $id);
     }
 
-    private function createdEffect(string $scope, array $values, array &$effects): Entity
+    private function createdEffect(string $scope, array $values, array &$effects, mixed $confirmed = null): Entity
     {
         $fields = array_keys($values);
         if ($scope === 'RealEstateRequest') $fields = array_values(array_diff($fields, ['name']));
         $this->writeAccess($scope, 'create', $fields);
+        if ($confirmed !== null) $this->records->warnDuplicate($scope, $values, $confirmed);
         $record = $this->create($scope, $values);
         $effects[] = ['scope' => $scope, 'id' => $record->getId(),
             'after' => $this->snapshot($record, [...array_keys($values), 'modifiedAt'])];

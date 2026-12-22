@@ -44,6 +44,13 @@ const contact = (await list('Contact', 'emailAddress', 'duplicate@fixture.test')
 const property = (await list('RealEstateProperty', 'addressStreet', '18 FAKE Test St'))[0] ?? await add('RealEstateProperty', {name: 'FAKE Original Property', addressStreet: '18 FAKE Test St',
     addressCity: 'Edison', addressState: 'NJ', eliAvailableSf: 25000, type: 'Warehouse', eliOffering: 'Lease'});
 const originalProperty = await call('RealEstateProperty/' + property.id);
+const namePreview = await preview({kind: 'contacts', file: 'same-name.csv',
+    contents: 'First Name,Last Name\nfake,original contact.\n'});
+equal(namePreview.rows[0].visibleTarget, contact.id, 'Same-name contact warns and links the existing record');
+const addressPreview = await preview({kind: 'properties', file: 'same-address.csv',
+    contents: 'Property Name,Address,City,State\nFAKE Variant,18 fake test street.,Edison,nj\nFAKE Other Town,18 fake test street.,Dayton,NJ\n'});
+equal(addressPreview.rows[0].visibleTarget, property.id, 'Same street, town and state links the existing property');
+equal(addressPreview.rows[1].duplicate, '', 'Same street in a different town does not warn');
 
 await call(route, undefined, {actor: null, status: 401});
 await call(route, undefined, {actor: 'broker.fixture', status: 403});

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Espo\Modules\EliIndustrialCRM\Tools;
 
+use Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\PropertyAddress;
 use Espo\ORM\EntityManager;
 use Espo\ORM\Entity;
 
@@ -14,10 +15,8 @@ final class EmailIntakeDedupe
     public function match(object $fields): array
     {
         $id = trim($fields->listingId ?? '');
-        $street = self::street($fields->address ?? '');
-        $city = self::tokens($fields->city ?? '');
-        $state = self::tokens($fields->state ?? '');
-        if ($id === '' || $street === '' || $city === '' || $state === '') {
+        $key = $this->addressKey($fields);
+        if ($id === '' || $key === null) {
             return ['dedupeState' => 'Incomplete', 'matchedPropertyId' => null];
         }
         $matches = [];
@@ -32,41 +31,29 @@ final class EmailIntakeDedupe
             return ['dedupeState' => 'Match', 'matchedPropertyId' => $matches[0]];
         }
         if ($hasId) return ['dedupeState' => 'Ambiguous', 'matchedPropertyId' => null];
-        foreach ($this->addressCandidates($fields) as $_) {
-            return ['dedupeState' => 'AddressReview', 'matchedPropertyId' => null];
+        foreach ($this->entities->getRDBRepository('RealEstateProperty')
+            ->select(['id', 'addressStreet', 'addressCity', 'addressState'])
+            ->where(['addressStreet!=' => null, 'addressCity!=' => null, 'addressState!=' => null])->find() as $property) {
+            if ($key === PropertyAddress::key((array) $property->getValueMap())) {
+                return ['dedupeState' => 'AddressReview', 'matchedPropertyId' => null];
+            }
         }
         return ['dedupeState' => 'NoMatch', 'matchedPropertyId' => null];
     }
 
-    private function addressCandidates(object $fields): iterable
-    {
-        foreach ($this->entities->getRDBRepository('RealEstateProperty')
-            ->select(['id', 'name', 'addressStreet', 'addressCity', 'addressState', 'addressPostalCode'])
-            ->where(['addressState' => trim($fields->state ?? '')])->find() as $property) {
-            if ($this->sameAddress($fields, $property)) yield $property;
-        }
-    }
-
     public function sameAddress(object $fields, Entity $property): bool
     {
-        $street = self::street($fields->address ?? '');
-        $city = self::tokens($fields->city ?? '');
-        $state = self::tokens($fields->state ?? '');
+        $key = $this->addressKey($fields);
         $zip = substr(self::tokens($fields->postalCode ?? ''), 0, 5);
         $propertyZip = substr(self::tokens((string) $property->get('addressPostalCode')), 0, 5);
-        return $street !== '' && $city !== '' && $state !== '' &&
-            $street === self::street((string) $property->get('addressStreet')) &&
-            $city === self::tokens((string) $property->get('addressCity')) &&
-            $state === self::tokens((string) $property->get('addressState')) &&
+        return $key !== null && $key === PropertyAddress::key((array) $property->getValueMap()) &&
             ($zip === '' || $propertyZip === '' || $zip === $propertyZip);
     }
 
-    private static function street(string $value): string
+    private function addressKey(object $fields): ?string
     {
-        $tokens = explode(' ', self::tokens(str_replace('#', ' UNIT ', $value)));
-        $aliases = ['STREET' => 'ST', 'AVENUE' => 'AVE', 'ROAD' => 'RD', 'DRIVE' => 'DR',
-            'BOULEVARD' => 'BLVD', 'LANE' => 'LN', 'SUITE' => 'UNIT', 'STE' => 'UNIT'];
-        return implode(' ', array_map(static fn (string $token): string => $aliases[$token] ?? $token, $tokens));
+        return PropertyAddress::key(['addressStreet' => $fields->address ?? '', 'addressCity' => $fields->city ?? '',
+            'addressState' => $fields->state ?? '']);
     }
 
     private static function tokens(string $value): string

@@ -125,6 +125,11 @@ define('eli-industrial-crm:views/spreadsheet-import', ['view'], View => {
                 const name = [row.values.name || row.values.firstName, row.values.lastName].filter(Boolean).join(' ');
                 item.append(node('h4', `Row ${row.line}${name ? ' — ' + name : ''}`));
                 for (const message of [...row.errors, ...row.warnings, row.duplicate].filter(Boolean)) item.append(node('p', message));
+                if (row.visibleTarget) {
+                    const link = node('a', row.targetName || 'Open existing record');
+                    link.href = '#' + encodeURIComponent(data.scope) + '/view/' + encodeURIComponent(row.visibleTarget);
+                    item.append(link);
+                }
                 const values = node('details');
                 const fieldList = node('ul');
                 for (const [field, value] of Object.entries(row.values)) {
@@ -139,7 +144,7 @@ define('eli-industrial-crm:views/spreadsheet-import', ['view'], View => {
                     const label = node('label', 'What to do');
                     const select = node('select', null, 'form-control');
                     select.add(new Option('Skip', 'skip'));
-                    select.add(new Option('Import as new', 'new'));
+                    select.add(new Option(row.duplicate ? 'Create anyway' : 'Import as new', 'new'));
                     if (row.changes.length) {
                         select.add(new Option('Update existing record', 'update'));
                         const changes = node('ul');

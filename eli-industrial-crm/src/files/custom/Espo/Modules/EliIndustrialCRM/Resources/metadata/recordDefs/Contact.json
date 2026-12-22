@@ -1,0 +1,7 @@
+{
+    "earlyBeforeCreateHookClassNameList": [
+        "__APPEND__",
+        "Espo\\Modules\\EliIndustrialCRM\\RecordHooks\\RequireCreateFields"
+    ],
+    "duplicateWhereBuilderClassName": "Espo\\Modules\\EliIndustrialCRM\\Classes\\DuplicateWhereBuilders\\ContactIdentity"
+}

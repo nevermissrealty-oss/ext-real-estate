@@ -16,25 +16,32 @@ final class PropertyAddress implements WhereBuilder
 
     public function build(Entity $entity): ?WhereItem
     {
-        $key = $this->key($entity);
-        if (!$entity->isNew() || in_array('', $key, true)) return null;
+        $key = self::key((array) $entity->getValueMap());
+        if (!$entity->isNew() || $key === null) return null;
         $ids = [];
         foreach ($this->entities->getRDBRepository('RealEstateProperty')
             ->select(['id', 'addressStreet', 'addressCity', 'addressState'])
             ->where(['addressStreet!=' => null, 'addressCity!=' => null, 'addressState!=' => null])->find() as $row) {
-            if ($this->key($row) === $key) $ids[] = $row->getId();
+            if (self::key((array) $row->getValueMap()) === $key) $ids[] = $row->getId();
         }
         // Espo applies strict read ACLs and the normal create-anyway confirmation to these IDs.
         return $ids ? Condition::in(Condition::column('id'), $ids) : null;
     }
 
-    private function key(Entity $value): array
+    public static function key(array $value): ?string
     {
-        $normalize = static fn (string $text): string => trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text)));
-        $street = $normalize(str_replace('#', ' unit ', (string) $value->get('addressStreet')));
-        $street = strtr(' ' . $street . ' ', [' street ' => ' st ', ' avenue ' => ' ave ', ' road ' => ' rd ',
-            ' drive ' => ' dr ', ' boulevard ' => ' blvd ', ' court ' => ' ct ']);
-        return [trim($street), $normalize((string) $value->get('addressCity')),
-            str_replace(' ', '', $normalize((string) $value->get('addressState')))];
+        $street = self::normalize(str_replace('#', ' unit ', (string) ($value['addressStreet'] ?? '')));
+        $aliases = ['street' => 'st', 'avenue' => 'ave', 'road' => 'rd', 'drive' => 'dr',
+            'boulevard' => 'blvd', 'court' => 'ct', 'lane' => 'ln', 'suite' => 'unit', 'ste' => 'unit'];
+        $street = implode(' ', array_map(static fn ($token) => $aliases[$token] ?? $token, explode(' ', $street)));
+        $parts = [$street, self::normalize((string) ($value['addressCity'] ?? '')),
+            str_replace(' ', '', self::normalize((string) ($value['addressState'] ?? '')))];
+
+        return in_array('', $parts, true) ? null : implode('|', $parts);
+    }
+
+    private static function normalize(string $text): string
+    {
+        return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text)) ?? '');
     }
 }

@@ -1,4 +1,6 @@
-define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views/quick-log-requirement', 'eli-industrial-crm:views/quick-log-mic'], (requirementSearch, mic) => {
+define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views/quick-log-requirement',
+    'eli-industrial-crm:views/quick-log-mic', 'eli-industrial-crm:views/duplicate-warning'],
+    (requirementSearch, mic, confirmDuplicates) => {
     const endpoint = 'EliWorkspace/quick-log-language-';
     const labels = {contact: 'Contact', company: 'Company', property: 'Property', opportunity: 'Opportunity'};
 
@@ -413,12 +415,14 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     let result;
                     try {
                         result = saved ? await post('edit', {...data, id: saved.id, revision: saved.revision}) :
-                            await post('save', {...data, original, key: preview.key, proof: preview.proof, unresolved: preview.unresolved,
-                            noLink: Object.keys(selectors).filter(kind => selectors[kind].value === '__none')});
+                            await confirmDuplicates(confirmed => post('save', {...data, original, key: preview.key,
+                                proof: preview.proof, unresolved: preview.unresolved, confirmDuplicates: confirmed,
+                                noLink: Object.keys(selectors).filter(kind => selectors[kind].value === '__none')}));
                     } catch (xhr) {
                         error.textContent = xhr?.getResponseHeader?.('X-Status-Reason') || 'Could not save this activity. Try again.';
                         return;
                     }
+                    if (!result) return;
                     if (!saved && this.input.value === original) this.input.value = '';
                     this.input.dispatchEvent(new Event('input', {bubbles: true}));
                     this.success(result);

@@ -6,6 +6,7 @@ use Espo\Core\Api\RequestNull;
 use Espo\Core\Acl;
 use Espo\Core\Application;
 use Espo\Core\Exceptions\BadRequest;
+use Espo\Core\Exceptions\ConflictSilent;
 use Espo\Core\Record\CreateParams;
 use Espo\Core\Record\Exceptions\DuplicateConflict;
 use Espo\Core\Record\ServiceFactory;
@@ -14,6 +15,8 @@ use Espo\Modules\EliIndustrialCRM\Hooks\EliNote\RelatedStreams;
 use Espo\Modules\EliIndustrialCRM\Tools\CreateContext;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
 use Espo\Modules\EliIndustrialCRM\Tools\PropertyLocation;
+use Espo\Modules\EliIndustrialCRM\Tools\QuickLog;
+use Espo\Modules\EliIndustrialCRM\Tools\Records;
 use Espo\Modules\EliIndustrialCRM\Tools\Showings;
 
 if (PHP_SAPI !== 'cli' || $argc !== 2 || getenv('ELI_PRIVATE_FIXTURE') !== '1') {
@@ -248,6 +251,34 @@ try {
         $check(in_array($existing->getId(), array_column($conflict->getDuplicates()->getValueMapList(), 'id'), true),
             'The contact warning links the existing name and contact details.');
     }
+    $warns = static function (callable $action, string $scope, string $id) use ($check): void {
+        try {
+            $action();
+            $check(false, "$scope bypassed the duplicate guard.");
+        } catch (ConflictSilent $error) {
+            $warning = json_decode($error->getBody(), true, flags: JSON_THROW_ON_ERROR);
+            $check($warning['scope'] === $scope && in_array($id, array_column($warning['list'], 'id'), true),
+                "$scope warning links the existing record.");
+        }
+    };
+    $requestForParty = $entities->createEntity('RealEstateRequest', ['name' => "FAKE matcher duplicate $token"] + $owned);
+    $forContact = (object) ['type' => 'Contact', 'name' => strtolower($existing->get('lastName')) . '.'];
+    $forCompany = (object) ['type' => 'Account', 'name' => $account->get('name')];
+    $warns(fn () => $context->linkRequirementParty($requestForParty, $forContact), 'Contact', $existing->getId());
+    $warns(fn () => $context->linkRequirementParty($requestForParty, $forCompany), 'Account', $account->getId());
+    $forContact->confirmDuplicate = true;
+    $context->linkRequirementParty($requestForParty, $forContact);
+    $check($requestForParty->get('contactId') && $requestForParty->get('contactId') !== $existing->getId(),
+        'Matcher create-anyway links a new contact and preserves the original.');
+    $quickLog = $factory->createWith(QuickLog::class, [
+        'user' => $eli, 'records' => $factory->createWith(Records::class, ['user' => $eli]),
+    ]);
+    $quickContact = ['lastName' => $existing->get('lastName'), 'companyId' => $account->getId(), 'role' => 'Broker'];
+    $quickProperty = ['name' => "FAKE Quick Log $token", 'street' => '10 fake, lease way.', 'city' => 'Edison', 'state' => 'nj'];
+    $warns(fn () => $quickLog->createContact($quickContact), 'Contact', $existing->getId());
+    $warns(fn () => $quickLog->createProperty($quickProperty), 'RealEstateProperty', $propertyId);
+    $created = $quickLog->createProperty($quickProperty + ['confirmDuplicates' => ['RealEstateProperty' => true]]);
+    $check($created['id'] !== $propertyId, 'Quick Log create-anyway saves a separate property.');
 } catch (\Espo\Core\FieldValidation\Exceptions\ValidationError $error) {
     throw new RuntimeException('Unexpected fixture validation: ' . $error->getBody(), previous: $error);
 } finally {

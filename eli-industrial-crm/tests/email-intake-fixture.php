@@ -257,7 +257,7 @@ namespace {
         'newContact' => ['lastName' => 'FAKE Bad', 'email' => 'bad']]), 'Invalid contact rolls back a new Property.');
     $check($propertyRepo->count() === $baseline[0] && $home() === $startCount + 3, 'Rollback preserves the pending item and Property count.');
     $result = $decide($stageA, 'approve', 1, ['offering' => 'Lease', 'rentConfirmed' => true, 'contactConfirmed' => true,
-        'newContact' => ['firstName' => 'FAKE', 'lastName' => 'Broker', 'email' => "$run@example.invalid", 'role' => 'Broker']]);
+        'newContact' => ['firstName' => 'FAKE', 'lastName' => "Broker $run", 'email' => "$run@example.invalid", 'role' => 'Broker']]);
     $approved = $entities->getEntityById('RealEstateProperty', $result['approvedPropertyId']);
     $task = $entities->getEntityById('Task', $result['propertyTaskId']);
     $check($propertyRepo->count() === $baseline[0] + 1 && $approved->get('eliIntakeListingId') === $newFields['listingId'] &&
@@ -292,7 +292,8 @@ namespace {
         ['silent' => true, PropertyLocation::SAVE_OPTION => true]);
     $manualMessage = $store->capture('fake-golden', ['id' => "manual-$run", 'sender' => 'costar-search@example.invalid',
         'subject' => 'FAKE Existing Property', 'body' => $manualAddress, 'attachments' => []], $current);
-    $manualFields = (object) (['address' => $manualAddress, 'listingId' => "FAKE-MANUAL-$run"] + $newFields);
+    $manualFields = (object) (['address' => strtolower($manualAddress) . '.', 'state' => 'nj',
+        'listingId' => "FAKE-MANUAL-$run"] + $newFields);
     $store->stage($manualMessage, [['fields' => $manualFields, 'confidence' => 'Review', 'ambiguities' => []]], $current);
     $manualItem = $tray->where(['sourceId' => $manualMessage->getId()])->findOne();
     $check($manualItem->get('dedupeState') === 'AddressReview', 'Address-only duplicate is flagged at staging.');
@@ -302,6 +303,17 @@ namespace {
     $check($manual['approvedPropertyId'] === $oldProperty->getId() &&
         $entities->getEntityById('RealEstateProperty', $oldProperty->getId())->get('eliIntakeListingId') === $manualFields->listingId,
         'Explicit linking writes the listing ID on an existing Property.');
+    $copyMessage = $store->capture('fake-golden', ['id' => "copy-$run", 'sender' => 'costar-search@example.invalid',
+        'subject' => 'FAKE Duplicate Property', 'body' => $manualAddress, 'attachments' => []], $current);
+    $copyFields = clone $manualFields;
+    $copyFields->listingId = "FAKE-COPY-$run";
+    $store->stage($copyMessage, [['fields' => $copyFields, 'confidence' => 'Review', 'ambiguities' => []]], $current);
+    $copyItem = $tray->where(['sourceId' => $copyMessage->getId()])->findOne();
+    $copy = $decide($copyItem->getId(), 'approve', 0,
+        ['offering' => 'Lease', 'confirmDuplicates' => ['RealEstateProperty' => true]]);
+    $check($copy['approvedPropertyId'] !== $oldProperty->getId() &&
+        $entities->getEntityById('RealEstateProperty', $oldProperty->getId())->get('eliIntakeListingId') === $manualFields->listingId,
+        'Create anyway adds another property without changing the original.');
 
     $plainListing = 'FAKE overflow evidence: 75 Synthetic Way, Edison NJ; listing FAKE-75.';
     $large = $makeMail('oversized', 'costar-search@example.invalid', str_repeat('X', 20001));

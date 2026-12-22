@@ -135,7 +135,16 @@ await tool('undo', changed);
 assert.equal((await request('RealEstateProperty/' + propertyId)).status, 'Available');
 
 const listing = example[8][0];
-const newProperty = {street: '30 Lake Drive', town: 'Edison', size: '50000', docks: '4'};
+const newProperty = {street: '30 Lake Drive', town: 'Edison', state: 'NJ', size: '50000', docks: '4'};
+const duplicatePreview = await preview(listing);
+const existingProperty = await request('RealEstateProperty/' + propertyId);
+const sameAddress = create(duplicatePreview, listing, {newProperty: {
+    street: existingProperty.addressStreet, town: existingProperty.addressCity, state: existingProperty.addressState,
+}});
+await tool('save', sameAddress, {status: 409});
+const duplicate = await tool('save', {...sameAddress, confirmDuplicates: {RealEstateProperty: true}});
+assert.notEqual(duplicate.propertyId, propertyId);
+await tool('undo', duplicate);
 const added = await tool('save', create(await preview(listing), listing, {newProperty, newCompany: {name: 'FAKE New Quick Log Company'}, newContact: {
     lastName: 'FAKE New Quick Log Contact', role: 'Prospect',
 }}));
