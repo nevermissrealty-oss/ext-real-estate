@@ -161,7 +161,8 @@
             "readOnly": true
         },
         "contact": {
-            "createButton": true
+            "createButton": true,
+            "view": "eli-industrial-crm:views\/fields\/requirement-contact"
         },
         "type": {
             "default": null

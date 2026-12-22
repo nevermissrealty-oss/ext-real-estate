@@ -313,7 +313,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $labels['eliShowings'] = 'Showing history';
     }
     if ($scope === 'RealEstateRequest') {
-        $fields['contact'] = ['createButton' => true];
+        $fields['contact'] = ['createButton' => true, 'view' => 'eli-industrial-crm:views/fields/requirement-contact'];
         $links['eliCompany']['foreign'] = 'eliRequirements';
     }
     if ($scope === 'Account') {

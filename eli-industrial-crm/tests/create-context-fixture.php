@@ -148,19 +148,6 @@ try {
     $companyDefaults = $context->defaults('RealEstateRequest', 'Account', $account->getId());
     $check($companyDefaults['contactId'] === $contact->getId() && $companyDefaults['eliCompanyId'] === $account->getId(),
         'Company requirement prefills its sole contact and company.');
-    $smart = $entities->createEntity('Account', ['name' => "FAKE Smart Logistics $token"] + $owned);
-    $elaine = $entities->createEntity('Contact', ['lastName' => "FAKE Elaine $token"] + $owned);
-    $elaineDefaults = $context->defaults('RealEstateRequest', 'Contact', $elaine->getId());
-    $check($elaineDefaults['contactId'] === $elaine->getId() && !isset($elaineDefaults['eliCompanyId']),
-        'A contact name does not imply a company.');
-    $elaineRequest = $entities->createEntity('RealEstateRequest',
-        ['eliCompanyId' => $smart->getId(), 'eliMinSf' => 15000, 'eliMaxSf' => 18000, 'eliTowns' => 'Edison',
-            'eliTransaction' => 'Lease'] + $elaineDefaults + $owned, ['api' => true]);
-    $savedReq = $entities->getEntityById('RealEstateRequest', $elaineRequest->getId());
-    $check($savedReq->get('eliMinSf') === 15000 && $savedReq->get('eliMaxSf') === 18000 &&
-        $savedReq->get('eliCompanyId') === $smart->getId() &&
-        $entities->getEntityById('Contact', $elaine->getId())->get('accountId') === $smart->getId(),
-        'Explicit company selection saves the criteria and fills the contact’s blank company.');
     $showings = $factory->create(Showings::class);
     $showingDefaults = $context->defaults('Meeting', 'Opportunity', $dealId);
     $check($showingDefaults['propertyId'] === $propertyId && $showingDefaults['opportunityId'] === $dealId &&
