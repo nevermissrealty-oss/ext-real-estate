@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Espo\Core\Api\RequestNull;
+use Espo\Core\Acl;
 use Espo\Core\Application;
 use Espo\Core\Exceptions\BadRequest;
 use Espo\Core\Record\CreateParams;
 use Espo\Core\Record\Exceptions\DuplicateConflict;
 use Espo\Core\Record\ServiceFactory;
 use Espo\Modules\EliIndustrialCRM\Api\OpportunityPipelines;
+use Espo\Modules\EliIndustrialCRM\Hooks\EliNote\RelatedStreams;
 use Espo\Modules\EliIndustrialCRM\Tools\CreateContext;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
 use Espo\Modules\EliIndustrialCRM\Tools\PropertyLocation;
@@ -202,6 +204,20 @@ try {
     $check(in_array('Working note', $properties[$lookalike->getId()]['links'], true), 'Contact Properties includes note-linked properties.');
     $entities->removeEntity($note);
     $check($noteStreams()->count() === 0, 'Deleting the working note removes both projections.');
+    $restrictedAcl = new class($container->get('aclManager'), $admin) extends Acl {
+        public function checkEntityRead(\Espo\ORM\Entity $entity): bool
+        {
+            return $entity->getEntityType() !== 'RealEstateProperty' && parent::checkEntityRead($entity);
+        }
+    };
+    $restrictedNote = $entities->getNewEntity('EliNote');
+    $restrictedNote->set(['id' => $token, 'contactId' => $contact->getId(), 'propertyId' => $propertyId]);
+    (new RelatedStreams($entities, $restrictedAcl, $admin))->afterSave($restrictedNote);
+    $restrictedParents = $entities->getRDBRepository('Note')->where([
+        'relatedType' => 'EliNote', 'relatedId' => $restrictedNote->getId(),
+    ])->find();
+    $check(array_column($restrictedParents->getValueMapList(), 'parentType') === ['Contact'],
+        'An unreadable property gets no Stream projection for a linked note.');
     $serviceFactory = $factory->create(ServiceFactory::class);
     $propertyService = $serviceFactory->create('RealEstateProperty');
     $duplicate = (object) (['name' => "FAKE Duplicate $token", 'addressCity' => 'Edison',
