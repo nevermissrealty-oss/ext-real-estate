@@ -91,7 +91,7 @@ final class QuickLog
             }
             $values = [
                 'firstName' => $first, 'lastName' => $last, 'accountId' => $company->getId(), 'eliRole' => $role,
-            ];
+            ] + $this->records->contactDetails($input);
             $this->records->warnDuplicate('Contact', $values, $confirmed['Contact'] ?? false);
             $contact = $this->records->save('Contact', $values, options: ['silent' => true]);
             $this->entities->getRDBRepository('Contact')->getRelation($contact, 'accounts')->relateById($company->getId());

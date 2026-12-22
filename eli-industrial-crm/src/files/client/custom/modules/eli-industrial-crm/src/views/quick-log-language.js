@@ -43,7 +43,8 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
     }
 
     return class {
-        constructor(container, today) {
+        constructor(container, today, acl) {
+            this.acl = acl;
             this.container = container;
             this.today = today;
             const composer = container.querySelector('.ql-composer');
@@ -274,6 +275,8 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 make('newContact', 'Create a Contact', false, [
                     ['firstName', 'First name'], ['lastName', 'Contact name', contactName],
                     ['role', 'Contact Type', '', options(['Prospect', 'Tenant', 'Landlord', 'Broker'], 'Choose a type')],
+                    ...[['emailAddress', 'Email (optional)'], ['phoneNumber', 'Phone (optional)']]
+                        .filter(([name]) => this.acl.checkField('Contact', name, 'edit')),
                 ]);
                 make('newCompany', 'Create a Company', false, [['name', 'Company name', preview.links.company.query]]);
                 const sizes = [

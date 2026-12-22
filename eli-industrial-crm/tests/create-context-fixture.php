@@ -286,6 +286,9 @@ try {
     $forCompany = (object) ['type' => 'Account', 'name' => $account->get('name')];
     $warns(fn () => $context->linkRequirementParty($requestForParty, $forContact), 'Contact', $existing->getId());
     $warns(fn () => $context->linkRequirementParty($requestForParty, $forCompany), 'Account', $account->getId());
+    $warns(fn () => $context->linkRequirementParty($requestForParty, (object) ['type' => 'Contact',
+        'name' => "FAKE Different Name $token", 'emailAddress' => strtoupper($contactDuplicate->emailAddress)]),
+        'Contact', $existing->getId());
     $forContact->confirmDuplicate = true;
     $context->linkRequirementParty($requestForParty, $forContact);
     $check($requestForParty->get('contactId') && $requestForParty->get('contactId') !== $existing->getId(),
@@ -296,6 +299,8 @@ try {
     $quickContact = ['lastName' => $existing->get('lastName'), 'companyId' => $account->getId(), 'role' => 'Broker'];
     $quickProperty = ['name' => "FAKE Quick Log $token", 'street' => '10 fake, lease way.', 'city' => 'Edison', 'state' => 'nj'];
     $warns(fn () => $quickLog->createContact($quickContact), 'Contact', $existing->getId());
+    $warns(fn () => $quickLog->createContact(['lastName' => "FAKE Different Phone Name $token",
+        'phoneNumber' => $contactDuplicate->phoneNumber] + $quickContact), 'Contact', $existing->getId());
     $warns(fn () => $quickLog->createProperty($quickProperty), 'RealEstateProperty', $propertyId);
     $created = $quickLog->createProperty($quickProperty + ['confirmDuplicates' => ['RealEstateProperty' => true]]);
     $check($created['id'] !== $propertyId, 'Quick Log create-anyway saves a separate property.');

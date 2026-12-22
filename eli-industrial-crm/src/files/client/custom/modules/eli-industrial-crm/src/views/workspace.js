@@ -1531,6 +1531,15 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             const list = this.field(panel, 'Existing record', 'select');
             const name = this.field(panel, 'Or create a new record with this exact name');
             name.maxLength = 100;
+            const contactDetails = element('div');
+            const contactFields = Object.fromEntries([['emailAddress', 'New contact email (optional)'],
+                ['phoneNumber', 'New contact phone (optional)']]
+                .filter(([field]) => this.getAcl().checkField('Contact', field, 'edit'))
+                .map(([field, label]) => [field, this.field(contactDetails, label)]));
+            const showContactDetails = () => {
+                contactDetails.hidden = scope.value !== 'Contact' || !name.value.trim();
+            };
+            panel.append(contactDetails);
             const caches = new Map();
             let generation = 0;
             const load = async () => {
@@ -1552,7 +1561,10 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             };
             const status = element('p');
             status.setAttribute('role', 'alert');
-            scope.onchange = search.oninput = load;
+            scope.onchange = () => { showContactDetails(); load(); };
+            search.oninput = load;
+            name.oninput = showContactDetails;
+            showContactDetails();
             panel.append(status, this.button('Confirm and continue', () => {
                 const id = list.value;
                 const text = name.value.trim();
@@ -1562,7 +1574,10 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                 }
                 const replace = options.find(option => option.type === scope.value).replace;
                 if (replace && !window.confirm(`Replace the unreadable ${labels[scope.value]} link when saving the opportunity?`)) return;
-                next({type: scope.value, id, name: text, confirmReplace: replace}, id ? list.selectedOptions[0].textContent : text);
+                const channels = !id && scope.value === 'Contact' ? Object.fromEntries(
+                    Object.entries(contactFields).map(([field, input]) => [field, input.value.trim()])) : {};
+                next({type: scope.value, id, name: text, confirmReplace: replace, ...channels},
+                    id ? list.selectedOptions[0].textContent : text);
             }, true), this.button('Cancel', cancel));
             output.replaceChildren(panel);
             load();

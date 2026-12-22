@@ -267,7 +267,8 @@ final class NaturalQuickLog
             if ($last === '') throw new BadRequest('Enter a name for the new contact.');
             $contact = $this->createdEffect('Contact', ['firstName' => $this->text($new, 'firstName', 100),
                 'lastName' => $last, 'accountId' => $company?->getId(),
-                'eliRole' => $this->option($new, 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])], $effects,
+                'eliRole' => $this->option($new, 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])] +
+                $this->records->contactDetails($new), $effects,
                 $confirmed['Contact'] ?? false);
             if ($company) {
                 $this->entities->getRDBRepository('Contact')->getRelation($contact, 'accounts')->relateById($company->getId());

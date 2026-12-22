@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use Espo\Core\Acl;
+use Espo\Core\Exceptions\BadRequest;
 use Espo\Core\Exceptions\Forbidden;
 use Espo\Core\Exceptions\ConflictSilent;
 use Espo\Core\Exceptions\NotFound;
@@ -88,6 +89,23 @@ final class Records
             $list[] = ['id' => $record->getId(), 'name' => $record->get('name')];
         }
         throw ConflictSilent::createWithBody('eli-duplicate', json_encode(['scope' => $type, 'list' => $list], JSON_THROW_ON_ERROR));
+    }
+
+    public function contactDetails(array $input): array
+    {
+        $values = [];
+        foreach (['emailAddress' => 254, 'phoneNumber' => 50] as $field => $maximum) {
+            $value = $input[$field] ?? '';
+            if (!is_string($value) || mb_strlen($value) > $maximum) throw new BadRequest('Enter valid contact details.');
+            $value = trim($value);
+            if ($value === '') continue;
+            if (!$this->acl->checkField('Contact', $field, 'edit')) throw new Forbidden();
+            if ($field === 'emailAddress' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+                throw new BadRequest('Enter a valid email address.');
+            }
+            $values[$field] = $value;
+        }
+        return $values;
     }
 
     public function save(string $type, array $values, ?string $owner = null, ?string $team = null, array $options = []): Entity

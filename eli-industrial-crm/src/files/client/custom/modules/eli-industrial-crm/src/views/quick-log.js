@@ -65,7 +65,7 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             this.once('remove', () => this.getRouter().removeLeaveOutObject(this));
             this.updateDraft = updateDraft;
             this.quickLogLanguage?.disposeMic();
-            this.quickLogLanguage = new Language(language, localDate);
+            this.quickLogLanguage = new Language(language, localDate, this.getAcl());
             this.once('remove', () => this.quickLogLanguage?.disposeMic());
             if (this.getAcl().checkScope('RealEstateRequest', 'read')) {
                 this.clearRequirementSearch = requirementSearch(this.form.elements.requirementId);
@@ -248,6 +248,9 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             if (kind === 'contact') {
                 fields = [field('First name', 'firstName'), field('Last name', 'lastName'),
                     field('Contact Type', 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])];
+                for (const [name, label] of [['emailAddress', 'Email (optional)'], ['phoneNumber', 'Phone (optional)']]) {
+                    if (this.getAcl().checkField('Contact', name, 'edit')) fields.push(field(label, name));
+                }
                 const companyBox = element('div');
                 company = this.picker('company', companyBox);
                 [addCompany] = field('Create a new company', 'newCompany');

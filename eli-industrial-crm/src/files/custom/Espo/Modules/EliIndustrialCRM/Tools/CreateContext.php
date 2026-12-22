@@ -119,6 +119,7 @@ final class CreateContext
             }
             [$owner, $team] = $this->assignment();
             $values = [$attribute => trim($text)];
+            if ($type === 'Contact') $values += $this->records->contactDetails((array) $party);
             $this->records->warnDuplicate($type, $values, $party->confirmDuplicate ?? false);
             $entity = $this->records->save($type, $values, $owner, $team);
         }
