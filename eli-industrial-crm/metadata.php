@@ -705,7 +705,7 @@ $write('metadata/clientDefs/Opportunity', [
     ])],
     'eliPipelines' => DealStage::PIPELINES,
     'eliStageTransitions' => DealStage::OPPORTUNITY_TRANSITIONS,
-    'eliTerminalStages' => DealStage::TERMINAL,
+    'eliClosedStages' => DealStage::CLOSED,
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'eliShowings' => ['create' => false, 'select' => false,
         'rowActionsView' => 'views/record/row-actions/empty']],
 ]);

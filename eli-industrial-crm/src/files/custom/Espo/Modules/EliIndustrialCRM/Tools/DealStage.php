@@ -41,7 +41,7 @@ final class DealStage
         self::TENANT => self::STAGES,
         self::LANDLORD => self::STAGES,
     ];
-    public const TERMINAL = [self::WON, self::LOST];
+    public const CLOSED = [self::WON, self::LOST];
 
     public static function valid(mixed $pipeline, mixed $stage): bool
     {

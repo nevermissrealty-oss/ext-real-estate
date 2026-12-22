@@ -90,7 +90,7 @@
             "Closed/Won"
         ]
     },
-    "eliTerminalStages": [
+    "eliClosedStages": [
         "Closed/Won",
         "Lost"
     ],
