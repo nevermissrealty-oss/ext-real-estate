@@ -161,6 +161,12 @@ try {
     $check($showingDefaults['propertyId'] === $propertyId && $showingDefaults['opportunityId'] === $dealId &&
         $showingDefaults['contactId'] === $contact->getId() && $showingDefaults['assignedUserId'] === $admin->getId(),
         'Showing defaults carry the opportunity, property, contact, and current user.');
+    $propertyDeal = $entities->createEntity('Opportunity', ['name' => "FAKE Property showing context $token",
+        'propertyId' => $lookalike->getId(), 'contactsIds' => [$contact->getId()]] + $owned, ['silent' => true]);
+    $propertyDefaults = $context->defaults('Meeting', 'RealEstateProperty', $lookalike->getId());
+    $check($propertyDefaults['propertyId'] === $lookalike->getId() &&
+        $propertyDefaults['opportunityId'] === $propertyDeal->getId() && $propertyDefaults['contactId'] === $contact->getId() &&
+        $propertyDefaults['assignedUserId'] === $admin->getId(), 'Property showing carries its sole readable opportunity and contact.');
     $showing = $showings->create(['propertyId' => $propertyId, 'opportunityId' => $dealId,
         'name' => "FAKE Showing $token", 'start' => '2028-01-04T15:00:00Z', 'end' => '2028-01-04T15:30:00Z']);
     $meeting = $entities->getEntityById('Meeting', $showing['showingId']);

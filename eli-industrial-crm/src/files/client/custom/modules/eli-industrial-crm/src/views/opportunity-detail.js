@@ -1,7 +1,9 @@
 define('eli-industrial-crm:views/opportunity-detail', ['views/record/detail'], Detail => class extends Detail {
     setup() {
         super.setup();
-        if (this.getAcl().checkScope('Meeting', 'create')) this.addButton({name: 'recordShowing', text: 'Record showing'});
+        if (this.getAcl().checkScope('Meeting', 'create')) {
+            this.addButton({name: 'recordShowing', text: 'Record showing', onClick: () => this.actionRecordShowing()});
+        }
     }
 
     actionRecordShowing() {

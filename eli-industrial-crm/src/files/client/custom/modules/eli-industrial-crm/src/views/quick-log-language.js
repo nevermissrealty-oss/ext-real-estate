@@ -153,7 +153,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
 
         async run(control, action) {
             control.disabled = true;
-            this.status.textContent = '';
+            if (!this.previewButton.hidden) this.status.textContent = '';
             try {
                 await action();
             } catch (error) {

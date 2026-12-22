@@ -1440,7 +1440,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 }
                 const attrs = result.attributes;
                 if (result.needsParty) {
-                    create.hidden = true;
+                    create.classList.add('hidden');
                     this.matchPartyPicker(feedback, attrs.requestName, (party, label) => {
                         if (party.type === 'Contact') attrs.contactName = label;
                         else attrs.accountName = label;
@@ -1452,7 +1452,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             }, true, feedback);
             const close = () => {
                 feedback.replaceChildren();
-                create.hidden = false;
+                create.classList.remove('hidden');
                 create.focus();
             };
             const showForm = (attrs, party) => {
@@ -1487,7 +1487,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 };
                 form.append(details, error, save, cancel);
                 feedback.replaceChildren(form);
-                create.hidden = true;
+                create.classList.add('hidden');
                 name.focus();
             };
             card.querySelector('.eli-match-header').append(create);
@@ -1502,6 +1502,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             for (const [label, value] of [['Contact', 'Contact'], ['Company', 'Account']]) scope.add(new Option(label, value));
             const search = this.field(panel, 'Search existing records');
             search.value = requirementName || '';
+            search.maxLength = 255;
             const list = this.field(panel, 'Existing record', 'select');
             const name = this.field(panel, 'Or create a new record with this exact name');
             name.maxLength = 100;
@@ -1514,11 +1515,12 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 try {
                     if (!caches.has(type)) caches.set(type, await this.get('choices', {scope: type}));
                     if (turn !== generation) return;
-                    const query = search.value.trim().toLowerCase();
+                    const terms = search.value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
                     for (const row of caches.get(type)) {
                         const label = [row.name, row.company].filter(Boolean).join(' · ');
-                        if (!query || label.toLowerCase().includes(query)) list.add(new Option(label, row.id));
+                        if (terms.every(term => label.toLowerCase().includes(term))) list.add(new Option(label, row.id));
                     }
+                    status.textContent = list.options.length === 1 ? 'No records match. Try just the contact or company name.' : '';
                 } catch (error) {
                     if (turn === generation) status.textContent = this.errorMessage(error);
                 }

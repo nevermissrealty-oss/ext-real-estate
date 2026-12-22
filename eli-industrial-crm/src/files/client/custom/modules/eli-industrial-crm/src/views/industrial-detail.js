@@ -10,7 +10,7 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
             } else {
                 this.addButton({name: 'downloadSpecSheet', text: 'PDF spec sheet'});
                 if (this.getAcl().checkScope('Meeting', 'create')) {
-                    this.addButton({name: 'recordShowing', text: 'Record showing'});
+                    this.addButton({name: 'recordShowing', text: 'Record showing', onClick: () => this.actionRecordShowing()});
                 }
             }
             this.listenTo(this.model, 'change', () => this.renderMetrics());

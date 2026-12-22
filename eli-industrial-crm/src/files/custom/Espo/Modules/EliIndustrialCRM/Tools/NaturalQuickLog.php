@@ -135,6 +135,9 @@ final class NaturalQuickLog
     public function saveManual(array $input): array
     {
         $key = $this->text($input, 'submissionKey', 36);
+        if (empty($input['contactId']) && empty($input['propertyId'])) {
+            throw new BadRequest('Add who or what this was about before saving.');
+        }
         if (!preg_match('/^[a-zA-Z0-9_-]+$/D', $key) ||
             !$this->linked($input, 'contact', 'Contact') || !$this->linked($input, 'property', self::PROPERTY)) {
             throw new BadRequest('Choose a contact and property.');

@@ -86,8 +86,9 @@ final class Matching
         return ['attributes' => $values, 'needsParty' => !isset($values['accountId']) && !isset($values['contactId'])];
     }
 
-    public function convert(string $requestId, string $propertyId, mixed $name = null, ?object $party = null): array
+    public function convert(string $requestId, string $propertyId, mixed $name = null, mixed $party = null): array
     {
+        if ($party !== null && !is_object($party)) throw new BadRequest('Choose a contact or company to link.');
         return $this->entities->getTransactionManager()->run(function () use ($requestId, $propertyId, $name, $party): array {
             $request = $this->locked('RealEstateRequest', $requestId);
             $property = $this->locked('RealEstateProperty', $propertyId);
