@@ -64,7 +64,8 @@ final class NaturalQuickLog
         }
         $key = bin2hex(random_bytes(16));
         $unresolved = array_keys(array_filter($links, static fn ($link) => $link['state'] === 'ambiguous'));
-        return ['available' => true, 'facts' => $facts, 'links' => $links, 'key' => $key, 'model' => $result['model'],
+        return ['available' => true, 'remaining' => $this->language->availability()['remaining'] ?? null,
+            'facts' => $facts, 'links' => $links, 'key' => $key, 'model' => $result['model'],
             'unresolved' => $unresolved, 'proof' => $this->proof($key, $sentence, $unresolved)];
     }
 
@@ -321,6 +322,10 @@ final class NaturalQuickLog
                 'type' => null, 'propertyType' => null,
             ], $effects);
         }
+        $notes = $this->text($input, 'notes', 10000);
+        if (!$contact && !$company && !$property && !$opportunity && !$requirement) {
+            throw new BadRequest('Add who or what this was about before saving.');
+        }
         if ($create && ($input['task'] ?? false) === true) {
             if ($follow === '') throw new BadRequest('Choose a follow-up date.');
             $parent = $opportunity ?? $requirement ?? $property ?? $contact;
@@ -330,9 +335,10 @@ final class NaturalQuickLog
         }
         return ['name' => "$type — $date", 'loggedOn' => $date, 'communicationType' => $type,
             'interestStatus' => $interest ?: null, 'followUpOn' => $follow ?: null,
-            'notes' => $this->text($input, 'notes', 10000), 'contactId' => $contact?->getId(),
+            'notes' => $notes, 'contactId' => $contact?->getId(),
             'propertyId' => $property?->getId(), 'requirementId' => $requirement?->getId(), 'opportunityId' => $opportunity?->getId(), 'companyId' => $company?->getId()];
     }
+
 
     private function opportunities(?Entity $contact, ?Entity $property): array
     {

@@ -27,7 +27,9 @@ const example = [
     ['Called Acme about 30 Lake Drive, wants 20k sf in Edison, follow up Friday', 'Call', 'requirement'],
     ['New listing 30 Lake Drive Edison 50000 sf 4 docks', 'Note', 'listing'],
 ];
-assert.equal((await tool('status')).available, true);
+const quota = await tool('status');
+assert.equal(quota.available, true);
+assert.ok(Number.isInteger(quota.remaining) && quota.remaining > 0);
 assert.equal((await tool('status', undefined, {server: offline})).available, false);
 const disabledReview = await tool('preview', {original: 'Called landlord', today}, {server: offline});
 assert.equal(disabledReview.available, false);
@@ -37,6 +39,9 @@ const providerError = await preview(failedSentence);
 assert.equal(providerError.available, false);
 assert.match(providerError.message, /provider could not complete/);
 if (process.env.ELI_AI_CAP_PORT) {
+    const cap = await tool('status', undefined, {server: process.env.ELI_AI_CAP_PORT});
+    assert.equal(cap.available, false);
+    assert.equal(cap.remaining, 0);
     const limited = await tool('preview', {original: 'Called landlord', today},
         {server: process.env.ELI_AI_CAP_PORT});
     assert.equal(limited.available, false);
@@ -68,11 +73,14 @@ const fallback = await request(workspace + 'quick-log-save', {
 });
 assert.equal(fallback.notes, failedSentence);
 const opportunity = await request('Opportunity', {assignedUserId: user.id, teamsIds: [user.defaultTeamId], name: 'FAKE Quick Log opportunity', propertyId, eliPipeline: pipeline,
-    eliStage: 'New Leads', closeDate: '2027-01-01', contactsIds: [contactId]});
+    eliStage: 'New leads', closeDate: '2027-01-01', contactsIds: [contactId]});
 const context = await tool('context', {contactId, propertyId});
 assert.ok(context.opportunities.some(row => row.id === opportunity.id));
 const create = (p, original, fields = {}) => ({key: p.key, proof: p.proof, unresolved: p.unresolved, original, date: today,
     type: p.facts.type, notes: original, ...fields});
+await tool('preview', {original: '  ', today}, {status: 400});
+const bare = await preview('Called');
+await tool('save', create(bare, 'Called'), {status: 400});
 await tool('save', create(ambiguous, 'Called FAKE Broker Contact'), {status: 400});
 const resolved = await tool('save', create(ambiguous, 'Called FAKE Broker Contact', {contactId}));
 assert.equal(resolved.contactId, contactId);
@@ -131,9 +139,7 @@ const req = await tool('save', create(await preview(requirement), requirement,
 assert.equal(await reqs(), count + 1);
 await tool('undo', req);
 assert.equal(await reqs(), count);
-const only = await tool('save', create(await preview(listing), listing));
-assert.equal(only.propertyId, null);
-await tool('undo', only);
+await tool('save', create(await preview(listing), listing), {status: 400});
 const manual = await request(workspace + 'quick-log-save',
     {contactId, propertyId, date: today, submissionKey: 'quick-log-language-offline', notes: 'FAKE manual offline log'},
     {server: offline});

@@ -5,14 +5,48 @@ declare(strict_types=1);
 namespace Espo\Modules\EliIndustrialCRM\Tools;
 
 use Espo\Entities\User;
+use Espo\Core\Utils\Config;
 use Espo\ORM\Entity;
 use Espo\ORM\EntityManager;
 
 final class AssistUsage
 {
-    public function __construct(private EntityManager $entities, private User $user) {}
+    public function __construct(private EntityManager $entities, private User $user, private ?Config $config = null) {}
 
-    public function summary(): array
+    private function approverQuickLog(bool $quickLog): bool
+    {
+        return $quickLog && $this->user->getId() === $this->config?->get('eliApproverId');
+    }
+
+    private function userCap(bool $quickLog): int
+    {
+        return (int) ($this->approverQuickLog($quickLog) ?
+            $this->cap('ELI_AI_APPROVER_DAILY_REQUEST_CAP', 150) : $this->cap('ELI_AI_USER_DAILY_REQUEST_CAP', 25));
+    }
+
+    private function userDaily(): int
+    {
+        return $this->entities->getRDBRepository('EliAssistUsage')->where([
+            'startedAt>=' => gmdate('Y-m-d') . ' 00:00:00', 'assignedUserId' => $this->user->getId(),
+        ])->count();
+    }
+
+    public function remaining(string $provider): int
+    {
+        $remaining = $this->userCap(true) - $this->userDaily();
+        $reservation = $this->estimate($provider, AssistMode::LITE, 32000, 2048);
+        $summary = $this->summary(true);
+        foreach (['daily', 'monthly'] as $period) {
+            $usage = $summary[$period];
+            $remaining = min($remaining, $usage['requestCap'] - $usage['requests']);
+            if ($reservation > 0) {
+                $remaining = min($remaining, floor(($usage['spendCap'] - $usage['estimatedCost']) / $reservation));
+            }
+        }
+        return max(0, (int) $remaining);
+    }
+
+    public function summary(bool $quickLog = false): array
     {
         $result = [];
         foreach (['daily' => 'Y-m-d', 'monthly' => 'Y-m-01'] as $period => $date) {
@@ -25,15 +59,16 @@ final class AssistUsage
                 }
             }
             $result[$period] = $totals + [
-                'requestCap' => $this->cap('ELI_AI_' . strtoupper($period) . '_REQUEST_CAP', $period === 'daily' ? 50 : 500),
+                'requestCap' => $this->cap('ELI_AI_' . strtoupper($period) . '_REQUEST_CAP',
+                    $period === 'daily' ? ($this->approverQuickLog($quickLog) ? 200 : 50) : 500),
                 'spendCap' => $period === 'monthly' ? min(2.0, $this->limit('ELI_AI_MONTHLY_SPEND_CAP', 2)) :
                     $this->cap('ELI_AI_DAILY_SPEND_CAP', 0.50),
             ];
         }
-        return $result + ['perUserDailyCap' => $this->cap('ELI_AI_USER_DAILY_REQUEST_CAP', 25)];
+        return $result + ['perUserDailyCap' => $this->userCap($quickLog)];
     }
 
-    public function reserve(string $provider, string $model, ?string &$denial = null): ?Entity
+    public function reserve(string $provider, string $model, ?string &$denial = null, bool $quickLog = false): ?Entity
     {
         if ($provider !== 'gemini-stub' && $model === AssistMode::HYDROGEN &&
             ($this->limit('ELI_AI_HYDROGEN_INPUT_PER_MILLION', 0) <= 0 ||
@@ -49,15 +84,13 @@ final class AssistUsage
         }
         try {
             $repo = $this->entities->getRDBRepository('EliAssistUsage');
-            $daily = $repo->where(['startedAt>=' => gmdate('Y-m-d') . ' 00:00:00',
-                'assignedUserId' => $this->user->getId()])->count();
-            if ($daily >= $this->cap('ELI_AI_USER_DAILY_REQUEST_CAP', 25)) {
+            if ($this->userDaily() >= $this->userCap($quickLog)) {
                 $denial = 'Your daily AI request limit has been reached.';
                 return null;
             }
             $reservation = $this->estimate($provider, $model, 32000, $model === AssistMode::HYDROGEN ? 4096 : 2048);
             foreach ([
-                ['Y-m-d', 'ELI_AI_DAILY_REQUEST_CAP', 50, 'ELI_AI_DAILY_SPEND_CAP', 0.50],
+                ['Y-m-d', 'ELI_AI_DAILY_REQUEST_CAP', $this->approverQuickLog($quickLog) ? 200 : 50, 'ELI_AI_DAILY_SPEND_CAP', 0.50],
                 ['Y-m-01', 'ELI_AI_MONTHLY_REQUEST_CAP', 500, 'ELI_AI_MONTHLY_SPEND_CAP', 2],
             ] as [$date, $countVar, $count, $spendVar, $spend]) {
                 $rows = $repo->where(['startedAt>=' => gmdate($date) . ' 00:00:00'])->find();

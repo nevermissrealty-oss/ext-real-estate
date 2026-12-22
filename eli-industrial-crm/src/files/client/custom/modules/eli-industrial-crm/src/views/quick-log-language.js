@@ -33,7 +33,8 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
 
     const options = (items, blank = '—') => [['', blank], ...items.map(item => [item, item])];
     const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data,
-        {timeout: operation === 'preview' ? 75000 : 12000});
+        {timeout: operation === 'preview' ? 26000 : 12000, error: xhr => { xhr.errorIsHandled = true; }});
+    const contextMessage = 'Add who or what this was about before saving.';
     function quantity(text) {
         const match = /^([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text);
         return match ? String(Number(match[1].replaceAll(',', '')) * (match[2] ? 1000 : 1)) : '';
@@ -48,6 +49,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             this.output = el('div', null, 'ql-language-output');
             this.status = el('p', 'Checking AI availability…', 'ql-language-status');
             this.status.setAttribute('role', 'status');
+            this.quota = el('p', '', 'ql-language-quota');
             this.inputBox = el('form', null, 'ql-language-compose');
             this.input = field(this.inputBox, 'Type or dictate an activity', '', null, 'textarea');
             this.input.classList.add('ql-language-source');
@@ -67,11 +69,12 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             });
             this.disposeMic = mic(this.input, this.inputBox);
             this.inputBox.append(this.previewButton);
-            this.inputBox.hidden = true;
             composer.insertBefore(this.status, examples);
+            composer.insertBefore(this.quota, examples);
             composer.insertBefore(this.inputBox, examples);
             for (const chip of examples.querySelectorAll('[data-starter]')) {
                 chip.onclick = () => {
+                    if (this.input.value.trim()) { this.input.focus(); return; }
                     this.input.value = chip.dataset.starter;
                     this.input.dispatchEvent(new Event('input', {bubbles: true}));
                     this.input.focus();
@@ -79,25 +82,31 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             }
             container.append(this.output);
             Espo.Ajax.getRequest(endpoint + 'status', {}, {timeout: 12000}).then(result => {
-                if (!result.available) return this.showOffline(result.message);
+                this.updateQuota(result.remaining);
+                if (this.status.textContent !== 'Checking AI availability…') return;
+                if (!result.available) return this.showOffline(result.message, result.remaining === 0);
                 this.status.textContent = '';
-                this.inputBox.hidden = false;
-                this.previewButton.hidden = false;
-            }).catch(() => this.showOffline(undefined, true));
+            }).catch(() => {
+                if (this.status.textContent === 'Checking AI availability…') this.showOffline();
+            });
         }
 
-        showOffline(reason, initial = false) {
+        updateQuota(remaining) {
+            if (!Number.isInteger(remaining)) return;
+            this.quota.textContent = `${remaining} AI logs remaining today (estimate; some reviews use two requests).`;
+        }
+
+        showOffline(reason, atCap = false) {
             this.status.textContent = (reason || 'The CRM did not return an AI review.') + ' Use manual Quick Log below.';
-            // Hide the unavailable AI composer on initial load, but never hide text
-            // already entered before a provider or network failure.
-            this.inputBox.hidden = false;
-            this.previewButton.hidden = initial;
+            this.previewButton.hidden = atCap;
             const details = this.container.closest('.eli-quick-log')?.querySelector('.ql-manual');
             const manual = details?.querySelector('textarea[name=notes]');
             if (manual) {
                 const useManual = button('Use text in manual Quick Log', () => {
                     details.open = true;
-                    manual.value = this.input.value;
+                    if (this.input.value && !manual.value.includes(this.input.value)) {
+                        manual.value = [manual.value, this.input.value].filter(Boolean).join('\n');
+                    }
                     manual.dispatchEvent(new Event('input', {bubbles: true}));
                     manual.focus();
                     manual.scrollIntoView({block: 'center'});
@@ -107,23 +116,37 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
         }
 
         async parse() {
-            if (this.previewButton.disabled || !this.input.value.trim()) {
+            if (this.previewButton.disabled || this.previewButton.hidden) return;
+            if (!this.input.value.trim()) {
+                this.status.textContent = 'Enter a short activity sentence to review.';
                 this.input.focus();
                 return;
             }
             await this.run(this.previewButton, async () => {
                 const original = this.input.value;
+                const spinner = el('span', '', 'fas fa-spinner fa-spin');
+                spinner.setAttribute('aria-hidden', 'true');
+                this.status.replaceChildren(spinner, ' Parsing…');
+                this.previewButton.textContent = 'Parsing…';
                 let preview;
                 try {
                     preview = await post('preview', {original, today: this.today()});
                 } catch (error) {
                     const reason = error?.status === 403 ? 'Your role cannot review this activity.' :
                         error?.status === 400 ? 'The CRM rejected the activity text. Check the input and try again.' :
-                            'The CRM could not finish the review. Try again or keep your text for manual entry.';
+                            'The review failed or timed out. Your text is still here. Retry review or use manual entry.';
+                    this.previewButton.textContent = 'Retry review';
                     this.showOffline(reason);
                     return;
                 }
-                if (!preview.available) return this.showOffline(preview.message);
+                this.updateQuota(preview.remaining);
+                if (!preview.available) {
+                    this.previewButton.textContent = 'Retry review';
+                    return this.showOffline(preview.message, preview.remaining === 0);
+                }
+                this.previewButton.textContent = 'Review activity';
+                this.status.textContent = '';
+                if (preview.remaining === 0) this.showOffline('No AI logs remaining within today’s limits.', true);
                 this.render({original, ...preview});
             });
         }
@@ -373,11 +396,23 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                         return;
                     }
                 }
+                if (![data.contactId, data.companyId, data.propertyId, data.opportunityId, data.requirementId,
+                    data.newContact, data.newCompany, data.newProperty, data.requirement].some(Boolean)) {
+                    error.textContent = contextMessage;
+                    selectors.contact.focus();
+                    return;
+                }
                 this.run(save, async () => {
-                    const result = saved ? await post('edit', {...data, id: saved.id, revision: saved.revision}) :
-                        await post('save', {...data, original, key: preview.key, proof: preview.proof, unresolved: preview.unresolved,
+                    let result;
+                    try {
+                        result = saved ? await post('edit', {...data, id: saved.id, revision: saved.revision}) :
+                            await post('save', {...data, original, key: preview.key, proof: preview.proof, unresolved: preview.unresolved,
                             noLink: Object.keys(selectors).filter(kind => selectors[kind].value === '__none')});
-                    this.input.value = '';
+                    } catch (xhr) {
+                        error.textContent = xhr?.getResponseHeader?.('X-Status-Reason') || 'Could not save this activity. Try again.';
+                        return;
+                    }
+                    if (!saved && this.input.value === original) this.input.value = '';
                     this.input.dispatchEvent(new Event('input', {bubbles: true}));
                     this.success(result);
                 });

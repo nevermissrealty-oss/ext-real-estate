@@ -19,8 +19,10 @@ final class QuickLogLanguage
     public function availability(): array
     {
         $state = $this->mode->state();
-        return $state['available'] ? ['available' => true] :
-            ['available' => false, 'message' => 'Quick Log AI: ' . $state['reason'] . '.'];
+        if (!$state['available']) return ['available' => false, 'message' => 'Quick Log AI: ' . $state['reason'] . '.'];
+        $remaining = $this->usage->remaining($state['stub'] ? 'gemini-stub' : $state['provider']);
+        return ['available' => $remaining > 0, 'remaining' => $remaining,
+            'message' => $remaining === 0 ? 'No AI logs remaining within today’s limits.' : null];
     }
 
     public function parse(string $sentence, string $today, string $model = AssistMode::LITE): array
@@ -33,8 +35,10 @@ final class QuickLogLanguage
         $start = hrtime(true);
         try {
             $denial = null;
-            $row = $this->usage->reserve($state['stub'] ? 'gemini-stub' : $state['provider'], $model, $denial);
-            if (!$row) return $this->failure('reservation', $denial ?? 'The CRM could not reserve AI usage.');
+            $provider = $state['stub'] ? 'gemini-stub' : $state['provider'];
+            $row = $this->usage->reserve($provider, $model, $denial, quickLog: true);
+            if (!$row) return $this->failure('reservation', $denial ?? 'The CRM could not reserve AI usage.') +
+                ['remaining' => $this->usage->remaining($provider)];
             $properties = array_fill_keys(self::FIELDS, ['type' => 'string']);
             $properties['type'] = ['type' => 'string', 'enum' => ['Call', 'Email', 'Showing', 'Text', 'Note']];
             $properties['change'] = ['type' => 'string', 'enum' => ['none', 'status', 'requirement', 'listing']];
@@ -53,6 +57,7 @@ final class QuickLogLanguage
                 $sentence,
                 [['name' => 'extract_quick_log', 'description' => 'Extract literal activity evidence.',
                     'parameters' => ['type' => 'object', 'properties' => $properties, 'required' => ['type']]]],
+                timeoutSeconds: 10,
             );
             if (($result['name'] ?? null) !== 'extract_quick_log' || !is_array($result['args'] ?? null)) return $this->failure('invalid-output', 'The AI returned an invalid activity review.');
             $args = $result['args'];

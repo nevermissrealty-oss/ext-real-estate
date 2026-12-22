@@ -8,7 +8,7 @@ use RuntimeException;
 
 final class GeminiProvider implements AssistProvider
 {
-    public function choose(string $model, string $prompt, string $question, array $tools): array
+    public function choose(string $model, string $prompt, string $question, array $tools, ?int $timeoutSeconds = null): array
     {
         ProviderToolSchema::assertValid($tools);
         $key = trim((string) getenv('GEMINI_API_KEY'));
@@ -21,7 +21,7 @@ final class GeminiProvider implements AssistProvider
         $curl = curl_init('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent');
         curl_setopt_array($curl, [
             CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => AssistMode::timeout($model),
+            CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => min(AssistMode::timeout($model), $timeoutSeconds ?? PHP_INT_MAX),
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key],
             CURLOPT_POSTFIELDS => json_encode([
                 'systemInstruction' => ['parts' => [['text' => $prompt]]],

@@ -8,7 +8,7 @@ use RuntimeException;
 
 final class FixtureAssistProvider implements AssistProvider
 {
-    public function choose(string $model, string $prompt, string $question, array $tools): array
+    public function choose(string $model, string $prompt, string $question, array $tools, ?int $timeoutSeconds = null): array
     {
         ProviderToolSchema::assertValid($tools);
         if (str_contains($question, 'FAKE provider error') || str_contains($question, 'FAKE timeout') ||
