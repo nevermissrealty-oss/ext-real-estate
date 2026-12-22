@@ -19,4 +19,10 @@ if ($files[$base . 'i18n/en_US/Account.json']['fields']['billingAddressCity'] !=
     $files[$base . 'i18n/en_US/Contact.json']['fields']['account'] !== 'Company') {
     throw new RuntimeException('Expected company, town and create labels.');
 }
-echo "Company and Contact list fields, order and labels passed.\n";
+$companyPanels = $files[$base . 'layouts/Account/bottomPanelsDetail.json'];
+if ($companyPanels['opportunities']['index'] >= $companyPanels['_tabBreak_1']['index'] ||
+    $companyPanels['eliRequirements']['index'] >= $companyPanels['_tabBreak_1']['index'] ||
+    $files[$base . 'metadata/app/layouts.json']['Account']['bottomPanelsDetail']['module'] !== 'EliIndustrialCRM') {
+    throw new RuntimeException('Expected Opportunities and Requirements on the default Company tab.');
+}
+echo "Company and Contact list fields, order, labels and Company panels passed.\n";

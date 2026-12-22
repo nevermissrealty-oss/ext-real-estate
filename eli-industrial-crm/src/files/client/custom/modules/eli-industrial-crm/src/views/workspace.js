@@ -678,7 +678,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                         ' — ' + [...answer.closest.failed, ...answer.closest.missing].join(' '));
                     output.append(closest);
                 }
-                output.append(element('p', `${answer.nearMissCount} near misses (one criterion failed or unverified).`));
+                output.append(element('p', `${answer.nearMissCount} ${answer.nearMissCount === 1 ? 'near miss' : 'near misses'} (one criterion failed or unverified).`));
                 if (answer.missingSpecCount) {
                     output.append(element('p', `${answer.missingSpecCount} excluded with unverified required criteria.`));
                 }
@@ -689,8 +689,13 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                     const reasons = element('ul');
                     for (const reason of row.passed) reasons.append(element('li', reason));
                     for (const warning of row.warnings) reasons.append(element('li', 'Review: ' + warning));
-                    if (row.unverified?.length) reasons.append(element('li', 'Unverified: ' + row.unverified.join(', ')));
                     item.append(reasons);
+                    if (row.unverified?.length) {
+                        const unverified = element('details');
+                        unverified.append(element('summary', `Unverified optional details (${row.unverified.length})`),
+                            element('p', row.unverified.join(', ')));
+                        item.append(unverified);
+                    }
                     list.append(item);
                 }
                 if (list.childElementCount) output.append(list);

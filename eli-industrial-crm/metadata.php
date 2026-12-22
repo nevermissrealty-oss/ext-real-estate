@@ -318,7 +318,6 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'Account') {
         $links['eliRequirements'] = ['type' => 'hasMany', 'entity' => 'RealEstateRequest', 'foreign' => 'eliCompany'];
-        $labels['eliRequirements'] = 'Requirements';
     }
     if ($scope === 'Meeting') {
         $links['eliOpportunity']['foreign'] = 'eliShowings';
@@ -417,6 +416,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'Account') {
         $translation['labels']['Create Account'] = 'Create Company';
         $translation['fields']['billingAddressCity'] = 'Town';
+        $translation['links']['eliRequirements'] = 'Requirements';
     }
     if (in_array($scope, ['Contact', 'RealEstateProperty', 'Opportunity', 'Meeting'], true)) {
         $translation['fields']['account'] = 'Company';
@@ -556,6 +556,18 @@ $layoutLocation['RealEstateProperty']['relationships'] = ['module' => 'EliIndust
 $write('layouts/Contact/relationships', ['eliQuickActivities', 'eliWorkingNotes', 'opportunities', 'requestsPrimary', 'targetLists']);
 $write('layouts/Account/relationships', ['contacts', 'opportunities', 'eliRequirements', 'cases', 'documents', 'targetLists']);
 $layoutLocation['Account']['relationships'] = ['module' => 'EliIndustrialCRM'];
+$write('layouts/Account/bottomPanelsDetail', [
+    '_tabBreak_0' => ['index' => 0, 'tabBreak' => true, 'tabLabel' => '$Account'],
+    'contacts' => ['index' => 1],
+    'opportunities' => ['index' => 2],
+    'eliRequirements' => ['index' => 3],
+    'documents' => ['index' => 4],
+    '_tabBreak_1' => ['index' => 5, 'tabBreak' => true, 'tabLabel' => '$Stream'],
+    'stream' => ['index' => 6, 'sticked' => false],
+    '_tabBreak_2' => ['index' => 7, 'tabBreak' => true, 'tabLabel' => '$Support'],
+    'cases' => ['index' => 8],
+]);
+$layoutLocation['Account']['bottomPanelsDetail'] = ['module' => 'EliIndustrialCRM'];
 $quickList = [
     ['name' => 'name', 'link' => true], ['name' => 'loggedOn'], ['name' => 'contact'],
     ['name' => 'property'], ['name' => 'interestStatus'],

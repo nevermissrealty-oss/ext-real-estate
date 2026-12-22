@@ -59,6 +59,9 @@
         }
     },
     "Account": {
+        "bottomPanelsDetail": {
+            "module": "EliIndustrialCRM"
+        },
         "detail": {
             "module": "EliIndustrialCRM"
         },

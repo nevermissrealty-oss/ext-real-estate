@@ -9,9 +9,6 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
                 this.addButton({name: 'runMatcher', text: 'Run matcher', style: 'primary'});
             } else {
                 this.addButton({name: 'downloadSpecSheet', text: 'PDF spec sheet'});
-                if (this.getAcl().checkScope('Meeting', 'create')) {
-                    this.addButton({name: 'recordShowing', text: 'Record showing', onClick: () => this.actionRecordShowing()});
-                }
             }
             this.listenTo(this.model, 'change', () => this.renderMetrics());
         }
@@ -113,8 +110,5 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
             }
         }
 
-        actionRecordShowing() {
-            this.getRouter().navigate('#EliWorkspace/showing/id=' + this.model.id, {trigger: true});
-        }
     };
 });

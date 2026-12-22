@@ -1,0 +1,36 @@
+{
+    "_tabBreak_0": {
+        "index": 0,
+        "tabBreak": true,
+        "tabLabel": "$Account"
+    },
+    "contacts": {
+        "index": 1
+    },
+    "opportunities": {
+        "index": 2
+    },
+    "eliRequirements": {
+        "index": 3
+    },
+    "documents": {
+        "index": 4
+    },
+    "_tabBreak_1": {
+        "index": 5,
+        "tabBreak": true,
+        "tabLabel": "$Stream"
+    },
+    "stream": {
+        "index": 6,
+        "sticked": false
+    },
+    "_tabBreak_2": {
+        "index": 7,
+        "tabBreak": true,
+        "tabLabel": "$Support"
+    },
+    "cases": {
+        "index": 8
+    }
+}

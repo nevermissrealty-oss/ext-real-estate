@@ -1,15 +1,4 @@
 define('eli-industrial-crm:views/opportunity-detail', ['views/record/detail'], Detail => class extends Detail {
-    setup() {
-        super.setup();
-        if (this.getAcl().checkScope('Meeting', 'create')) {
-            this.addButton({name: 'recordShowing', text: 'Record showing', onClick: () => this.actionRecordShowing()});
-        }
-    }
-
-    actionRecordShowing() {
-        this.getRouter().navigate('#EliWorkspace/showing/id=' + encodeURIComponent(this.model.id) + '&source=Opportunity', {trigger: true});
-    }
-
     afterRender() {
         super.afterRender();
         this.renderStages();
@@ -65,6 +54,13 @@ define('eli-industrial-crm:views/opportunity-detail', ['views/record/detail'], D
             group.append(control);
         }
         container.append(status, group);
+        if (this.getAcl().checkScope('Meeting', 'create')) {
+            const showing = document.createElement('a');
+            showing.className = 'btn btn-default';
+            showing.href = '#EliWorkspace/showing/id=' + encodeURIComponent(this.model.id) + '&source=Opportunity';
+            showing.textContent = 'Record showing';
+            container.append(showing);
+        }
         if (requirementId) {
             const run = document.createElement('a');
             run.className = 'btn btn-default';

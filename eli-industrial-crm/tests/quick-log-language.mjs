@@ -38,6 +38,9 @@ const failedSentence = 'FAKE provider error';
 const providerError = await preview(failedSentence);
 assert.equal(providerError.available, false);
 assert.match(providerError.message, /provider could not complete/);
+const timeout = await preview('FAKE timeout');
+assert.equal(timeout.available, false);
+assert.match(timeout.message, /timed out/);
 if (process.env.ELI_AI_CAP_PORT) {
     const cap = await tool('status', undefined, {server: process.env.ELI_AI_CAP_PORT});
     assert.equal(cap.available, false);

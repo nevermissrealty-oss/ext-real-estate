@@ -11,7 +11,8 @@ final class FixtureAssistProvider implements AssistProvider
     public function choose(string $model, string $prompt, string $question, array $tools, ?int $timeoutSeconds = null): array
     {
         ProviderToolSchema::assertValid($tools);
-        if (str_contains($question, 'FAKE provider error') || str_contains($question, 'FAKE timeout') ||
+        if (str_contains($question, 'FAKE timeout')) throw new RuntimeException('Synthetic provider timeout.', 28);
+        if (str_contains($question, 'FAKE provider error') ||
             str_contains($question, 'FAKE rate limit')) {
             throw new RuntimeException('Synthetic provider failure.');
         }
