@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "deviceKey": "Device Key",
+        "tokenDigest": "Token Digest",
+        "owner": "Owner",
+        "expiresAt": "Expires At",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

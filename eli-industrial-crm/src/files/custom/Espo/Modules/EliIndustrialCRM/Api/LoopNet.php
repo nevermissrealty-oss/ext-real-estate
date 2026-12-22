@@ -11,10 +11,11 @@ use Espo\Core\Api\ResponseComposer;
 use Espo\Core\Exceptions\BadRequest;
 use Espo\Core\Exceptions\NotFound;
 use Espo\Modules\EliIndustrialCRM\Tools\LoopNetEnrichment;
+use Espo\Modules\EliIndustrialCRM\Tools\ListingRefresh;
 
 final class LoopNet implements Action
 {
-    public function __construct(private LoopNetEnrichment $enrichment) {}
+    public function __construct(private LoopNetEnrichment $enrichment, private ListingRefresh $refresh) {}
 
     public function process(Request $request): Response
     {
@@ -25,6 +26,8 @@ final class LoopNet implements Action
                 'access' => ['allowed' => true],
                 'list' => $this->enrichment->list(),
                 'review' => $this->enrichment->review($this->id($request->getQueryParam('id'))),
+                'refresh-list' => ['pending' => $this->refresh->pending()],
+                'refresh-review' => $this->refresh->review($this->id($request->getQueryParam('id'))),
                 default => throw new NotFound(),
             };
         } else {
@@ -32,6 +35,9 @@ final class LoopNet implements Action
             $data = match ($operation) {
                 'stage' => $this->enrichment->stage($this->id($input['id'] ?? null), (array) ($input['candidate'] ?? [])),
                 'approve', 'reject' => $this->enrichment->decide($this->id($input['id'] ?? null), $operation === 'approve'),
+                'refresh-pair', 'refresh-unpair' => $this->refresh->pair($operation === 'refresh-pair'),
+                'lookup-log' => $this->refresh->manualLog($this->id($input['id'] ?? null), (array) ($input['outcomes'] ?? [])),
+                'refresh-approve', 'refresh-reject' => $this->refresh->decide($this->id($input['id'] ?? null), $operation === 'refresh-approve'),
                 default => throw new NotFound(),
             };
         }

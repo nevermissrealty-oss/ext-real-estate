@@ -134,7 +134,8 @@ final class LoopNetEnrichment
                 if ($approve) {
                     $address = LoopNetData::address($property);
                     if ($payload['address'] !== $address) throw new Conflict('The property address changed. Reject and look it up again.');
-                    $payload = LoopNetData::validate($payload, $address, $this->today());
+                    $validated = LoopNetData::validate($payload, $address, $this->today());
+                    $payload = ['marketSpecs' => $payload['marketSpecs'] ?? $validated['marketSpecs']] + $validated;
                     $changes = $this->changes($property, $payload);
                     if (isset($changes['images'])) {
                         $this->savePhotos($property, $changes['images'], $storedFiles);
@@ -143,7 +144,7 @@ final class LoopNetEnrichment
                     unset($changes['images']);
                     $applied = [...$applied, ...array_map(fn ($key) => LoopNetData::SPECS[$key], array_keys($changes))];
                     if ($applied) {
-                        $mark = $payload['kind'] === 'off-market' ? '* Off-market — verify before use' : 'Active LoopNet listing';
+                        $mark = $payload['kind'] === 'off-market' ? '* Off-market — verify before use' : 'Active listing';
                         $note = $mark . ' · ' . ($payload['date'] ?? 'Source date not stated') . ' · Reviewed ' . $this->today()->format('Y-m-d') .
                             ' · ' . implode(', ', $applied) . "\n" . $payload['source'];
                         $property->set($changes + ['eliLoopNetEvidence' => trim((string) $property->get('eliLoopNetEvidence') . "\n\n" . $note)]);

@@ -39,11 +39,13 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
 
         async refresh() {
             try {
-                const data = await client.get('list');
+                const [data, refresh] = await Promise.all([client.get('list'), client.get('refresh-list')]);
                 if (!this.content.isConnected) return;
                 this.rows = data.eligible;
                 this.pending = data.pending;
+                this.refreshPending = refresh.pending;
                 this.draw();
+                if (this.options.openRefresh) this.content.querySelector('[data-role=refresh-queue]')?.scrollIntoView({block: 'nearest'});
             } catch (error) {
                 this.notice.textContent = error?.status === 403 ? 'LoopNet enrichment is not available for your CRM role.' :
                     'Could not load LoopNet enrichment.';
@@ -119,7 +121,16 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 line.append(node('span', address(row)), action('Review', () => this.review(row.proposal)));
                 reviews.append(line);
             }
-            this.content.replaceChildren(queue, reviews);
+            const listing = node('section', undefined, 'ec-card ln-card');
+            listing.dataset.role = 'refresh-queue';
+            listing.append(node('h2', 'Listing refresh review', 'h4'));
+            if (!this.refreshPending.length) listing.append(node('p', 'No changes awaiting review.'));
+            for (const row of this.refreshPending) {
+                const line = node('div', undefined, 'ln-property');
+                line.append(node('span', row.name), action('Review change', () => this.reviewRefresh(row.id)));
+                listing.append(line);
+            }
+            this.content.replaceChildren(...(this.options.openRefresh ? [listing, queue, reviews] : [queue, reviews, listing]));
             update();
         }
 
@@ -156,6 +167,11 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                         const reply = await client.call(this.extensionId, {type: 'lookup', job: this.lookup, address: item.address});
                         this.lookup = null;
                         if (this.stopped) break;
+                        if (reply.outcomes?.length) {
+                            await client.post('lookup-log', {id, outcomes: reply.outcomes});
+                            const blocked = reply.outcomes.filter(row => row.status === 'blocked').map(row => row.domain);
+                            if (blocked.length) resultNotes.push(`Skipped blocked sources: ${[...new Set(blocked)].join(', ')}.`);
+                        }
                         if (reply.status === 'blocked' || reply.status === 'error') {
                             resultNotes.push(statuses[reply.status]);
                             break;
@@ -189,9 +205,9 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 const historical = proposal.kind === 'off-market';
                 const section = node('section', undefined, 'ec-card ln-card');
                 section.append(node('h2', address(proposal), 'h4'),
-                    node('p', historical ? '* Off-market property record — verify before use.' : 'Active LoopNet listing'),
+                    node('p', historical ? '* Off-market property record — verify before use.' : 'Active listing'),
                     node('p', `Source updated: ${proposal.date || 'not stated'} · Retrieved: ${proposal.retrieved || 'not recorded'} UTC`));
-                const source = node('a', 'Open source on LoopNet');
+                const source = node('a', 'Open public source');
                 source.href = proposal.source;
                 source.target = '_blank';
                 source.rel = 'noopener noreferrer';
@@ -200,7 +216,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 const current = node('section', undefined, 'ln-column');
                 const proposed = node('section', undefined, 'ln-column');
                 current.append(node('h3', 'Current CRM record', 'h5'));
-                proposed.append(node('h3', 'LoopNet proposal', 'h5'));
+                proposed.append(node('h3', 'Source proposal', 'h5'));
                 for (const field of proposal.fields) {
                     current.append(node('p', `${field.label}: ${value(field.current)}`));
                     proposed.append(node('p', `${field.label}${historical ? '*' : ''}: ${value(field.proposed)} · ${field.willFill ? 'Fill blank' : 'Keep current'}`));
@@ -238,6 +254,51 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 this.content.replaceChildren(section);
             } catch {
                 this.notice.textContent = 'Could not open this proposal.';
+            }
+        }
+
+        async reviewRefresh(id) {
+            try {
+                const review = await client.get('refresh-review', {id});
+                const card = node('section', undefined, 'ec-card ln-card');
+                const historical = review.market !== 'active';
+                card.append(node('h2', address(review), 'h4'),
+                    node('p', `${historical ? '* ' : ''}Source status: ${review.market} · Checked ${review.checkedAt} UTC`));
+                if (historical) card.append(node('p', '* Verify the off-market status before applying.'));
+                const source = node('a', 'Open watched source');
+                source.href = review.source;
+                source.target = '_blank';
+                source.rel = 'noopener noreferrer';
+                card.append(source);
+                const comparison = node('div', undefined, 'ln-comparison');
+                const current = node('section', undefined, 'ln-column');
+                const proposed = node('section', undefined, 'ln-column');
+                current.append(node('h3', 'Current CRM', 'h5'));
+                proposed.append(node('h3', 'Proposed update', 'h5'));
+                for (const field of review.fields) {
+                    current.append(node('p', `${field.label}: ${value(field.old)}`));
+                    proposed.append(node('p', `${field.label}${historical ? '*' : ''}: ${value(field.new)}`));
+                }
+                comparison.append(current, proposed);
+                card.append(comparison);
+                const actions = node('div', undefined, 'ln-actions');
+                const decide = async decision => {
+                    for (const element of actions.children) element.disabled = true;
+                    try {
+                        const result = await client.post(`refresh-${decision}`, {id});
+                        this.notice.textContent = result.status === 'Approved' ? 'Listing changes applied.' : 'Rejected. This listing is snoozed for 30 days.';
+                        await this.refresh();
+                    } catch (error) {
+                        this.notice.textContent = error?.getResponseHeader?.('X-Status-Reason') || 'Could not save the refresh decision.';
+                        for (const element of actions.children) element.disabled = false;
+                    }
+                };
+                actions.append(action('Back to queue', () => this.draw()), action('Reject and snooze 30 days', () => decide('reject')),
+                    action('Approve changes', () => decide('approve'), true));
+                card.append(actions);
+                this.content.replaceChildren(card);
+            } catch {
+                this.notice.textContent = 'Could not open this listing refresh.';
             }
         }
     };

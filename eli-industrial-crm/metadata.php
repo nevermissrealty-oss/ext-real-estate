@@ -214,6 +214,14 @@ $internal = [
         'property' => $link('RealEstateProperty'), 'status' => $string, 'payload' => $text + ['dbType' => 'mediumtext'],
         'stagedBy' => $link('User'), 'stagedAt' => $dateTime, 'decidedBy' => $link('User'), 'decidedAt' => $dateTime,
         'applied' => ['type' => 'jsonArray'],
+        'refreshDueAt' => $dateTime, 'refreshPending' => ['type' => 'bool', 'default' => false],
+        'refreshData' => $text + ['dbType' => 'mediumtext'],
+    ],
+    'EliListingRefreshDevice' => [
+        'deviceKey' => $string, 'tokenDigest' => $string, 'owner' => $link('User'), 'expiresAt' => $dateTime,
+    ],
+    'EliListingLookup' => [
+        'property' => $link('RealEstateProperty'), 'checkedBy' => $link('User'), 'checkedAt' => $dateTime, 'outcomes' => $text,
     ],
     'EliIntakeAllowlist' => [
         'stateKey' => $string, 'senders' => ['type' => 'jsonArray'],
@@ -272,7 +280,7 @@ $unique = [
     'EliAlertAcknowledgement' => 'ackKey',
     'EliConnectorFixture' => 'connectionKey',
     'EliIntakeMessage' => 'sourceKey', 'EliIntakeItem' => 'itemKey', 'EliIntakeCheckpoint' => 'pollKey',
-    'EliIntakeAllowlist' => 'stateKey',
+    'EliIntakeAllowlist' => 'stateKey', 'EliListingRefreshDevice' => 'deviceKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
     'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey', 'EliSpreadsheetBatch' => 'confirmationKey',
@@ -360,6 +368,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'EliLoopNetProposal') {
         $definition['indexes']['eliLoopNetPending'] = ['columns' => ['status', 'propertyId', 'deleted']];
+        $definition['indexes']['eliListingRefreshDue'] = ['columns' => ['refreshPending', 'refreshDueAt', 'deleted']];
     }
     if ($scope === 'Task') {
         $definition['fields']['parent'] = ['entityList' => ['__APPEND__', 'RealEstateProperty', 'RealEstateRequest']];

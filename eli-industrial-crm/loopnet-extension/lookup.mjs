@@ -36,9 +36,10 @@ export function selectCandidate(candidates, expected, now = new Date()) {
 class Blocked extends Error {}
 
 async function read(url, signal, limit) {
-    const response = await fetch(url, {credentials: 'omit', redirect: 'error', cache: 'no-store',
+    const response = await fetch(url, {credentials: 'omit', redirect: 'manual', cache: 'no-store',
         signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])});
-    if ([401, 403, 429].includes(response.status)) throw new Blocked();
+    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400) ||
+        [401, 403, 429].includes(response.status)) throw new Blocked();
     if (response.status === 404 || response.status === 410) return null;
     if (!response.ok || !response.body) throw new Error('Page unavailable.');
     const reader = response.body.getReader();
@@ -65,8 +66,9 @@ async function documentAt(url, signal) {
     const template = document.createElement('template');
     template.innerHTML = await body.text();
     const page = template.content;
-    if (/access denied|just a moment|verify you are human|unusual traffic|sign in to continue/i.test(page.querySelector('title')?.textContent || '') ||
-        page.querySelector('form[action*="captcha"], #challenge-form, input[name="cf-turnstile-response"]')) throw new Blocked();
+    if (/access denied|just a moment|verify you are human|unusual traffic|sign in to continue|^(?:sign in|log in|login)\b/i
+        .test(page.querySelector('title')?.textContent || '') ||
+        page.querySelector('form[action*="captcha"], #challenge-form, input[name="cf-turnstile-response"], main input[type="password"]')) throw new Blocked();
     return page;
 }
 
@@ -148,12 +150,11 @@ export function parseCandidate(page, source, expected) {
     const exact = structuredMatches[0]?.address || headings.map(text => addressText((text || '').split('|')[0].trim()))
         .find(item => item && sameAddress(item, expected));
     if (!exact) return null;
-    const kind = /\/listing\//i.test(source) ? 'listing' : 'off-market';
-    const text = page.querySelector('main')?.textContent || page.textContent;
+    const provider = new URL(source).hostname.replace(/^www\./, '');
     const read = facts(page);
-    if (kind === 'listing' && (/no longer (?:advertised|available)|this listing (?:is inactive|has expired)|off.market listing/i.test(text) ||
-        !headings.some(heading => /\bfor (?:lease|sale)\b/i.test(heading || '')) &&
-        !read('date on market', 'date listed'))) return null;
+    const market = marketState(page, headings, read, provider === 'loopnet.com' && new URL(source).pathname.startsWith('/property/'));
+    if (!market) return null;
+    const kind = market === 'active' ? 'listing' : 'off-market';
     const numbers = (value, pattern) => {
         const matched = pattern.exec(value);
         return matched ? Number(matched[1].replaceAll(',', '')) : undefined;
@@ -176,8 +177,33 @@ export function parseCandidate(page, source, expected) {
         ...structuredMatches.map(entry => entry.item.dateModified)].map(dateOnly).filter(Boolean));
     const images = [...new Set([page.querySelector('meta[property="og:image"]')?.content,
         ...structuredMatches.flatMap(entry => [].concat(entry.item.image || []).map(image => typeof image === 'string' ? image : image?.url))])]
-        .filter(url => typeof url === 'string' && /^https:\/\/images\d*\.loopnet\.com\/[^?#\s]+$/i.test(url)).slice(0, 3);
-    return {source, kind, date: updates.size === 1 ? [...updates][0] : null, address: exact, specs, images};
+        .filter(url => {
+            try {
+                const parsed = new URL(url);
+                return parsed.protocol === 'https:' && !parsed.search && !parsed.hash && !parsed.username && !parsed.password && !parsed.port &&
+                    (photoHosts.includes(parsed.hostname) || provider !== 'loopnet.com' && parsed.hostname.replace(/^www\./, '') === provider);
+            } catch { return false; }
+        }).slice(0, 3);
+    if (kind === 'listing') {
+        const price = /^\$\s*([\d,.]+)\s*(\/sf)?$/i.exec(read('sale price', 'asking price', 'price'));
+        if (price) specs[price[2] ? 'eliSalePerSf' : 'eliSaleTotal'] = Number(price[1].replaceAll(',', ''));
+    }
+    return {source, kind, market, date: updates.size === 1 ? [...updates][0] : null, address: exact, specs, images};
+}
+
+function marketState(page, headings, read, propertyRecord) {
+    const explicit = read('listing status', 'property status', 'availability', 'status');
+    const selected = [explicit, ...headings, ...[...page.querySelectorAll('[data-listing-status], .listing-status, [itemprop=availability]')]
+        .map(node => node.getAttribute('data-listing-status') || node.getAttribute('content') || node.textContent)].join('\n');
+    if (/^(?:sold|leased|off[- ]market|unavailable)$/im.test(selected.trim())) {
+        if (/^sold$/im.test(selected.trim())) return 'sold';
+        if (/^leased$/im.test(selected.trim())) return 'leased';
+        return 'off-market';
+    }
+    if (/this (?:property|listing) (?:is )?no longer (?:advertised|available)|this listing (?:is inactive|has expired)/i.test(page.textContent) ||
+        propertyRecord) return 'off-market';
+    if (/\bfor (?:lease|sale)\b/i.test(selected) || read('date on market', 'date listed')) return 'active';
+    return null;
 }
 
 async function photo(url, signal) {
@@ -254,3 +280,105 @@ export async function lookup(expected, signal) {
         return {status: 'error'};
     }
 }
+
+function brokerLinks(page, base, filter) {
+    const domain = new URL(base).hostname.replace(/^www\./, '');
+    return [...new Set([...page.querySelectorAll('a[href]')].flatMap(link => {
+        try {
+            const url = new URL(link.getAttribute('href'), base);
+            if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || !publicPath(url.pathname) ||
+                !providerHosts.includes(url.hostname) || url.hostname.replace(/^www\./, '') !== domain || !filter(url, link)) return [];
+            return [url.origin + url.pathname];
+        } catch { return []; }
+    }))];
+}
+
+async function scanBroker(domain, address, signal) {
+    const base = `https://www.${domain}/`;
+    try {
+        const home = await documentAt(base, signal);
+        if (!home) return {domain, status: 'no-match', candidates: []};
+        const indices = brokerLinks(home, base, (url, link) => url.pathname !== '/' &&
+            /^(?:properties|listings|availabilities|available properties|property search|find (?:a )?property)$/i.test(link.textContent.trim()))
+            .slice(0, 1);
+        const pages = [[home, base]];
+        if (indices.length) {
+            const index = await documentAt(indices[0], signal);
+            if (index) pages.push([index, indices[0]]);
+        }
+        const expectedStreet = slug(normalize(address.street));
+        const links = new Set();
+        for (const [page, url] of pages) {
+            brokerLinks(page, url, (target, link) => {
+                const text = slug(normalize(link.textContent.trim()));
+                const parts = target.pathname.toLowerCase().split('/');
+                return text === expectedStreet || text.startsWith(`${expectedStreet}-`) ||
+                    parts.some(part => part === expectedStreet || part.startsWith(`${expectedStreet}-`) ||
+                        part === slug(address.street) || part.startsWith(`${slug(address.street)}-`));
+            }).forEach(link => links.add(link));
+        }
+        if (links.size > 4) return {domain, status: 'ambiguous', candidates: []};
+        const candidates = [];
+        for (const url of links) {
+            const page = await documentAt(url, signal);
+            const candidate = page && parseCandidate(page, url, address);
+            if (candidate) candidates.push(candidate);
+        }
+        const today = new Date();
+        const cutoff = new Date(today);
+        cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 3);
+        const dated = candidates.filter(item => item.date > cutoff.toISOString().slice(0, 10) && item.date <= today.toISOString().slice(0, 10));
+        const result = selectCandidate(dated, address, today);
+        return {domain, status: candidates.length && !dated.length ? 'stale' : result.status,
+            candidates: result.status === 'match' ? [result.candidate] : []};
+    } catch (error) {
+        return {domain, status: error instanceof Blocked ? 'blocked' : signal.aborted ? 'cancelled' : 'error', candidates: []};
+    }
+}
+
+export async function lookupAll(address, signal) {
+    if (!validAddress(address)) return {status: 'no-match', outcomes: []};
+    const loopnet = await lookup(address, signal);
+    const outcomes = [{domain: 'loopnet.com', status: loopnet.status}];
+    if (loopnet.candidate?.kind === 'listing' || loopnet.status === 'ambiguous' || signal.aborted) return {...loopnet, outcomes};
+    const matches = loopnet.candidate ? [loopnet.candidate] : [];
+    for (let start = 0; start < brokers.length && !signal.aborted; start += 3) {
+        const scanned = await Promise.all(brokers.slice(start, start + 3).map(domain => scanBroker(domain, address, signal)));
+        for (const {domain, status, candidates} of scanned) {
+            outcomes.push({domain, status});
+            matches.push(...candidates);
+        }
+    }
+    if (signal.aborted) return {status: 'cancelled', outcomes};
+    if (outcomes.some(row => row.status === 'ambiguous')) return {status: 'ambiguous', outcomes};
+    const result = selectCandidate(matches, address);
+    if (result.status !== 'match') return {status: outcomes.some(row => row.status === 'stale') && result.status === 'no-match' ? 'stale' : result.status, outcomes};
+    const {images = [], photos = [], ...candidate} = result.candidate;
+    for (const url of images) {
+        try {
+            const data = await photo(url, signal);
+            if (data) photos.push(data);
+        } catch (error) {
+            if (error instanceof Blocked) outcomes.push({domain: new URL(candidate.source).hostname.replace(/^www\./, ''), status: 'blocked'});
+            break;
+        }
+    }
+    if (!Object.values(candidate.specs).some(value => value !== undefined) && !photos.length) return {status: 'no-match', outcomes};
+    return {status: 'match', candidate: {...candidate, photos}, outcomes};
+}
+
+export async function observe(source, address, signal) {
+    try {
+        const url = new URL(source);
+        if (url.protocol !== 'https:' || !providerHosts.includes(url.hostname) || !publicPath(url.pathname) ||
+            url.username || url.password || url.port || url.search || url.hash || !validAddress(address)) return {status: 'no-match'};
+        const page = await documentAt(source, signal);
+        const candidate = page && parseCandidate(page, source, address);
+        if (!candidate) return {status: 'no-match'};
+        const {images, ...observation} = candidate;
+        return {status: 'match', observation};
+    } catch (error) {
+        return {status: error instanceof Blocked ? 'blocked' : 'error'};
+    }
+}
+import {brokers, photoHosts, providerHosts, publicPath} from './sources.mjs';

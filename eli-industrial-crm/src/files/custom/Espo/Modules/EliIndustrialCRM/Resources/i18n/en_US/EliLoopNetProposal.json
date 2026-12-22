@@ -8,6 +8,9 @@
         "decidedBy": "Decided By",
         "decidedAt": "Decided At",
         "applied": "Applied",
+        "refreshDueAt": "Refresh Due At",
+        "refreshPending": "Refresh Pending",
+        "refreshData": "Refresh Data",
         "name": "Name",
         "assignedUser": "Assigned User",
         "teams": "Teams"

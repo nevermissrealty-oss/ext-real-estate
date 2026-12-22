@@ -29,6 +29,17 @@
         "applied": {
             "type": "jsonArray"
         },
+        "refreshDueAt": {
+            "type": "datetime"
+        },
+        "refreshPending": {
+            "type": "bool",
+            "default": false
+        },
+        "refreshData": {
+            "type": "text",
+            "dbType": "mediumtext"
+        },
         "name": {
             "type": "varchar",
             "required": true
@@ -72,6 +83,13 @@
             "columns": [
                 "status",
                 "propertyId",
+                "deleted"
+            ]
+        },
+        "eliListingRefreshDue": {
+            "columns": [
+                "refreshPending",
+                "refreshDueAt",
                 "deleted"
             ]
         }

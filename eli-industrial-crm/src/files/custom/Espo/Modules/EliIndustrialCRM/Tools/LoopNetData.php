@@ -14,6 +14,23 @@ final class LoopNetData
         'eliAvailableSf' => 'Available SF', 'eliBuildingSf' => 'Building SF', 'eliClearHeight' => 'Clear height (ft)',
         'eliDocks' => 'Loading docks', 'eliAskingRent' => 'Asking rent', 'eliRentBasis' => 'Rent basis',
     ];
+    public const BROKERS = [
+        'busselrealty.com', 'cbre.com', 'jll.com', 'cushmanwakefield.com', 'colliers.com', 'newmark.com',
+        'lee-associates.com', 'kbcadvisors.com', 'hellerindustrial.com', 'greekdevelopment.com', 'centerpoint.com',
+        'prologis.com', 'commercialsearch.com', 'commercialcafe.com', 'cityfeet.com', 'crexi.com',
+    ];
+
+    public static function domain(mixed $source): ?string
+    {
+        if (!is_string($source) || strlen($source) > 500 || !filter_var($source, FILTER_VALIDATE_URL)) return null;
+        $parts = parse_url($source);
+        $domain = preg_replace('/^www\./', '', strtolower($parts['host'] ?? ''));
+        $path = $parts['path'] ?? '';
+        if (($parts['scheme'] ?? '') !== 'https' || !$path || $path === '/' || isset($parts['port']) || isset($parts['query']) ||
+            isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass']) ||
+            preg_match('~/(?:login|sign-in|signin|sign-up|signup|accounts?|contacts?|people|professionals|agents?|brokers?|privacy)(?:/|$)~i', rawurldecode($path))) return null;
+        return in_array($domain, ['loopnet.com', ...self::BROKERS], true) ? $domain : null;
+    }
 
     public static function address(Entity $property): array
     {
@@ -35,23 +52,19 @@ final class LoopNetData
 
     public static function validate(array $input, array $expected, DateTimeImmutable $today): array
     {
-        $address = (array) ($input['address'] ?? []);
-        foreach (['street', 'town', 'state', 'zip'] as $key) {
-            if ($key === 'zip' && $expected[$key] === '') continue;
-            if (!is_string($address[$key] ?? null) ||
-                self::normalize($address[$key]) !== self::normalize($expected[$key])) {
-                throw new BadRequest('LoopNet did not return an exact address match.');
-            }
-        }
+        self::assertAddress($input, $expected);
         $source = $input['source'] ?? null;
+        $domain = self::domain($source);
         $kind = $input['kind'] ?? null;
         $pattern = match ($kind) {
             'listing' => '~^https://(?:www\.)?loopnet\.com/listing/[^/?#]+/\d+/?$~iD',
             'off-market' => '~^https://(?:www\.)?loopnet\.com/property/[^/?#]+/[\w%.-]+/?$~iD',
             default => throw new BadRequest('Unsupported LoopNet source.'),
         };
-        if (!is_string($source) || strlen($source) > 500 || !preg_match($pattern, $source)) {
-            throw new BadRequest('Use a public LoopNet listing or property record URL.');
+        $market = $input['market'] ?? ($kind === 'listing' ? 'active' : 'off-market');
+        if (!$domain || ($domain === 'loopnet.com' && !preg_match($pattern, $source)) ||
+            !in_array($market, ['active', 'off-market', 'sold', 'leased'], true) || ($market === 'active') !== ($kind === 'listing')) {
+            throw new BadRequest('Use a supported public listing or property record URL.');
         }
         $date = $input['date'] ?? null;
         if ($date !== null) {
@@ -60,8 +73,8 @@ final class LoopNetData
                 throw new BadRequest('Incorrect LoopNet source date.');
             }
         }
-        if ($kind === 'off-market' && (!$date || $date <= $today->modify('-3 years')->format('Y-m-d'))) {
-            throw new BadRequest('Off-market records require a source update less than three years old.');
+        if (($kind === 'off-market' || $domain !== 'loopnet.com') && (!$date || $date <= $today->modify('-3 years')->format('Y-m-d'))) {
+            throw new BadRequest('This source requires an update less than three years old.');
         }
 
         $values = [];
@@ -89,7 +102,7 @@ final class LoopNetData
             $image = (array) $image;
             $base64 = $image['data'] ?? null;
             $url = $image['url'] ?? null;
-            if (!is_string($url) || strlen($url) > 700 || !preg_match('~^https://images\d*\.loopnet\.com/[^?#\s]+$~iD', $url) ||
+            if (!is_string($url) || strlen($url) > 700 || !self::allowedPhoto($url, $domain) ||
                 !is_string($base64) || strlen($base64) > 950000) {
                 throw new BadRequest('Invalid LoopNet photo.');
             }
@@ -102,8 +115,41 @@ final class LoopNetData
         }
         if (!$values && !$photos) throw new BadRequest('No verifiable property facts or photos were found.');
 
-        return ['source' => $source, 'kind' => $kind, 'date' => $date, 'address' => $expected, 'specs' => $values,
-            'photos' => array_values($photos)];
+        return ['source' => $source, 'kind' => $kind, 'market' => $market, 'date' => $date, 'address' => $expected, 'specs' => $values,
+            'marketSpecs' => self::marketSpecs($facts), 'photos' => array_values($photos)];
+    }
+
+    public static function assertAddress(array $input, array $expected): void
+    {
+        $address = (array) ($input['address'] ?? []);
+        foreach (['street', 'town', 'state', 'zip'] as $key) {
+            if ($key === 'zip' && $expected[$key] === '') continue;
+            if (!is_string($address[$key] ?? null) ||
+                self::normalize($address[$key]) !== self::normalize($expected[$key])) {
+                throw new BadRequest('The source did not return an exact address match.');
+            }
+        }
+    }
+
+    public static function marketSpecs(array $facts): array
+    {
+        $result = [];
+        foreach (['eliSaleTotal' => 1000000000, 'eliSalePerSf' => 1000000, 'eliAvailableSf' => 20000000] as $key => $max) {
+            $value = $facts[$key] ?? null;
+            if ((is_int($value) || ($key !== 'eliAvailableSf' && is_float($value))) && $value > 0 && $value <= $max) $result[$key] = $value;
+        }
+        $rent = $facts['eliAskingRent'] ?? null;
+        if ((is_int($rent) || is_float($rent)) && $rent > 0 && $rent <= 100000000 &&
+            in_array($facts['eliRentBasis'] ?? null, ['USD/SF/year', 'USD/month', 'USD/year'], true)) {
+            $result += ['eliAskingRent' => $rent, 'eliRentBasis' => $facts['eliRentBasis']];
+        }
+        return $result;
+    }
+
+    private static function allowedPhoto(string $url, string $domain): bool
+    {
+        return $domain === 'loopnet.com' ? (bool) preg_match('~^https://images[1-4]?\.loopnet\.com/[^?#\s]+$~iD', $url) :
+            self::domain($url) === $domain;
     }
 
     private static function normalize(string $value): string

@@ -12,7 +12,7 @@ define('eli-industrial-crm:controllers/connectors', ['controller'], Controller =
         }
 
         actionLoopnet(options) {
-            this.main('eli-industrial-crm:views/loopnet', {propertyId: options?.id}, view => view.render());
+            this.main('eli-industrial-crm:views/loopnet', {propertyId: options?.id, openRefresh: options?.refresh === '1'}, view => view.render());
         }
     };
 });
