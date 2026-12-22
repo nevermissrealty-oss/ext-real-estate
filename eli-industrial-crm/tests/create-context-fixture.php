@@ -191,6 +191,17 @@ try {
     foreach ($streams as $row) $parents[$row->get('parentType')] = $row->get('parentId');
     $check(($parents['Contact'] ?? null) === $contact->getId() && ($parents['RealEstateProperty'] ?? null) === $propertyId,
         'A single Working Note is visible in both record streams.');
+    $check($entities->getRDBRepository('Contact')->getRelation($contact, 'eliWorkingNotes')->findOne()?->get('body') ===
+        'FAKE talked about Division', 'The related note carries its readable body.');
+    $note->set('propertyId', $lookalike->getId());
+    $entities->saveEntity($note);
+    $noteStreams = static fn () => $entities->getRDBRepository('Note')->where(['relatedType' => 'EliNote', 'relatedId' => $note->getId()]);
+    $check($noteStreams()->where(['parentId' => $propertyId])->count() === 0 &&
+        $noteStreams()->where(['parentId' => $lookalike->getId()])->count() === 1, 'Relink removes the old stream entry.');
+    $properties = array_column($showings->contactProperties($contact->getId()), null, 'id');
+    $check(in_array('Working note', $properties[$lookalike->getId()]['links'], true), 'Contact Properties includes note-linked properties.');
+    $entities->removeEntity($note);
+    $check($noteStreams()->count() === 0, 'Deleting the working note removes both projections.');
     $serviceFactory = $factory->create(ServiceFactory::class);
     $propertyService = $serviceFactory->create('RealEstateProperty');
     $duplicate = (object) (['name' => "FAKE Duplicate $token", 'addressCity' => 'Edison',

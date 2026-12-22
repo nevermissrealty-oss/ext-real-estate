@@ -665,7 +665,9 @@ $write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
 $write('metadata/scopes/Contact', ['duplicateCheckFieldList' => ['__APPEND__', 'phoneNumber']]);
 $relatedCreate = 'eli-industrial-crm:handlers/create-context';
 $write('metadata/clientDefs/Contact', ['recordViews' => ['detail' => 'eli-industrial-crm:views/contact-detail'],
+    'streamPanelView' => 'eli-industrial-crm:views/linked-note-stream',
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel,
+    'eliWorkingNotes' => ['layout' => [['name' => 'name', 'link' => true], ['name' => 'body']]],
     'opportunities' => ['link' => 'opportunities', 'createHandler' => $relatedCreate],
     'requestsPrimary' => ['link' => 'requestsPrimary', 'createHandler' => $relatedCreate, 'select' => false]],
     'sidePanels' => ['detail' => $activityPanels(true)]]);
@@ -874,7 +876,9 @@ foreach (['RealEstateProperty' => 'matchingRequests', 'RealEstateRequest' => 'ma
         'viewSetupHandlers' => $scope === 'RealEstateProperty'
             ? ['list' => ['__APPEND__', 'eli-industrial-crm:handlers/property-navigation']] : [],
         'sidePanels' => ['detail' => $activityPanels(false)],
-        'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'opportunities' => ['createHandler' => $relatedCreate]],
+        'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'opportunities' => ['createHandler' => $relatedCreate]] +
+            ($scope === 'RealEstateProperty' ? ['eliWorkingNotes' => ['layout' => [['name' => 'name', 'link' => true], ['name' => 'body']]]] : []),
+        ...($scope === 'RealEstateProperty' ? ['streamPanelView' => 'eli-industrial-crm:views/linked-note-stream'] : []),
         'dynamicHandler' => null,
         'dynamicLogic' => ['panels' => [$panel => ['visible' => ['conditionGroup' => [['type' => 'isTrue', 'attribute' => 'eliShowLegacyMatches']]]]]],
     ]);

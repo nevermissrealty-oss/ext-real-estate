@@ -78,15 +78,16 @@ final class Showings
         if ($this->acl->checkField('Contact', 'properties')) {
             foreach ($repo->getRelation($contact, 'properties')->find() as $property) $append($property, 'Linked');
         }
-        foreach (['opportunities', 'opportunitiesPrimary', 'eliQuickActivities'] as $link) {
-            $scope = $link === 'eliQuickActivities' ? 'EliQuickActivity' : 'Opportunity';
+        foreach (['opportunities' => 'Opportunity', 'opportunitiesPrimary' => 'Opportunity',
+            'eliQuickActivities' => 'EliQuickActivity', 'eliWorkingNotes' => 'EliNote'] as $link => $scope) {
             if (!$this->acl->checkField('Contact', $link) || !$this->acl->checkScope($scope, 'read') ||
                 !$this->acl->checkField($scope, 'property')) continue;
             foreach ($repo->getRelation($contact, $link)->find() as $record) {
                 $propertyId = $record->get('propertyId');
                 if (!$propertyId || !$this->acl->checkEntityRead($record)) continue;
-                $append($this->entities->getEntityById('RealEstateProperty', $propertyId),
-                    $scope === 'Opportunity' ? 'Opportunity' : 'Activity');
+                $append($this->entities->getEntityById('RealEstateProperty', $propertyId), match ($scope) {
+                    'Opportunity' => 'Opportunity', 'EliNote' => 'Working note', default => 'Activity',
+                });
             }
         }
         if ($this->acl->checkScope('Meeting', 'read') && $this->acl->checkField('Meeting', 'eliProperties')) {

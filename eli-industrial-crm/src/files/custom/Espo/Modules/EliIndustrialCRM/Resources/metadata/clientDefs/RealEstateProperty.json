@@ -45,8 +45,20 @@
         },
         "opportunities": {
             "createHandler": "eli-industrial-crm:handlers\/create-context"
+        },
+        "eliWorkingNotes": {
+            "layout": [
+                {
+                    "name": "name",
+                    "link": true
+                },
+                {
+                    "name": "body"
+                }
+            ]
         }
     },
+    "streamPanelView": "eli-industrial-crm:views\/linked-note-stream",
     "dynamicHandler": null,
     "dynamicLogic": {
         "panels": {
