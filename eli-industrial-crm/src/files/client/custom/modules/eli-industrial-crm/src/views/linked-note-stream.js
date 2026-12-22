@@ -27,7 +27,7 @@ define('eli-industrial-crm:views/linked-note-stream', ['views/stream/panel'], Pa
                     if (textarea.value === draft && !(this.seed.get('attachmentsIds') || []).length) this.setPostText(null);
                     this.loadLinkedNotes(section, results);
                     this.collection.fetchNew();
-                    this.model.trigger('eli-linked-note-saved');
+                    this.model.trigger('update-related:eliWorkingNotes');
                 });
                 await modal.render();
             };
