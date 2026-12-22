@@ -1,10 +1,10 @@
 define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industrial-crm:views/inventory-map',
-    'eli-industrial-crm:views/loopnet-client'], (Detail, InventoryMap, loopnet) => {
+    'eli-industrial-crm:views/loopnet-client', 'eli-industrial-crm:views/record-showings'], (Detail, InventoryMap, loopnet, showings) => {
     const sections = [
         ['Overview', 'Overview'], ['People', 'People'], ['Specs', 'Industrial specifications'],
         ['Pricing', 'Pricing and terms'], ['Map', 'Geocoding'], ['Record Info', 'Record information'],
         ['Stream', 'stream'], ['Quick Log', 'eliQuickActivities'], ['Listings', 'eliListings'],
-        ['Leases', 'eliLeases'], ['Opportunities', 'opportunities'], ['Documents', 'documents'],
+        ['Leases', 'eliLeases'], ['Opportunities', 'opportunities'], ['Showings', 'eliRecordShowings'], ['Documents', 'documents'],
         ['Activities', 'activities'], ['History', 'history'], ['Tasks', 'tasks'],
     ];
     const folded = new Set(['Map', 'Record Info', 'Stream', 'Listings', 'Leases', 'Documents', 'History', 'Tasks']);
@@ -24,6 +24,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
             window.addEventListener('scroll', this.jumpScroll, {passive: true});
             this.jumpObserver = new MutationObserver(() => this.setupPropertySections());
             this.jumpObserver.observe(this.el, {childList: true, subtree: true});
+            showings(this);
             this.setupPropertySections();
         }
         onRemove() {

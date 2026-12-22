@@ -1,4 +1,7 @@
 {
+    "recordViews": {
+        "detail": "eli-industrial-crm:views\/contact-detail"
+    },
     "relationshipPanels": {
         "eliQuickActivities": {
             "create": false,

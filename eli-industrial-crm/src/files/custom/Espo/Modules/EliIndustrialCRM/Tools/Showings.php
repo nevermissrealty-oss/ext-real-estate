@@ -9,6 +9,8 @@ use DateTimeZone;
 use Espo\Core\Acl;
 use Espo\Core\Exceptions\BadRequest;
 use Espo\Core\Exceptions\Forbidden;
+use Espo\Entities\User;
+use Espo\ORM\Entity;
 use Espo\ORM\EntityManager;
 
 final class Showings
@@ -19,7 +21,46 @@ final class Showings
         private Acl $acl,
         private Fixtures $fixtures,
         private CreateContext $context,
+        private User $user,
+        private MeetingAccess $meetingAccess,
     ) {}
+
+    public function forRecord(string $scope, string $id): array
+    {
+        if (!in_array($scope, ['Contact', 'RealEstateProperty'], true)) throw new BadRequest('Choose a contact or property.');
+        if (!$this->acl->checkScope('Meeting', 'read')) throw new Forbidden();
+        $source = $this->records->read($scope, MeetingProperties::id($id));
+        $this->records->requireFields('Meeting', ['name', 'dateStart', 'status', 'eliShowing', 'eliMeetingType']);
+        $repo = $this->entities->getRDBRepository($scope);
+        $property = $scope === 'RealEstateProperty';
+        $groups = [$repo->getRelation($source, $property ? 'eliMeetings' : 'meetings')->find(),
+            $this->entities->getRDBRepository('Meeting')->where(['parentType' => $scope, 'parentId' => $id])->find()];
+        $result = [];
+        foreach ($groups as $group) {
+            foreach ($group as $meeting) {
+                if (isset($result[$meeting->getId()]) || !$this->isReadableShowing($meeting)) continue;
+                $people = [];
+                if ($this->acl->checkField('Meeting', 'contacts') && $this->acl->checkScope('Contact', 'read') &&
+                    $this->acl->checkField('Contact', 'name')) {
+                    foreach ($this->entities->getRDBRepository('Meeting')->getRelation($meeting, 'contacts')->find() as $contact) {
+                        if ($this->acl->checkEntityRead($contact)) $people[] = ['id' => $contact->getId(), 'name' => $contact->get('name')];
+                    }
+                }
+                $result[$meeting->getId()] = ['id' => $meeting->getId(), 'name' => $meeting->get('name'),
+                    'start' => $meeting->get('dateStart'), 'status' => $meeting->get('status'), 'people' => $people,
+                    'outcome' => $this->acl->checkField('Meeting', 'eliOutcome') ? $meeting->get('eliOutcome') : null];
+            }
+        }
+        usort($result, static fn (array $a, array $b): int => $b['start'] <=> $a['start']);
+        return $result;
+    }
+
+    public function isReadableShowing(Entity $meeting): bool
+    {
+        $type = $meeting->get('eliMeetingType');
+        return ($meeting->get('eliShowing') || $type === 'Site Tour') && $this->acl->checkEntityRead($meeting) &&
+            (!in_array($type, MeetingAccess::FIELD_TYPES, true) || $this->meetingAccess->allowed());
+    }
 
     public function list(): array
     {
@@ -92,7 +133,8 @@ final class Showings
                 throw new BadRequest('This property already has a showing during that time. Choose another time.');
             }
             $name = $property->get('name');
-            [$owner, $team] = $this->context->assignment();
+            $owner = $this->user->getId();
+            $team = $this->user->get('defaultTeamId') ?: $this->context->assignment()[1];
             $showing = $this->records->save('Meeting', [
                 'name' => trim($title) ?: mb_substr("Showing — $name", 0, 255), 'description' => "Property: $name",
                 'status' => 'Planned', 'eliShowing' => true,

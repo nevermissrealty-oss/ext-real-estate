@@ -642,7 +642,8 @@ $taskDef['indexes']['eliFieldMeetingProperty'] = ['columns' => ['eliFieldMeeting
 $write('metadata/entityDefs/Task', $taskDef);
 $write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
 $relatedCreate = 'eli-industrial-crm:handlers/create-context';
-$write('metadata/clientDefs/Contact', ['relationshipPanels' => ['eliQuickActivities' => $quickPanel,
+$write('metadata/clientDefs/Contact', ['recordViews' => ['detail' => 'eli-industrial-crm:views/contact-detail'],
+    'relationshipPanels' => ['eliQuickActivities' => $quickPanel,
     'opportunities' => ['link' => 'opportunities', 'createHandler' => $relatedCreate],
     'requestsPrimary' => ['link' => 'requestsPrimary', 'createHandler' => $relatedCreate, 'select' => false]],
     'sidePanels' => ['detail' => $activityPanels(true)]]);

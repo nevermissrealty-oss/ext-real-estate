@@ -153,13 +153,25 @@ try {
         $savedReq->get('eliCompanyId') === $smart->getId() &&
         $entities->getEntityById('Contact', $elaine->getId())->get('accountId') === $smart->getId(),
         'Explicit company selection saves the criteria and fills the contact’s blank company.');
-    $showing = $factory->create(Showings::class)->create(['propertyId' => $propertyId, 'opportunityId' => $dealId,
+    $showings = $factory->create(Showings::class);
+    $showingDefaults = $context->defaults('Meeting', 'Opportunity', $dealId);
+    $check($showingDefaults['propertyId'] === $propertyId && $showingDefaults['opportunityId'] === $dealId &&
+        $showingDefaults['contactId'] === $contact->getId() && $showingDefaults['assignedUserId'] === $admin->getId(),
+        'Showing defaults carry the opportunity, property, contact, and current user.');
+    $showing = $showings->create(['propertyId' => $propertyId, 'opportunityId' => $dealId,
         'name' => "FAKE Showing $token", 'start' => '2028-01-04T15:00:00Z', 'end' => '2028-01-04T15:30:00Z']);
     $meeting = $entities->getEntityById('Meeting', $showing['showingId']);
-    $check($meeting->get('assignedUserId') === $eli->getId() && $meeting->get('name') === "FAKE Showing $token" &&
+    $check($meeting->get('assignedUserId') === $admin->getId() && $meeting->get('name') === "FAKE Showing $token" &&
         $meeting->get('eliRequirementId') === $requestId && $meeting->get('eliOpportunityId') === $dealId &&
         $entities->getRDBRepository('Meeting')->getRelation($meeting, 'contacts')->where(['id' => $contact->getId()])->count() === 1,
         'Showing inherits its known requirement, contact, opportunity and assigned user.');
+    $meeting->set(['status' => 'Held', 'eliOutcome' => 'FAKE fit review']);
+    $entities->saveEntity($meeting);
+    foreach (['Contact' => $contact->getId(), 'RealEstateProperty' => $propertyId] as $scope => $recordId) {
+        $row = array_column($showings->forRecord($scope, $recordId), null, 'id')[$meeting->getId()];
+        $check($row['status'] === 'Held' && $row['outcome'] === 'FAKE fit review' &&
+            $row['people'][0]['id'] === $contact->getId(), 'Held showing reloads on ' . $scope . '.');
+    }
 } finally {
     $tx->rollback();
 }

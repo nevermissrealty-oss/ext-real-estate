@@ -22,7 +22,7 @@ final class CreateContext
         $sources = match ($target) {
             'Opportunity' => ['', 'Contact', 'Account', 'RealEstateRequest', 'RealEstateProperty'],
             'RealEstateRequest' => ['Contact', 'Account'],
-            'Meeting' => ['', 'RealEstateProperty'],
+            'Meeting' => ['', 'RealEstateProperty', 'Opportunity', 'Contact'],
             default => [],
         };
         if (!in_array($scope, $sources, true) || ($scope !== '' && !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id))) {
@@ -31,7 +31,7 @@ final class CreateContext
         $this->requireCreate($target);
         $source = $scope === '' ? null : $this->records->read($scope, $id);
         if ($target === 'Opportunity') return $this->opportunity($source);
-        if ($target === 'Meeting') return $this->link('property', $source) + $this->link('assignedUser', $this->owner());
+        if ($target === 'Meeting') return $this->showing($source);
 
         $contact = $scope === 'Contact' ? $source : $this->soleContact($source);
         $account = $scope === 'Account' ? $source : $this->linked($source, 'account', 'Account');
@@ -116,14 +116,36 @@ final class CreateContext
             $this->acl->checkAssignmentPermission($eli) ? $eli : $this->user;
     }
 
-    public function assignment(): array
+    public function assignment(?User $owner = null): array
     {
-        $owner = $this->owner();
+        $owner ??= $this->owner();
         $team = $owner->get('defaultTeamId');
         if (!$team || !in_array($team, $owner->getTeamIdList(), true)) {
             throw new BadRequest('The assigned user needs a default CRM team.');
         }
         return [$owner->getId(), $team];
+    }
+
+    private function showing(?Entity $source): array
+    {
+        $scope = $source?->getEntityType();
+        $deal = $scope === 'Opportunity' ? $source : null;
+        $property = $scope === 'RealEstateProperty' ? $source : ($deal ? $this->linked($deal, 'property', 'RealEstateProperty') : null);
+        if ($property && !$deal && $this->acl->checkScope('Opportunity', 'read')) {
+            $visible = [];
+            foreach ($this->entities->getRDBRepository('Opportunity')->where(['propertyId' => $property->getId()])->find() as $row) {
+                if ($this->acl->checkEntityRead($row) && $this->acl->checkField('Opportunity', 'property')) $visible[] = $row;
+            }
+            if (count($visible) === 1) $deal = $visible[0];
+        }
+        $requirement = $deal ? $this->linked($deal, 'request', 'RealEstateRequest') : null;
+        $contact = $scope === 'Contact' ? $source : null;
+        if (!$contact && $deal) $contact = $this->linked($deal, 'contact', 'Contact') ?? $this->soleContact($deal);
+        if (!$contact && $requirement) $contact = $this->linked($requirement, 'contact', 'Contact');
+        if (!$contact && $property) $contact = $this->soleContact($property);
+        return $this->link('property', $property) + $this->link('opportunity', $deal) +
+            $this->link('requirement', $requirement) + $this->link('contact', $contact) +
+            $this->link('assignedUser', $this->user);
     }
 
     private function requireCreate(string $type): void

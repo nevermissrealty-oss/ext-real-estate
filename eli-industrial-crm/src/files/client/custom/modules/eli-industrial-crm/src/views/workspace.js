@@ -1069,9 +1069,10 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             const card = this.card('Record showing');
             card.append(element('p', 'Save the showing in the CRM only. No calendar invitation is sent.'));
             const initialId = this.options.recordId || '';
+            const source = initialId ? this.options.showingSource || 'RealEstateProperty' : '';
             const defaults = await this.get('create-defaults', {target: 'Meeting', id: initialId,
-                source: initialId ? 'RealEstateProperty' : ''});
-            const property = await this.picker(card, 'Property', 'RealEstateProperty', true, initialId);
+                source});
+            const property = await this.picker(card, 'Property', 'RealEstateProperty', true, defaults.propertyId);
             if (defaults.assignedUserName) card.append(element('p', 'Assigned User: ' + defaults.assignedUserName));
             const name = this.field(card, 'Name');
             name.maxLength = 255;
@@ -1083,9 +1084,9 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             };
             property.addEventListener('change', suggestName);
             suggestName();
-            const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest');
-            const opportunity = await this.picker(card, 'Opportunity (optional)', 'Opportunity');
-            const attendee = await this.picker(card, 'Attendee (optional)', 'Contact', true);
+            const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest', false, defaults.requirementId);
+            const opportunity = await this.picker(card, 'Opportunity (optional)', 'Opportunity', false, defaults.opportunityId);
+            const attendee = await this.picker(card, 'Attendee (optional)', 'Contact', true, defaults.contactId);
             const dateTime = this.getDateTime();
             const zone = dateTime.getTimeZone();
             const start = this.field(card, 'Starts (' + zone + ')');
@@ -1124,7 +1125,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 });
                 location.hash = '#Meeting/view/' + result.showingId;
             }, true), this.cancelLink(this.options.recordId ?
-                '#RealEstateProperty/view/' + encodeURIComponent(this.options.recordId) : '#EliShowings'));
+                `#${source}/view/` + encodeURIComponent(this.options.recordId) : '#EliShowings'));
             parent.append(card);
         }
 
