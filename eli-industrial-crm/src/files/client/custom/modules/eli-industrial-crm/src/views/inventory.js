@@ -1,6 +1,7 @@
 define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/inventory-filters',
     'eli-industrial-crm:views/inventory-map', 'eli-industrial-crm:views/lease-expiration',
-    'eli-industrial-crm:views/inventory-area'], (View, rules, InventoryMap, LeaseExpiration, areas) => {
+    'eli-industrial-crm:views/inventory-area', 'eli-industrial-crm:views/loopnet-client'],
+    (View, rules, InventoryMap, LeaseExpiration, areas, loopnet) => {
     const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
     const number = new Intl.NumberFormat('en-US');
     const numericAddress = new Intl.Collator(undefined, {numeric: true});
@@ -207,6 +208,11 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 });
                 toolbar.append(retry);
             }
+            const enrich = node('a', 'Enrich from LoopNet', 'ei-button');
+            enrich.href = '#EliConnectors/loopnet';
+            enrich.hidden = true;
+            toolbar.append(enrich);
+            loopnet.access().then(allowed => { if (allowed && enrich.isConnected) enrich.hidden = false; });
             toolbar.append(button('↓ Export', () => this.exportCsv()), button('Filters', () => this.renderFilters()));
             this.chips = node('div', null, 'ei-chips');
             toolbar.append(this.chips, button('Save Search', () => {

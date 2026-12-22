@@ -1,0 +1,10 @@
+{
+    "fields": {
+        "stateKey": "State Key",
+        "senders": "Senders",
+        "auditLog": "Audit Log",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

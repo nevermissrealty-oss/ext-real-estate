@@ -19,6 +19,7 @@ use Espo\Modules\EliIndustrialCRM\Tools\Assistant;
 use Espo\Modules\EliIndustrialCRM\Tools\Fixtures;
 use Espo\Modules\EliIndustrialCRM\Tools\Inventory;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
+use Espo\Modules\EliIndustrialCRM\Tools\CreateContext;
 use Espo\Modules\EliIndustrialCRM\Tools\BusselAi;
 use Espo\Modules\EliIndustrialCRM\Classes\Select\Task\PrimaryFilters\MyDue;
 use Espo\Modules\EliIndustrialCRM\Tools\LeaseExpiry;
@@ -35,6 +36,8 @@ use Espo\Modules\EliIndustrialCRM\Tools\MeetingProperties;
 use Espo\Modules\EliIndustrialCRM\Tools\MeetingAccess;
 use Espo\Modules\EliIndustrialCRM\Tools\MeetingFieldNotes;
 use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeTray;
+use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakeAllowlist;
+use Espo\Modules\EliIndustrialCRM\Tools\EmailIntakePreview;
 
 final class Workspace implements Action
 {
@@ -46,6 +49,7 @@ final class Workspace implements Action
         private Records $records,
         private Approvals $approvals,
         private Matching $matching,
+        private CreateContext $createContext,
         private Fixtures $fixtures,
         private Reports $reports,
         private Showings $showings,
@@ -63,6 +67,8 @@ final class Workspace implements Action
         private MeetingAccess $meetingAccess,
         private MeetingFieldNotes $meetingFieldNotes,
         private EmailIntakeTray $intake,
+        private EmailIntakeAllowlist $intakeAllowlist,
+        private EmailIntakePreview $intakePreview,
         private \Espo\Modules\EliIndustrialCRM\Tools\OperationsAccess $operationsAccess,
         private \Espo\Modules\EliIndustrialCRM\Tools\AlertAcknowledgements $acknowledgements,
         private \Espo\Core\Select\Helpers\UserTimeZoneProvider $timeZone,
@@ -74,6 +80,9 @@ final class Workspace implements Action
             throw new Forbidden();
         }
         $operation = $request->getRouteParam('operation');
+        if (in_array($operation, ['intake-settings', 'intake-allowlist', 'intake-test-parse'], true) && !$this->intake->allowed()) {
+            throw new Forbidden();
+        }
         $id = $request->getQueryParam('id') ?? '';
         if (in_array($operation, ['report', 'report-pdf', 'report-packet', 'today', 'acknowledge-task'], true)) {
             $this->operationsAccess->requireAccess();
@@ -98,6 +107,9 @@ final class Workspace implements Action
                 'import-batches' => $this->migration->batches(),
                 'choices' => $this->choices($request->getQueryParam('scope')),
                 'matches' => $this->matching->find($id),
+                'convert-defaults' => $this->matching->conversionDefaults($id, $request->getQueryParam('propertyId') ?? ''),
+                'create-defaults' => $this->createContext->defaults($request->getQueryParam('target') ?? '',
+                    $request->getQueryParam('source') ?? '', $id),
                 'match-counts' => $this->matching->counts(),
                 'company-counts' => $this->companyCounts(),
                 'showings' => $this->showings->list(),
@@ -109,6 +121,7 @@ final class Workspace implements Action
                 'intake-count' => ['pending' => $this->intake->count() ?? throw new Forbidden()],
                 'intake-tray' => $this->intake->list((int) $request->getQueryParam('offset')),
                 'intake-source' => $this->intake->source($id),
+                'intake-settings' => $this->intakeAllowlist->settings(),
                 'lease-missing-recipients' => $this->leaseExpiry->missingRecipients(),
                 'report' => $this->reports->run($request->getQueryParam('kind') ?? '', $id),
                 'report-pdf' => $this->reportPdf($request, $id),
@@ -129,7 +142,7 @@ final class Workspace implements Action
                 'inquiry' => $this->approvals->submit($input),
                 'showing' => $this->showings->create($input),
                 'decision' => $this->approvals->decide($input),
-                'convert' => $this->matching->convert($this->id($input, 'requirementId'), $this->id($input, 'propertyId')),
+                'convert' => $this->matching->convert($this->id($input, 'requirementId'), $this->id($input, 'propertyId'), $input['name'] ?? null),
                 'seed' => $this->fixtures->seed(),
                 'cleanup' => $this->cleanup($input),
                 'lease-preview' => $this->leasePreview->preview($input['csv'] ?? null),
@@ -145,6 +158,8 @@ final class Workspace implements Action
                 'meeting-properties' => $this->meetingProperties->change($input),
                 'meeting-field' => $this->meetingFieldNotes->update($input),
                 'intake-update' => $this->intake->update($this->id($input, 'id'), $input['action'] ?? null, $input),
+                'intake-allowlist' => $this->intakeAllowlist->change($this->user, $input['action'] ?? null, $input['address'] ?? null),
+                'intake-test-parse' => $this->intakePreview->preview($this->user, $input['mailbox'] ?? null, $input['address'] ?? null),
                 default => throw new BadRequest('Unknown workspace action.'),
             };
         }
@@ -159,6 +174,7 @@ final class Workspace implements Action
             'assistantProduction' => $this->busselAi->production(), 'dryRun' => true, 'sms' => false, 'approver' => $this->approvals->canApprove(),
             'assistantAiAvailable' => $this->busselAi->available(),
             'canViewOperations' => $this->operationsAccess->allowed(),
+            'canManageIntake' => $this->intake->allowed(),
             'approverName' => $this->approvals->approverName(),
             'fixtureCount' => $this->acl->checkAdmin() ? $this->fixtures->count() : null,
             'fixtureControls' => getenv('ELI_PRIVATE_FIXTURE') === '1' && $this->acl->checkAdmin(),

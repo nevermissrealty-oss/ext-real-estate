@@ -12,11 +12,11 @@ use RuntimeException;
 final class EmailIntakeFetch
 {
     public function __construct(private ComposioClient $client, private Config $config, private EmailIntakeStore $store,
-        private Log $log) {}
+        private Log $log, private EmailIntakeAllowlist $allowlist) {}
 
     public function poll(User $approver, string $now): ?int
     {
-        $senders = self::allowedSenders();
+        $senders = $this->allowlist->senders();
         if (!$senders || !$this->client->configured() || $this->client->fixture()) return null;
         foreach ($senders as $sender) {
             if (strlen($sender) > 254 || !filter_var($sender, FILTER_VALIDATE_EMAIL)) {
@@ -110,10 +110,4 @@ final class EmailIntakeFetch
         return hash_hmac('sha256', 'eli-composio:' . $approver->getId(), $key);
     }
 
-    public static function allowedSenders(): array
-    {
-        return array_values(array_unique(array_filter(
-            preg_split('/[\s,]+/', strtolower((string) getenv('ELI_INTAKE_COSTAR_SENDERS'))) ?: []
-        )));
-    }
 }

@@ -1,0 +1,11 @@
+{
+    "fields": {
+        "property": "Property",
+        "checkedBy": "Checked By",
+        "checkedAt": "Checked At",
+        "outcomes": "Outcomes",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

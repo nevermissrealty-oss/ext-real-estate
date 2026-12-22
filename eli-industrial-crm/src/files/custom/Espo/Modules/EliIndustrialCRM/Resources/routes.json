@@ -90,6 +90,28 @@
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\GeocodeProperties"
     },
     {
+        "route": "EliListingRefreshDevice",
+        "method": "get",
+        "noAuth": true,
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\ListingRefreshDevice"
+    },
+    {
+        "route": "EliListingRefreshDevice",
+        "method": "post",
+        "noAuth": true,
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\ListingRefreshDevice"
+    },
+    {
+        "route": "EliLoopNet/:operation",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\LoopNet"
+    },
+    {
+        "route": "EliLoopNet/:operation",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\LoopNet"
+    },
+    {
         "route": "EliSpreadsheetImport",
         "method": "get",
         "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\SpreadsheetImport"

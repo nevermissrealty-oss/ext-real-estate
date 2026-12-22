@@ -1,4 +1,5 @@
-define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industrial-crm:views/inventory-map'], (Detail, InventoryMap) => {
+define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industrial-crm:views/inventory-map',
+    'eli-industrial-crm:views/loopnet-client'], (Detail, InventoryMap, loopnet) => {
     const sections = [
         ['Overview', 'Overview'], ['People', 'People'], ['Specs', 'Industrial specifications'],
         ['Pricing', 'Pricing and terms'], ['Map', 'Geocoding'], ['Record Info', 'Record information'],
@@ -62,6 +63,14 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                     });
                     nav.append(button);
                 }
+                loopnet.access().then(allowed => {
+                    if (!allowed || !nav.isConnected) return;
+                    const link = document.createElement('a');
+                    link.className = 'btn btn-default';
+                    link.href = '#EliConnectors/loopnet/id=' + encodeURIComponent(this.model.id);
+                    link.textContent = 'Enrich from LoopNet';
+                    nav.append(link);
+                });
                 metrics.after(nav);
                 this.updateJumpPosition();
             }

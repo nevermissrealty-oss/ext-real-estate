@@ -29,15 +29,18 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             this.status = this.el.querySelector('.eli-status');
             for (const button of this.el.querySelectorAll('[data-panel]')) {
                 button.onclick = () => {
-                    this.options.recordId = null;
                     const routes = {overview: '#EliWorkspace', inquiry: '#EliWorkspace/inquiry',
                         matcher: '#EliWorkspace/match', showing: '#EliWorkspace/showing',
                         queue: '#EliWorkspace/queue', reports: '#EliReports', askAi: '#EliAssistant'};
-                    if (routes[button.dataset.panel] && window.location.hash !== routes[button.dataset.panel]) {
-                        this.getRouter().navigate(routes[button.dataset.panel], {trigger: true});
+                    const panel = button.dataset.panel;
+                    const keepContext = ['matcher', 'showing'].includes(panel) && this.options.panel === panel && this.options.recordId;
+                    const route = keepContext ? window.location.hash : routes[panel];
+                    if (route && window.location.hash !== route) {
+                        this.getRouter().navigate(route, {trigger: true});
                         return;
                     }
-                    this.openPanel(button.dataset.panel);
+                    if (!keepContext) this.options.recordId = null;
+                    this.openPanel(panel);
                 };
             }
             this.get('summary').then(summary => {
@@ -140,6 +143,12 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             label.append(control);
             parent.append(label);
             return control;
+        }
+
+        cancelLink(route = '#EliWorkspace') {
+            const cancel = element('a', 'Cancel', 'btn btn-default');
+            cancel.href = route;
+            return cancel;
         }
 
         async picker(parent, label, scope, searchable = false, initialId = '') {
@@ -263,7 +272,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 draft.href = '#EliWorkspace/draft/id=' + result.draftId;
                 submit.replaceWith(draft);
             }, true);
-            card.append(submit);
+            card.append(submit, this.cancelLink());
             parent.append(card);
         }
 
@@ -1027,31 +1036,53 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
 
         async matcher(parent) {
             const card = element('div', null, 'eli-card eli-panel-controls');
-            const picker = await this.picker(card, 'Requirement', 'RealEstateRequest');
-            if (this.options.recordId) picker.value = this.options.recordId;
             const output = element('div', null, 'eli-panel');
-            output.append(element('p', 'Choose a requirement and run the matcher to review property fit.', 'eli-empty'));
-            const run = this.button('Find matching properties', async () => {
-                if (!picker.value) throw new Error('Select a requirement.');
-                const requirementId = picker.value;
+            const context = this.options.recordId;
+            const heading = element('p');
+            const render = async requirementId => {
                 const result = await this.get('matches', {id: requirementId});
                 output.replaceChildren();
+                if (context) heading.textContent = result.requirementName || 'Selected requirement';
                 if (result.missingCriteria.length) {
                     output.append(element('p', result.missingCriteria.join(' ')));
                     return;
                 }
                 this.renderMatches(output, result, requirementId);
-            }, true);
-            card.append(run);
+            };
+            if (context) {
+                card.append(heading, this.button('Find matching properties', () => render(context), true),
+                    this.cancelLink('#RealEstateRequest/view/' + encodeURIComponent(context)));
+            } else {
+                const picker = await this.picker(card, 'Requirement', 'RealEstateRequest');
+                card.append(this.button('Find matching properties', () => {
+                    if (!picker.value) throw new Error('Select a requirement.');
+                    this.getRouter().navigate('#EliWorkspace/match/id=' + encodeURIComponent(picker.value), {trigger: true});
+                }, true), this.cancelLink());
+                output.append(element('p', 'Choose a requirement and run the matcher to review property fit.', 'eli-empty'));
+            }
             parent.append(this.pageHeading('Requirements / Matcher', 'Match requirements',
                 'Hard filters first. Verified price is used only after fit.'), card, output);
-            if (this.options.recordId && picker.value === this.options.recordId) run.click();
+            if (context) await render(context);
         }
 
         async showing(parent) {
             const card = this.card('Record showing');
             card.append(element('p', 'Save the showing in the CRM only. No calendar invitation is sent.'));
-            const property = await this.picker(card, 'Property', 'RealEstateProperty', true, this.options.recordId);
+            const initialId = this.options.recordId || '';
+            const defaults = await this.get('create-defaults', {target: 'Meeting', id: initialId,
+                source: initialId ? 'RealEstateProperty' : ''});
+            const property = await this.picker(card, 'Property', 'RealEstateProperty', true, initialId);
+            if (defaults.assignedUserName) card.append(element('p', 'Assigned User: ' + defaults.assignedUserName));
+            const name = this.field(card, 'Name');
+            name.maxLength = 255;
+            let previousName = '';
+            const suggestName = () => {
+                const next = property.value ? `Showing — ${property.selectedOptions[0].textContent}`.slice(0, 255) : 'Showing';
+                if (!name.value || name.value === previousName) name.value = next;
+                previousName = next;
+            };
+            property.addEventListener('change', suggestName);
+            suggestName();
             const requirement = await this.picker(card, 'Requirement (optional)', 'RealEstateRequest');
             const opportunity = await this.picker(card, 'Opportunity (optional)', 'Opportunity');
             const attendee = await this.picker(card, 'Attendee (optional)', 'Contact', true);
@@ -1075,6 +1106,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
             const followUp = this.field(card, 'Follow-up task due (optional)');
             for (const input of [start, followUp]) input.type = 'datetime-local';
             const suggestedStart = this.options.showingStart;
+            start.value = dateTime.getNowMoment().format(localFormat);
             if (typeof suggestedStart === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(suggestedStart)) {
                 start.value = dateTime.toMoment(suggestedStart).format(localFormat);
             }
@@ -1086,12 +1118,13 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 const ends = new Date(starts.getTime() + duration.valueAsNumber * 60000);
                 const result = await this.post('showing', {
                     propertyId: property.value, requirementId: requirement.value, opportunityId: opportunity.value,
-                    contactId: attendee.value,
+                    contactId: attendee.value, name: name.value.trim(),
                     start: starts.toISOString(), end: ends.toISOString(), feedback: feedback.value,
                     followUp: followUp.value ? inZone(followUp.value).toISOString() : '',
                 });
                 location.hash = '#Meeting/view/' + result.showingId;
-            }, true));
+            }, true), this.cancelLink(this.options.recordId ?
+                '#RealEstateProperty/view/' + encodeURIComponent(this.options.recordId) : '#EliShowings'));
             parent.append(card);
         }
 
@@ -1352,15 +1385,9 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                                 packet.disabled = selected.size === 0;
                             };
                             card.querySelector('.eli-match-header').append(choiceLabel);
-                            const create = this.button('Create opportunity', async () => {
-                                if (!window.confirm(`Create an opportunity for ${match.name}?`)) return;
-                                const deal = await this.post('convert', {requirementId, propertyId: match.id});
-                                const link = element('a', 'Opportunity created — open record');
-                                link.href = '#Opportunity/view/' + deal.id;
-                                create.replaceWith(link);
-                                this.notice(deal.replayed ? 'This opportunity already exists.' : 'Opportunity created.');
-                            }, true);
-                            card.querySelector('.eli-match-header').append(create);
+                            if (this.getAcl().checkScope('Opportunity', 'create')) {
+                                this.addMatchConversion(card, requirementId, match.id);
+                            }
                         }
                         cards.append(card);
                     }
@@ -1368,6 +1395,66 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 sections.push(section);
                 output.append(section);
             }
+        }
+
+        addMatchConversion(card, requirementId, propertyId) {
+            const feedback = element('div');
+            feedback.setAttribute('role', 'status');
+            const openDeal = deal => {
+                const message = deal.replayed ? 'This opportunity already exists.' : 'Opportunity created.';
+                const link = element('a', 'Open opportunity', 'btn btn-default');
+                link.href = '#Opportunity/view/' + encodeURIComponent(deal.id);
+                create.replaceWith(link);
+                feedback.replaceChildren(element('p', message));
+                Espo.Ui.notify(message, 'success');
+            };
+            const create = this.button('Create opportunity', async () => {
+                const result = await this.get('convert-defaults', {id: requirementId, propertyId});
+                if (result.id) {
+                    openDeal(result);
+                    return;
+                }
+                const attrs = result.attributes;
+                const form = element('form', null, 'eli-card');
+                form.append(element('h4', 'New opportunity'));
+                const name = this.field(form, 'Name');
+                name.value = attrs.name;
+                name.required = true;
+                name.maxLength = 255;
+                const details = element('dl');
+                for (const [label, key] of [['Requirement', 'requestName'], ['Property', 'propertyName'],
+                    ['Contact', 'contactName'], ['Company', 'accountName'], ['Pipeline', 'eliPipeline'],
+                    ['Stage', 'eliStage'], ['Assigned User', 'assignedUserName']]) {
+                    if (attrs[key]) details.append(element('dt', label), element('dd', attrs[key]));
+                }
+                const error = element('p');
+                error.setAttribute('role', 'alert');
+                const save = element('button', 'Save opportunity', 'btn btn-primary');
+                save.type = 'submit';
+                const cancel = this.button('Cancel', () => {
+                    form.remove();
+                    create.hidden = false;
+                    create.focus();
+                });
+                form.onsubmit = async event => {
+                    event.preventDefault();
+                    if (save.disabled) return;
+                    save.disabled = cancel.disabled = true;
+                    error.textContent = '';
+                    try {
+                        openDeal(await this.post('convert', {requirementId, propertyId, name: name.value.trim()}));
+                    } catch (failure) {
+                        error.textContent = this.errorMessage(failure);
+                        save.disabled = cancel.disabled = false;
+                    }
+                };
+                form.append(details, error, save, cancel);
+                feedback.replaceChildren(form);
+                create.hidden = true;
+                name.focus();
+            }, true, feedback);
+            card.querySelector('.eli-match-header').append(create);
+            card.append(feedback);
         }
 
         matchCard(match) {
@@ -1387,7 +1474,8 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment'], (View, moment) 
                 number => sf.format(Number(number)));
             card.append(element('p', [
                 match.availableSf == null ? 'Available SF: —' : `${sf.format(match.availableSf)} SF available`,
-                match.town || 'Town: Missing', match.offering || 'Offering: Missing',
+                [match.street, match.town, match.state].filter(Boolean).join(', ') || 'Address missing',
+                match.offering || 'Offering: Missing',
                 match.status || 'Status: Missing',
                 `Clear height: ${match.clearHeight == null ? '—' : `${match.clearHeight} ft`}`,
                 prices.join(' · ') || 'Price: Not entered',

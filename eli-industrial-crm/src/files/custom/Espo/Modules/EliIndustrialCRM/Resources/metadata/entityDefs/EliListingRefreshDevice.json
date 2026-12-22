@@ -1,0 +1,56 @@
+{
+    "fields": {
+        "deviceKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "tokenDigest": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "owner": {
+            "type": "link",
+            "entity": "User"
+        },
+        "expiresAt": {
+            "type": "datetime"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "owner": {
+            "type": "belongsTo",
+            "entity": "User"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "deviceKey"
+            ],
+            "unique": true
+        }
+    }
+}

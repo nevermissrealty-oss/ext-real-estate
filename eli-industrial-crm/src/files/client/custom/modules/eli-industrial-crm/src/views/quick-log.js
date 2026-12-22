@@ -51,7 +51,7 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
             this.form.before(meetings);
             startMeeting(this, meetings, true);
             const updateDraft = () => {
-                const dirty = this.el.querySelector('.ql-language input')?.value.trim() ||
+                const dirty = this.el.querySelector('.ql-language-source')?.value.trim() ||
                     this.form.elements.notes.value.trim() || this.contact?.value || this.property?.value;
                 const router = this.getRouter();
                 if (dirty) router.addLeaveOutObject(this);

@@ -4,8 +4,12 @@ define('eli-industrial-crm:controllers/opening', ['controllers/home'], Home => c
             this.main('eli-industrial-crm:views/home', null);
             return;
         }
-        if (this.name !== 'EliQuickLog' || !this.getAcl().checkScope('EliQuickActivity', 'create')) {
+        if (this.name !== 'EliQuickLog') {
             super.actionIndex();
+            return;
+        }
+        if (!this.getAcl().checkScope('EliQuickActivity', 'create')) {
+            this.baseController.error403();
             return;
         }
         this.main('eli-industrial-crm:views/quick-log', {}, view => view.render());

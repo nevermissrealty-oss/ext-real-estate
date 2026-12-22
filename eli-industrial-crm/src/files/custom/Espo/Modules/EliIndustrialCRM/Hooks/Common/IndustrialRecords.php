@@ -8,6 +8,7 @@ use Espo\Core\Exceptions\BadRequest;
 use Espo\Entities\User;
 use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
 use Espo\Modules\EliIndustrialCRM\Tools\Matcher;
+use Espo\Modules\EliIndustrialCRM\Tools\Matching;
 use Espo\ORM\Entity;
 use InvalidArgumentException;
 
@@ -22,7 +23,7 @@ final class IndustrialRecords
 
     public function __construct(private Matcher $matcher, private User $user) {}
 
-    public function beforeSave(Entity $entity): void
+    public function beforeSave(Entity $entity, array $options): void
     {
         $type = $entity->getEntityType();
         if (in_array($type, self::OWNED, true)) {
@@ -75,17 +76,21 @@ final class IndustrialRecords
             }
         }
         if ($type === 'Lead' || $type === 'Opportunity') {
-            $this->leadStage($entity, $type === 'Opportunity');
+            $opportunity = $type === 'Opportunity';
+            // Only the validated matcher conversion passes this server-side save option.
+            $initialStage = $opportunity && ($options[Matching::CONVERSION_SAVE_OPTION] ?? false) === true ?
+                DealStage::MATCHING : DealStage::NEW;
+            $this->leadStage($entity, $opportunity, $initialStage);
         }
     }
 
-    private function leadStage(Entity $entity, bool $opportunity): void
+    private function leadStage(Entity $entity, bool $opportunity, string $initialStage): void
     {
         if ($entity->isNew()) {
-            if ($opportunity && !DealStage::valid($entity->get('eliPipeline'), DealStage::NEW)) {
+            if ($opportunity && !DealStage::valid($entity->get('eliPipeline'), $initialStage)) {
                 throw new BadRequest('Choose a representation pipeline.');
             }
-            $entity->set('eliStage', DealStage::NEW);
+            $entity->set('eliStage', $initialStage);
         } elseif ($entity->isAttributeChanged('eliStage')) {
             if (!DealStage::canMove($entity->getFetched('eliStage'), $entity->get('eliStage'))) {
                 throw new BadRequest('Choose an allowed move from the current stage.');
