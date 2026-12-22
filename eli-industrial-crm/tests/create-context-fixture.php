@@ -5,6 +5,9 @@ declare(strict_types=1);
 use Espo\Core\Api\RequestNull;
 use Espo\Core\Application;
 use Espo\Core\Exceptions\BadRequest;
+use Espo\Core\Record\CreateParams;
+use Espo\Core\Record\Exceptions\DuplicateConflict;
+use Espo\Core\Record\ServiceFactory;
 use Espo\Modules\EliIndustrialCRM\Api\OpportunityPipelines;
 use Espo\Modules\EliIndustrialCRM\Tools\CreateContext;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
@@ -182,6 +185,38 @@ try {
     foreach ($streams as $row) $parents[$row->get('parentType')] = $row->get('parentId');
     $check(($parents['Contact'] ?? null) === $contact->getId() && ($parents['RealEstateProperty'] ?? null) === $propertyId,
         'A single Working Note is visible in both record streams.');
+    $serviceFactory = $factory->create(ServiceFactory::class);
+    $propertyService = $serviceFactory->create('RealEstateProperty');
+    $duplicate = (object) (['name' => "FAKE Duplicate $token", 'addressCity' => 'Edison',
+        'addressStreet' => '10 FAKE Lease Way', 'addressState' => 'NJ', 'eliOffering' => 'Lease'] + $owned);
+    foreach (['10 FAKE Lease Way', '10 fake, lease way.'] as $street) {
+        $duplicate->addressStreet = $street;
+        try {
+            $propertyService->create(clone $duplicate);
+            $check(false, 'Duplicate must require confirmation.');
+        } catch (DuplicateConflict $conflict) {
+            $check(array_column($conflict->getDuplicates()->getValueMapList(), 'id') === [$propertyId],
+                'The warning links the existing property.');
+        }
+    }
+    $confirmed = $propertyService->create(clone $duplicate, CreateParams::create()->withSkipDuplicateCheck())->getEntity();
+    $check($confirmed->getId() !== $propertyId, 'Create anyway saves a separate property.');
+    $duplicate->addressCity = 'Dayton';
+    $check($propertyService->create(clone $duplicate)->getEntity()->get('addressCity') === 'Dayton',
+        'The same street in a different town is allowed.');
+    $contactService = $serviceFactory->create('Contact');
+    $contactDuplicate = (object) (['lastName' => "FAKE Identical $token", 'emailAddress' => "dup-$token@example.invalid",
+        'phoneNumber' => '+17325550132'] + $owned);
+    $existing = $contactService->create(clone $contactDuplicate)->getEntity();
+    try {
+        $contactService->create(clone $contactDuplicate);
+        $check(false, 'Matching contact must warn.');
+    } catch (DuplicateConflict $conflict) {
+        $check(in_array($existing->getId(), array_column($conflict->getDuplicates()->getValueMapList(), 'id'), true),
+            'The contact warning links the existing name and contact details.');
+    }
+} catch (\Espo\Core\FieldValidation\Exceptions\ValidationError $error) {
+    throw new RuntimeException('Unexpected fixture validation: ' . $error->getBody(), previous: $error);
 } finally {
     $tx->rollback();
 }

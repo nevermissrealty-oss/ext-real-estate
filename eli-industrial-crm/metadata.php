@@ -650,6 +650,7 @@ $taskDef['links']['eliFieldMeeting'] = ['type' => 'belongsTo', 'entity' => 'Meet
 $taskDef['indexes']['eliFieldMeetingProperty'] = ['columns' => ['eliFieldMeetingId', 'parentId', 'deleted']];
 $write('metadata/entityDefs/Task', $taskDef);
 $write('i18n/en_US/Lead', ['fields' => ['eliStage' => 'Lead stage']]);
+$write('metadata/scopes/Contact', ['duplicateCheckFieldList' => ['__APPEND__', 'phoneNumber']]);
 $relatedCreate = 'eli-industrial-crm:handlers/create-context';
 $write('metadata/clientDefs/Contact', ['recordViews' => ['detail' => 'eli-industrial-crm:views/contact-detail'],
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel,
@@ -680,6 +681,7 @@ $opportunity['fields']['stage'] = [
         DealStage::LISTING_AGREEMENT => 80, 'Closed Won' => 100, 'Closed Lost' => 0],
 ];
 $write('metadata/entityDefs/Opportunity', $opportunity);
+$files["$path/i18n/en_US/Opportunity.json"]['options']['stage']['Closed Lost'] = DealStage::LOST;
 $write('metadata/clientDefs/Opportunity', [
     'controller' => 'eli-industrial-crm:controllers/opportunity-pipelines',
     'progressBar' => false,
@@ -890,6 +892,8 @@ foreach (['RealEstateProperty', 'RealEstateRequest', 'Contact', 'Account'] as $s
     ];
     $files[$key] = $defs;
 }
+$files["$path/metadata/recordDefs/RealEstateProperty.json"]['duplicateWhereBuilderClassName'] =
+    'Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\PropertyAddress';
 $global = "$path/i18n/en_US/Global.json";
 $files[$global]['labels']['No Data'] = 'No results for this query';
 

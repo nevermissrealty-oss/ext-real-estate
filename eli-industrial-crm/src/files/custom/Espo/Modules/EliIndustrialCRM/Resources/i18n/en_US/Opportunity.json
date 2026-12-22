@@ -17,5 +17,10 @@
         "account": "Company",
         "eliShowings": "Showing history",
         "eliQuickActivities": "Quick-log activity"
+    },
+    "options": {
+        "stage": {
+            "Closed Lost": "Lost"
+        }
     }
 }
