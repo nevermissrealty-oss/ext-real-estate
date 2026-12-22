@@ -704,7 +704,7 @@ $write('metadata/clientDefs/Opportunity', [
         0 => ['view' => 'eli-industrial-crm:views/panels/opportunity-quick-log-activities'],
     ])],
     'eliPipelines' => DealStage::PIPELINES,
-    'eliStageTransitions' => DealStage::TRANSITIONS,
+    'eliStageTransitions' => DealStage::OPPORTUNITY_TRANSITIONS,
     'eliTerminalStages' => DealStage::TERMINAL,
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel, 'eliShowings' => ['create' => false, 'select' => false,
         'rowActionsView' => 'views/record/row-actions/empty']],
@@ -914,6 +914,7 @@ $files["$path/metadata/recordDefs/Contact.json"]['duplicateWhereBuilderClassName
     'Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\ContactIdentity';
 $files["$path/metadata/recordDefs/Opportunity.json"]['duplicateWhereBuilderClassName'] =
     'Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\OpportunityPair';
+$files["$path/metadata/clientDefs/Lead.json"]['eliStageTransitions'] = DealStage::TRANSITIONS;
 $global = "$path/i18n/en_US/Global.json";
 $files[$global]['labels']['No Data'] = 'No results for this query';
 

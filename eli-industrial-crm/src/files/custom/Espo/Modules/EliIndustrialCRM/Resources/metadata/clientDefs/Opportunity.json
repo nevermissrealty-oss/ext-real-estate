@@ -50,24 +50,6 @@
             "Lost"
         ]
     },
-    "relationshipPanels": {
-        "eliQuickActivities": {
-            "create": false,
-            "select": false,
-            "rowActionsView": "views/record/row-actions/empty"
-        },
-        "eliShowings": {
-            "create": false,
-            "select": false,
-            "rowActionsView": "views/record/row-actions/empty"
-        }
-    },
-    "viewSetupHandlers": {
-        "list": [
-            "__APPEND__",
-            "eli-industrial-crm:handlers/lead-import"
-        ]
-    },
     "eliStageTransitions": {
         "Unqualified Leads": [
             "New leads"
@@ -97,10 +79,37 @@
             "Lost"
         ],
         "Closed/Won": [],
-        "Lost": []
+        "Lost": [
+            "Unqualified Leads",
+            "New leads",
+            "Qualified Leads",
+            "Property matching",
+            "Properties submitted",
+            "Property tour completed",
+            "Listing agreement",
+            "Closed/Won"
+        ]
     },
     "eliTerminalStages": [
         "Closed/Won",
         "Lost"
-    ]
+    ],
+    "relationshipPanels": {
+        "eliQuickActivities": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views/record/row-actions/empty"
+        },
+        "eliShowings": {
+            "create": false,
+            "select": false,
+            "rowActionsView": "views/record/row-actions/empty"
+        }
+    },
+    "viewSetupHandlers": {
+        "list": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers/lead-import"
+        ]
+    }
 }

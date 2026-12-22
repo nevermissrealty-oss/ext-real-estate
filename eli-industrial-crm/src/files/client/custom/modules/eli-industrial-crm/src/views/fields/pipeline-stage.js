@@ -3,7 +3,7 @@ define('eli-industrial-crm:views/fields/pipeline-stage', ['views/fields/enum'], 
         super.setup();
         if (!this.isEditMode()) return;
 
-        const transitions = this.getMetadata().get('clientDefs.Opportunity.eliStageTransitions');
+        const transitions = this.getMetadata().get(`clientDefs.${this.model.entityType}.eliStageTransitions`);
         const stage = this.model.isNew() ?
             this.getMetadata().get(`entityDefs.${this.model.entityType}.fields.${this.name}.default`) :
             this.model.get(this.name) || '';

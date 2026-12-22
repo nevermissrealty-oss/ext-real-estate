@@ -8,5 +8,36 @@
             "__APPEND__",
             "eli-industrial-crm:handlers\/lead-import"
         ]
+    },
+    "eliStageTransitions": {
+        "Unqualified Leads": [
+            "New leads"
+        ],
+        "New leads": [
+            "Unqualified Leads",
+            "Qualified Leads"
+        ],
+        "Qualified Leads": [
+            "Property matching",
+            "Lost"
+        ],
+        "Property matching": [
+            "Properties submitted",
+            "Lost"
+        ],
+        "Properties submitted": [
+            "Property tour completed",
+            "Lost"
+        ],
+        "Property tour completed": [
+            "Listing agreement",
+            "Lost"
+        ],
+        "Listing agreement": [
+            "Closed\/Won",
+            "Lost"
+        ],
+        "Closed\/Won": [],
+        "Lost": []
     }
 }

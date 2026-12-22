@@ -32,6 +32,11 @@ final class DealStage
         self::WON => [],
         self::LOST => [],
     ];
+    public const OPPORTUNITY_TRANSITIONS = [
+        ...self::TRANSITIONS,
+        self::LOST => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED,
+            self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON],
+    ];
     public const PIPELINES = [
         self::TENANT => self::STAGES,
         self::LANDLORD => self::STAGES,
@@ -43,9 +48,11 @@ final class DealStage
         return is_string($pipeline) && in_array($stage, self::PIPELINES[$pipeline] ?? [], true);
     }
 
-    public static function canMove(mixed $from, mixed $to): bool
+    public static function canMove(mixed $from, mixed $to, bool $opportunity = false): bool
     {
-        return is_string($from) && in_array($to, self::TRANSITIONS[$from] ?? [], true);
+        $transitions = $opportunity ? self::OPPORTUNITY_TRANSITIONS : self::TRANSITIONS;
+
+        return is_string($from) && in_array($to, $transitions[$from] ?? [], true);
     }
 
     /** Used for newly imported rows only. Historical CRM records require a separate reviewed mapping. */

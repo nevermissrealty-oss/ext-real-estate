@@ -92,7 +92,7 @@ final class IndustrialRecords
             }
             $entity->set('eliStage', $initialStage);
         } elseif ($entity->isAttributeChanged('eliStage')) {
-            if (!DealStage::canMove($entity->getFetched('eliStage'), $entity->get('eliStage'))) {
+            if (!DealStage::canMove($entity->getFetched('eliStage'), $entity->get('eliStage'), $opportunity)) {
                 throw new BadRequest('Choose an allowed move from the current stage.');
             }
         } elseif (!$opportunity || !$entity->isAttributeChanged('eliPipeline')) {
