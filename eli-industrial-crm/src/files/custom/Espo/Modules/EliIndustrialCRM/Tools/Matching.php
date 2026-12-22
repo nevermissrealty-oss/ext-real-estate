@@ -83,7 +83,9 @@ final class Matching
             ...(isset($values['accountId']) ? ['account'] : []), ...(isset($values['contactId']) ? ['contacts'] : [])] as $field) {
             if (!$this->acl->checkField('Opportunity', $field, 'edit')) throw new Forbidden();
         }
-        return ['attributes' => $values, 'needsParty' => !isset($values['accountId']) && !isset($values['contactId'])];
+        $needsParty = !isset($values['accountId']) && !isset($values['contactId']);
+        return ['attributes' => $values, 'needsParty' => $needsParty,
+            'partyOptions' => $needsParty ? $this->context->partyOptions($request) : []];
     }
 
     public function convert(string $requestId, string $propertyId, mixed $name = null, mixed $party = null): array

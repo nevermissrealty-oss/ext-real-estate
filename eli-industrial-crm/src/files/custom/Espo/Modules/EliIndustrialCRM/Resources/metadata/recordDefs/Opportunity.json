@@ -1,0 +1,3 @@
+{
+    "duplicateWhereBuilderClassName": "Espo\\Modules\\EliIndustrialCRM\\Classes\\DuplicateWhereBuilders\\OpportunityPair"
+}

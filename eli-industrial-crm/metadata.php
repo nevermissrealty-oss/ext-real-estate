@@ -912,6 +912,8 @@ $files["$path/metadata/recordDefs/RealEstateProperty.json"]['duplicateWhereBuild
     'Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\PropertyAddress';
 $files["$path/metadata/recordDefs/Contact.json"]['duplicateWhereBuilderClassName'] =
     'Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\ContactIdentity';
+$files["$path/metadata/recordDefs/Opportunity.json"]['duplicateWhereBuilderClassName'] =
+    'Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\OpportunityPair';
 $global = "$path/i18n/en_US/Global.json";
 $files[$global]['labels']['No Data'] = 'No results for this query';
 

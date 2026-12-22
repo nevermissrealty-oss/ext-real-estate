@@ -145,6 +145,39 @@ try {
     $check($entities->getEntityById('RealEstateRequest', $unlinked->getId())->get('contactId') === $contact->getId() &&
         $entities->getEntityById('Opportunity', $unblocked['id'])->get('eliStage') === 'Property matching',
         'Confirming the contact saves the link and matcher opportunity.');
+    $hiddenAcl = new class($container->get('aclManager'), $admin) extends Acl {
+        public string $hiddenId;
+        public function checkEntityRead(\Espo\ORM\Entity $entity): bool
+        {
+            return $entity->getId() !== $this->hiddenId && parent::checkEntityRead($entity);
+        }
+    };
+    $hidden = $entities->createEntity('Contact', ['lastName' => "FAKE Hidden $token"] + $owned);
+    $hiddenAcl->hiddenId = $hidden->getId();
+    $limitedContext = $factory->createWith(CreateContext::class, ['acl' => $hiddenAcl]);
+    $limitedMatch = $factory->createWith(Matching::class, ['context' => $limitedContext]);
+    foreach (['Contact' => $contact->getId(), 'Account' => $account->getId()] as $type => $id) {
+        $blocked = $entities->createEntity('RealEstateRequest', ['name' => "FAKE Wayne $type $token",
+            'contactId' => $hidden->getId(), 'eliTransaction' => 'Lease', 'eliTowns' => 'Edison', 'eliMinSf' => 40000] + $owned);
+        $options = $limitedMatch->conversionDefaults($blocked->getId(), $propertyId)['partyOptions'];
+        $check($options === [['type' => 'Contact', 'replace' => true], ['type' => 'Account', 'replace' => false]],
+            'An unreadable contact offers replacement and a separate company link without exposing its identity.');
+        $party = (object) ['type' => $type, 'id' => $id];
+        if ($type === 'Contact') {
+            try {
+                $limitedMatch->convert($blocked->getId(), $propertyId, null, $party);
+                $check(false, 'Replacement requires confirmation.');
+            } catch (BadRequest) {
+                $check(true, 'Unconfirmed replacement is blocked.');
+            }
+            $party->confirmReplace = true;
+        }
+        $limitedMatch->convert($blocked->getId(), $propertyId, null, $party);
+        $after = $entities->getEntityById('RealEstateRequest', $blocked->getId());
+        $check($after->get($type === 'Contact' ? 'contactId' : 'eliCompanyId') === $id &&
+            ($type === 'Contact' || $after->get('contactId') === $hidden->getId()),
+            'Confirmed replacement or linking the other record type unblocks conversion.');
+    }
     $companyDefaults = $context->defaults('RealEstateRequest', 'Account', $account->getId());
     $check($companyDefaults['contactId'] === $contact->getId() && $companyDefaults['eliCompanyId'] === $account->getId(),
         'Company requirement prefills its sole contact and company.');
@@ -266,6 +299,19 @@ try {
     $warns(fn () => $quickLog->createProperty($quickProperty), 'RealEstateProperty', $propertyId);
     $created = $quickLog->createProperty($quickProperty + ['confirmDuplicates' => ['RealEstateProperty' => true]]);
     $check($created['id'] !== $propertyId, 'Quick Log create-anyway saves a separate property.');
+    $dealService = $serviceFactory->create('Opportunity');
+    $duplicateDeal = (object) (['name' => "FAKE Same Pair $token", 'requestId' => $requestId,
+        'propertyId' => $propertyId, 'accountId' => $account->getId(), 'closeDate' => '2028-01-01',
+        'eliPipeline' => 'Tenant & Buyer Representation'] + $owned);
+    try {
+        $dealService->create(clone $duplicateDeal);
+        $check(false, 'Panel duplicate Opportunity must require confirmation.');
+    } catch (DuplicateConflict $conflict) {
+        $check(in_array($dealId, array_column($conflict->getDuplicates()->getValueMapList(), 'id'), true),
+            'Panel duplicate Opportunity warning links the existing pair.');
+    }
+    $separateDeal = $dealService->create($duplicateDeal, CreateParams::create()->withSkipDuplicateCheck())->getEntity();
+    $check($separateDeal->getId() !== $dealId, 'Panel create-anyway saves a separate Opportunity.');
 } catch (\Espo\Core\FieldValidation\Exceptions\ValidationError $error) {
     throw new RuntimeException('Unexpected fixture validation: ' . $error->getBody(), previous: $error);
 } finally {

@@ -1449,7 +1449,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                 const attrs = result.attributes;
                 if (result.needsParty) {
                     create.classList.add('hidden');
-                    this.matchPartyPicker(feedback, attrs.requestName, (party, label) => {
+                    this.matchPartyPicker(feedback, attrs.requestName, result.partyOptions, (party, label) => {
                         if (party.type === 'Contact') attrs.contactName = label;
                         else attrs.accountName = label;
                         showForm(attrs, party);
@@ -1507,14 +1507,26 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             card.append(feedback);
         }
 
-        matchPartyPicker(output, requirementName, next, cancel) {
+        matchPartyPicker(output, requirementName, options, next, cancel) {
             const panel = element('section', null, 'eli-card');
             panel.append(element('h4', 'Link a Contact or Company'),
                 element('p', 'Choose an exact record or enter a new name. The link is saved with the opportunity.'));
+            if (!options.length) {
+                panel.append(element('p', 'No contact or company link can be changed with your current access.'),
+                    this.button('Cancel', cancel));
+                output.replaceChildren(panel);
+                return;
+            }
+            const labels = {Contact: 'Contact', Account: 'Company'};
+            if (options.some(option => option.replace)) {
+                panel.append(element('p', 'An existing link is unreadable. You can replace it or choose the other record type when available.'));
+            }
             const scope = this.field(panel, 'Record type', 'select');
-            for (const [label, value] of [['Contact', 'Contact'], ['Company', 'Account']]) scope.add(new Option(label, value));
+            for (const option of options) {
+                scope.add(new Option(option.replace ? 'Replace unreadable ' + labels[option.type] : labels[option.type], option.type));
+            }
             const search = this.field(panel, 'Search existing records');
-            search.value = requirementName || '';
+            search.value = (requirementName || '').replace(/\s+\d[\d,]*(?:\s*[-–—]\s*\d[\d,]*)?\s*(?:k\b|s[qf]\b|sq\s*ft\b).*$/i, '').trim();
             search.maxLength = 255;
             const list = this.field(panel, 'Existing record', 'select');
             const name = this.field(panel, 'Or create a new record with this exact name');
@@ -1548,7 +1560,9 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                     status.textContent = 'Choose one existing record or enter one exact new name.';
                     return;
                 }
-                next({type: scope.value, id, name: text}, id ? list.selectedOptions[0].textContent : text);
+                const replace = options.find(option => option.type === scope.value).replace;
+                if (replace && !window.confirm(`Replace the unreadable ${labels[scope.value]} link when saving the opportunity?`)) return;
+                next({type: scope.value, id, name: text, confirmReplace: replace}, id ? list.selectedOptions[0].textContent : text);
             }, true), this.button('Cancel', cancel));
             output.replaceChildren(panel);
             load();

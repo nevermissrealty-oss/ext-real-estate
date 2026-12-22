@@ -14,6 +14,8 @@ use Espo\ORM\EntityManager;
 
 final class CreateContext
 {
+    private const PARTY_FIELDS = ['Contact' => 'contact', 'Account' => 'eliCompany'];
+
     public function __construct(private Records $records, private Acl $acl, private Config $config,
         private EntityManager $entities, private User $user) {}
 
@@ -75,17 +77,34 @@ final class CreateContext
         ];
     }
 
+    public function partyOptions(Entity $request): array
+    {
+        if (!$this->acl->checkEntityEdit($request)) return [];
+        $options = [];
+        foreach (self::PARTY_FIELDS as $type => $field) {
+            if (!$this->acl->checkScope($type, 'read') ||
+                !$this->acl->checkField('RealEstateRequest', $field, 'edit')) continue;
+            if ($this->linked($request, $field, $type)) continue;
+            $options[] = ['type' => $type, 'replace' => (bool) $request->get($field . 'Id')];
+        }
+        return $options;
+    }
+
     public function linkRequirementParty(Entity $request, ?object $party): void
     {
         $type = $party->type ?? '';
-        $field = match ($type) {
-            'Contact' => 'contact',
-            'Account' => 'eliCompany',
-            default => throw new BadRequest('Choose a contact or company to link to this requirement.'),
-        };
+        if (!is_string($type)) throw new BadRequest('Choose a contact or company to link to this requirement.');
+        $field = self::PARTY_FIELDS[$type] ?? throw new BadRequest('Choose a contact or company to link to this requirement.');
         if (!$this->acl->checkEntityEdit($request) || !$this->acl->checkField('RealEstateRequest', $field, 'edit') ||
             !$this->acl->checkScope($type, 'read')) throw new Forbidden();
-        if ($request->get($field . 'Id')) throw new BadRequest('This requirement already has a link. Review it on the requirement first.');
+        if ($request->get($field . 'Id')) {
+            if ($this->linked($request, $field, $type)) {
+                throw new BadRequest('This requirement already has a link. Review it on the requirement first.');
+            }
+            if (($party->confirmReplace ?? false) !== true) {
+                throw new BadRequest('Confirm replacement of the unreadable requirement link.');
+            }
+        }
         $id = $party->id ?? '';
         if ($id !== '') {
             if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id)) throw new BadRequest('Choose a valid record.');
