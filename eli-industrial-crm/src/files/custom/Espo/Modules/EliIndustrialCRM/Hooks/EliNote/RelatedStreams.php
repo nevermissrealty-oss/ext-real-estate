@@ -45,12 +45,17 @@ final class RelatedStreams
         foreach ($this->entries($record) as $note) $this->entities->removeEntity($note, ['silent' => true]);
     }
 
+    public static function isProjection(mixed $data): bool
+    {
+        return ($data->eliWorkingNote ?? false) === true;
+    }
+
     private function entries(Entity $record): iterable
     {
         foreach ($this->entities->getRDBRepositoryByClass(Note::class)->where([
             'relatedType' => 'EliNote', 'relatedId' => $record->getId(), 'type' => Note::TYPE_CREATE_RELATED,
         ])->find() as $note) {
-            if (($note->get('data')->eliWorkingNote ?? false) === true) yield $note;
+            if (self::isProjection($note->get('data'))) yield $note;
         }
     }
 }

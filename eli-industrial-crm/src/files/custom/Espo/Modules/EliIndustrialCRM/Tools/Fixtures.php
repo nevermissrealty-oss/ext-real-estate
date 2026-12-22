@@ -7,6 +7,8 @@ namespace Espo\Modules\EliIndustrialCRM\Tools;
 use Espo\Core\Acl;
 use Espo\Core\Exceptions\Conflict;
 use Espo\Core\Exceptions\Forbidden;
+use Espo\Entities\Note;
+use Espo\Modules\EliIndustrialCRM\Hooks\EliNote\RelatedStreams;
 use Espo\ORM\Entity;
 use Espo\ORM\EntityManager;
 use Closure;
@@ -244,7 +246,10 @@ final class Fixtures
                 $query = $pdo->prepare("SELECT * FROM `$table` WHERE `$column` IN ($marks)$filter FOR UPDATE");
                 $query->execute(array_keys($ids));
                 foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                    if (isset($ids[$row['id']])) {
+                    if (isset($ids[$row['id']]) ||
+                        ($table === 'note' && $row['type'] === Note::TYPE_CREATE_RELATED && $row['related_type'] === 'EliNote' &&
+                            isset($ids[$row['related_id']]) && RelatedStreams::isProjection(json_decode($row['data'] ?? '')))) {
+                        // Removing the Working Note also removes these generated Stream entries.
                         continue;
                     }
                     $ownerColumn = match ($table) {
