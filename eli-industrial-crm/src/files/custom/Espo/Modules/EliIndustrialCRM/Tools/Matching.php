@@ -33,6 +33,7 @@ final class Matching
         $criteria = (array) $requirement->getValueMap();
         $missing = $this->missingCriteria($criteria);
         $result = ['matches' => [], 'rejected' => [], 'missingCriteria' => $missing,
+            'locationNote' => MatchLocation::parse($criteria['eliTowns'] ?? null)['review'],
             'requirementName' => $this->acl->checkField('RealEstateRequest', 'name') ? $requirement->get('name') : null];
         if ($missing) {
             return $result;

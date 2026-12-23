@@ -45,12 +45,12 @@ final class MatchLocation
     {
         $result = ['towns' => [], 'counties' => [], 'literal' => null, 'review' => null, 'nj' => false];
         $text = self::normalize($value);
-        if ($text === '') {
-            $result['review'] = 'Town or county: Missing; enter a specific location.';
+        if (in_array($text, ['', 'all', 'all towns'], true)) {
             return $result;
         }
 
         $result['nj'] = preg_match('/\b(?:' . self::REGION . ')(?![\pL\pN])/u', $text) === 1;
+        $text = preg_replace('/(\bcounties)[,\s]+' . self::STATE . '$/uD', '$1', $text);
         $text = preg_replace('~^(?:' . self::REGION . ')(?:\s+area)?(?=$|[\s,:;/|&–—-])\s*~u', '', $text);
         $text = preg_replace('~^(?:[\s,:;/|&–—-]+|(?:and|or)\s+)+~u', '', $text);
         $countyList = preg_match('/^counties\s*(?:of\s+|:\s*)|\bcounties[.\s]*$/u', $text) === 1;
@@ -101,7 +101,7 @@ final class MatchLocation
             // An exact CRM city can corroborate a lone literal name outside the fallback table.
             $result['literal'] = self::town($unknown[0]);
         } elseif ($unknown || !$parts) {
-            $result['review'] = 'Town or county: Missing; review the location and enter specific towns or counties.';
+            $result['review'] = 'Could not read the town or county selection. Searching all towns.';
         }
 
         $result['towns'] = array_values(array_unique($result['towns']));
@@ -113,6 +113,7 @@ final class MatchLocation
     public static function evidence(array $location, array $property): array
     {
         $result = ['passed' => [], 'failed' => [], 'missing' => []];
+        if ($location['review'] !== null) return $result;
         $city = self::town($property['addressCity'] ?? null);
         $state = self::normalize($property['addressState'] ?? null);
         $newJersey = in_array($state, ['nj', 'n.j.', 'new jersey'], true);

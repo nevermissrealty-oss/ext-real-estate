@@ -39,11 +39,6 @@ final class Matcher
 
     public function missingCriteriaFields(array $requirement): array
     {
-        return $this->criteriaFields($requirement, MatchLocation::parse($requirement['eliTowns'] ?? null));
-    }
-
-    private function criteriaFields(array $requirement, array $location): array
-    {
         $min = $requirement['eliMinSf'] ?? null;
         $max = $requirement['eliMaxSf'] ?? null;
         if ($min !== null && $max !== null && $min > $max) {
@@ -52,9 +47,6 @@ final class Matcher
         $missing = [];
         if (!in_array($requirement['eliTransaction'] ?? null, ['Buy', 'Lease'], true)) {
             $missing['eliTransaction'] = 'Choose Buy or Lease.';
-        }
-        if ($location['review'] !== null) {
-            $missing['eliTowns'] = $location['review'];
         }
         if (($requirement['eliBudgetHard'] ?? false) &&
             (!isset($requirement['eliBudget']) || !($requirement['eliBudgetBasis'] ?? null))) {
@@ -84,7 +76,7 @@ final class Matcher
     public function evaluate(array $requirement, array $property, string $today): array
     {
         $location = MatchLocation::parse($requirement['eliTowns'] ?? null);
-        $criteria = array_values($this->criteriaFields($requirement, $location));
+        $criteria = $this->missingCriteria($requirement);
         $result = [
             'id' => $property['id'], 'name' => $property['name'], 'passed' => [],
             'failed' => [], 'missing' => [], 'warnings' => [], 'score' => 0,
@@ -99,6 +91,14 @@ final class Matcher
         ];
         if ($criteria) {
             $result['missing'] = $criteria;
+            return $result;
+        }
+        if ($location['review'] !== null) $result['warnings'][] = $location['review'];
+        if (!$location['towns'] && !$location['counties'] && $location['literal'] === null &&
+            !array_filter(array_intersect_key($requirement, array_flip([
+                'eliMinSf', 'eliMaxSf', 'eliBudget', ...array_keys(self::SPECS),
+            ])), $this->known(...))) {
+            $result['missing'][] = 'Add a size, budget, or building specification to find a fit.';
             return $result;
         }
 

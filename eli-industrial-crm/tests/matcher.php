@@ -114,10 +114,25 @@ expect($hasReason($evaluate($countyList, array_replace($edison, ['addressState' 
     'County fallback requires a verified state');
 expect(!$evaluate($countyList, array_replace($edison, ['addressState' => 'NY']))['eligible'], 'Other states cannot use NJ county fallback');
 
-foreach (['', 'Northern NJ area', 'Central Jersey', 'Edison / TBD', 'Edison except Newark', 'Middlesex', 'Somerset',
+foreach (['', 'All'] as $text) {
+    $all = $evaluate(array_replace($cityList, ['eliTowns' => $text]), $bayonne);
+    expect($all['eligible'] && !$hasReason($all, 'warnings', 'Searching all towns'), 'All runs without a location warning');
+}
+foreach (['Northern NJ area', 'Central Jersey', 'Edison / TBD', 'Edison except Newark', 'Middlesex', 'Somerset',
     'Washington Township', 'Monroe Township', 'Edison / Unknown County', 'near Edison'] as $text) {
     $review = $evaluate(array_replace($cityList, ['eliTowns' => $text]), $edison);
-    expect(!$review['eligible'] && $review['missing'], "Blank, regional or ambiguous location needs review: $text");
+    expect($review['eligible'] && $hasReason($review, 'warnings', 'Searching all towns'), "Unparseable location falls back to All: $text");
+}
+foreach ([
+    'Bergen, Passaic, Essex, Morris counties NJ' => ['Bergen', 'Passaic', 'Essex', 'Morris'],
+    'Bergen, Passaic, Essex, Morris, Hudson, Union counties, New Jersey' => ['Bergen', 'Passaic', 'Essex', 'Morris', 'Hudson', 'Union'],
+] as $text => $counties) {
+    $parsed = \Espo\Modules\EliIndustrialCRM\Tools\MatchLocation::parse($text);
+    expect($parsed['counties'] === $counties && $parsed['review'] === null, "Parse every county: $text");
+    foreach ($counties as $county) {
+        expect($evaluate(array_replace($cityList, ['eliTowns' => $text]),
+            array_replace($edison, ['eliCounty' => $county]))['eligible'], "Find properties in $county");
+    }
 }
 
 $leased = array_replace($edison, ['status' => 'Leased']);

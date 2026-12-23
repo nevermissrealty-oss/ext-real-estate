@@ -90,7 +90,7 @@ $existing = [
         'eliCompany' => $link('Account') + ['createButton' => true],
         'eliMinSf' => $number(),
         'eliMaxSf' => $number(),
-        'eliTowns' => $string,
+        'eliTowns' => $string + ['default' => 'All'],
         ...$specs,
         'eliPreferences' => ['type' => 'multiEnum', 'options' => array_keys($specs)],
         'eliBudget' => $number('float'),

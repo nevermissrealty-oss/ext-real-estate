@@ -37,7 +37,8 @@
         },
         "eliTowns": {
             "type": "varchar",
-            "maxLength": 255
+            "maxLength": 255,
+            "default": "All"
         },
         "eliClearHeight": {
             "type": "float",

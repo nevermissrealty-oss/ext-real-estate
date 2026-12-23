@@ -1073,6 +1073,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                 const result = await this.get('matches', {id: requirementId});
                 output.replaceChildren();
                 if (context) heading.textContent = result.requirementName || 'Selected requirement';
+                if (result.locationNote) output.append(element('p', result.locationNote, 'text-warning'));
                 if (result.missingCriteria.length) {
                     output.append(element('p', result.missingCriteria.join(' ')));
                     return;
