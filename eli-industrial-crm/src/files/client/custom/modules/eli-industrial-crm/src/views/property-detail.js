@@ -103,6 +103,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                 this.setSectionOpen(panel, !folded.has(name));
                 if (['Overview', 'People', 'Specs', 'Pricing', 'Map', 'Record Info'].includes(name)) {
                     const blank = [...body.querySelectorAll('.cell[data-name]')].filter(cell => {
+                        if (['eliBuildingSf', 'officeSf', 'warehouseSf'].includes(cell.dataset.name)) return false;
                         const value = this.model.get(cell.dataset.name);
                         return value == null || value === '' || (Array.isArray(value) && !value.length);
                     });

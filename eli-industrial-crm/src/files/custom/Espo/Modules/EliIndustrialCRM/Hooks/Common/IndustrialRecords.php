@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Espo\Modules\EliIndustrialCRM\Hooks\Common;
 
+use Espo\Core\Acl;
 use Espo\Core\Exceptions\BadRequest;
 use Espo\Entities\User;
 use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
 use Espo\Modules\EliIndustrialCRM\Tools\Matcher;
 use Espo\Modules\EliIndustrialCRM\Tools\Matching;
+use Espo\Modules\EliIndustrialCRM\Tools\PropertyArea;
 use Espo\ORM\Entity;
+use Espo\ORM\EntityManager;
 use InvalidArgumentException;
 
 final class IndustrialRecords
@@ -21,7 +24,7 @@ final class IndustrialRecords
         'EliListing', 'EliLease', 'EliNote',
     ];
 
-    public function __construct(private Matcher $matcher, private User $user) {}
+    public function __construct(private Matcher $matcher, private User $user, private Acl $acl, private EntityManager $entities) {}
 
     public function beforeSave(Entity $entity, array $options): void
     {
@@ -52,6 +55,7 @@ final class IndustrialRecords
             $entity->set('eliMissingCriteria', implode(' ', $missing));
         }
         if ($type === 'RealEstateProperty') {
+            PropertyArea::validate($entity, $this->acl);
             $entity->set('requestType', match ($entity->get('eliOffering')) {
                 'Lease' => 'Rent',
                 'Sale' => 'Sale',
@@ -81,6 +85,13 @@ final class IndustrialRecords
             $initialStage = $opportunity && ($options[Matching::CONVERSION_SAVE_OPTION] ?? false) === true ?
                 DealStage::MATCHING : DealStage::NEW;
             $this->leadStage($entity, $opportunity, $initialStage);
+        }
+    }
+
+    public function afterSave(Entity $entity): void
+    {
+        if ($entity->getEntityType() === 'RealEstateProperty') {
+            PropertyArea::fillBlankTotal($entity, $this->acl, $this->entities);
         }
     }
 

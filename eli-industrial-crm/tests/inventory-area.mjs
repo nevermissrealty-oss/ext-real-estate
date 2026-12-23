@@ -37,7 +37,8 @@ check(areas.contains(concave, [40.5, -73.2]), false);
 check(areas.contains(concave, [40.5, -73.7]), true);
 
 const rows = [
-    {id: 'inside', eliLatitude: 40.51, eliLongitude: -74.39, addressCity: 'Edison', eliAvailableSf: 25000, eliOffering: 'Lease'},
+    {id: 'inside', eliLatitude: 40.51, eliLongitude: -74.39, addressCity: 'Edison', eliAvailableSf: 25000, eliOffering: 'Lease',
+        officeSf: 0, warehouseSf: 25000},
     {id: 'inside-small', eliLatitude: 40.51, eliLongitude: -74.41, addressCity: 'Edison', eliAvailableSf: 5000, eliOffering: 'Lease'},
     {id: 'inside-sale', eliLatitude: 40.51, eliLongitude: -74.42, addressCity: 'Edison', eliAvailableSf: 25000, eliOffering: 'Sale'},
     {id: 'inside-town', eliLatitude: 40.51, eliLongitude: -74.44, addressCity: 'Metuchen', eliAvailableSf: 25000, eliOffering: 'Lease'},
@@ -55,4 +56,10 @@ inventory.tab = 'lease';
 check(ids(), ['inside']);
 inventory.mapArea = null;
 check(ids(), ['inside', 'outside', 'unknown']);
+inventory.filter = {officeMax: 0};
+check(ids(), ['inside']);
+inventory.filter = {warehouseMin: 25000, warehouseMax: 25000};
+check(ids(), ['inside']);
+inventory.filter = {warehouseMin: 25001};
+check(ids(), []);
 console.log(`PASS: ${checks} inventory area and filter checks.`);

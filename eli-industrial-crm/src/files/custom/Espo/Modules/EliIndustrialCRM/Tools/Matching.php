@@ -39,8 +39,10 @@ final class Matching
         }
 
         $today = gmdate('Y-m-d');
-        foreach ($this->visiblePropertyValues() as $property) {
+        foreach ($this->visiblePropertyValues(PropertyArea::readableFields($this->acl)) as $property) {
             $match = $this->matcher->evaluate($criteria, $property, $today);
+            $area = PropertyArea::summary($property);
+            if ($area !== null) $match['buildingArea'] = $area;
             $result[$match['eligible'] ? 'matches' : 'rejected'][] = $match;
         }
         usort($result['matches'], $this->matcher->compare(...));
@@ -196,9 +198,9 @@ final class Matching
         return $created !== null && $created >= $day[0] && $created < $day[1];
     }
 
-    private function visiblePropertyValues(): iterable
+    private function visiblePropertyValues(array $areaFields = []): iterable
     {
-        $fields = [...Matcher::PROPERTY_FIELDS, ...array_keys(Matcher::SPECS), 'addressStreet', 'addressState', 'eliCounty', 'createdAt'];
+        $fields = [...Matcher::PROPERTY_FIELDS, ...array_keys(Matcher::SPECS), 'addressStreet', 'addressState', 'eliCounty', 'createdAt', ...$areaFields];
         foreach ($this->records->visible('RealEstateProperty', $fields) as $property) {
             yield $this->propertyValues($property);
         }

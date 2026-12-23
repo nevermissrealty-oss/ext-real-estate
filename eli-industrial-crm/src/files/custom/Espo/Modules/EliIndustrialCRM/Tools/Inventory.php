@@ -15,6 +15,7 @@ final class Inventory
     private const FIELDS = [
         'name', 'addressStreet', 'addressCity', 'addressState', 'addressPostalCode', 'eliCounty',
         'status', 'eliOffering', 'eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliDriveIns',
+        'eliBuildingSf', 'officeSf', 'warehouseSf',
         'eliAskingRent', 'eliRentBasis', 'eliLeaseTerms', 'eliSaleTotal', 'eliSaleBasis',
         'eliAvailableOn', 'eliLatitude', 'eliLongitude', 'eliGeocodeStatus', 'eliCallBroker', 'description',
     ];

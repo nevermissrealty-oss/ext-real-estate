@@ -38,7 +38,7 @@ define('eli-industrial-crm:views/quick-log', ['view', 'eli-industrial-crm:views/
 
     function describe(kind, item) {
         if (kind === 'contact') return item.name + ' · ' + (item.company || 'Company not entered');
-        return [item.name, item.address].filter(Boolean).join(' · ');
+        return [item.name, item.address, item.buildingArea].filter(Boolean).join(' · ');
     }
 
     return class extends View {

@@ -32,10 +32,11 @@ final class Reports
 
     private function property(string $id): array
     {
+        $splits = array_intersect_key(PropertyArea::PARTS, array_flip(PropertyArea::readableFields($this->acl)));
         $fields = [
             'name' => 'Property', 'addressStreet' => 'Street', 'addressCity' => 'Town',
             'addressState' => 'State', 'addressPostalCode' => 'ZIP', 'eliCounty' => 'County',
-            'eliAvailableSf' => 'Available SF', 'eliBuildingSf' => 'Building SF', 'eliOffering' => 'Offering',
+            'eliAvailableSf' => 'Available SF', 'eliBuildingSf' => 'Total Building SF', ...$splits, 'eliOffering' => 'Offering',
             'eliDivisibility' => 'Divisibility', 'eliDivisibleMin' => 'Minimum divisible SF', 'eliDivisibleMax' => 'Maximum divisible SF',
             'eliAskingRent' => 'Asking rent', 'eliRentBasis' => 'Rent basis', 'eliTaxCam' => 'Tax/CAM',
             'eliTaxCamBasis' => 'Tax/CAM basis', 'eliSaleTotal' => 'Sale total USD', 'eliSalePerSf' => 'Sale USD/SF',
@@ -51,7 +52,8 @@ final class Reports
             $value = self::value($property, $field);
             if (is_numeric($value)) {
                 $value = match ($field) {
-                    'eliAvailableSf', 'eliBuildingSf', 'eliDivisibleMin', 'eliDivisibleMax' => number_format((float) $value) . ' SF',
+                    'eliAvailableSf', 'eliBuildingSf', 'officeSf', 'warehouseSf',
+                    'eliDivisibleMin', 'eliDivisibleMax' => number_format((float) $value) . ' SF',
                     'eliAskingRent' => self::money($value, $property->get('eliRentBasis')),
                     'eliTaxCam' => self::money($value, $property->get('eliTaxCamBasis')),
                     'eliSaleTotal' => self::money($value, 'USD total'),

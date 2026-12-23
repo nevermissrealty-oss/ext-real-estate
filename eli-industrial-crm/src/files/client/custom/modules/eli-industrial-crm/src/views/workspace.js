@@ -687,6 +687,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                 for (const row of answer.matches) {
                     const item = element('li');
                     item.append(link({...row, scope: 'RealEstateProperty'}));
+                    if (row.buildingArea) item.append(element('p', row.buildingArea));
                     const reasons = element('ul');
                     for (const reason of row.passed) reasons.append(element('li', reason));
                     for (const warning of row.warnings) reasons.append(element('li', 'Review: ' + warning));
@@ -1602,6 +1603,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             card.append(element('p', [
                 match.availableSf == null ? 'Available SF: —' : `${sf.format(match.availableSf)} SF available`,
                 [match.street, match.town, match.state].filter(Boolean).join(', ') || 'Address missing',
+                match.buildingArea,
                 match.offering || 'Offering: Missing',
                 match.status || 'Status: Missing',
                 `Clear height: ${match.clearHeight == null ? '—' : `${match.clearHeight} ft`}`,

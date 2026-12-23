@@ -55,7 +55,9 @@ $existing = [
         'eliAvailability' => $enum('Available', 'Under offer', 'Unavailable', 'Verify'),
         'eliOffering' => $enum('Sale', 'Lease', 'Both'),
         'eliAvailableSf' => $number(),
-        'eliBuildingSf' => $number(),
+        'eliBuildingSf' => array_replace($number(), ['view' => 'eli-industrial-crm:views/fields/building-sf']),
+        'officeSf' => $number() + ['max' => 2147483647],
+        'warehouseSf' => $number() + ['max' => 2147483647],
         'eliDivisibility' => $enum('Divisible', 'Whole', 'Verify'),
         'eliDivisibleMin' => $number(),
         'eliDivisibleMax' => $number(),
@@ -426,7 +428,9 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['links']['eliShowings'] = 'Showing history';
     }
     if ($scope === 'RealEstateProperty') {
-        $translation['fields']['eliBuildingSf'] = 'Building SF';
+        $translation['fields']['eliBuildingSf'] = 'Total Building SF';
+        $translation['fields']['officeSf'] = 'Office SF';
+        $translation['fields']['warehouseSf'] = 'Warehouse SF';
         $translation['fields']['eliSalePerSf'] = 'Sale per SF';
         $translation['fields']['eliOffering'] = 'Deal Type';
         $translation['fields']['eliAvailableOn'] = 'Availability date';
@@ -469,7 +473,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
             'RealEstateProperty' => [
                 'Overview' => ['name', 'address', 'type', 'eliOffering', 'status', 'eliMatchCount'],
                 'People' => ['account', 'contacts'],
-                'Industrial specifications' => ['eliAvailableSf', 'eliBuildingSf', 'eliDivisibility', 'eliDivisibleMin',
+                'Industrial specifications' => ['eliAvailableSf', 'eliBuildingSf', 'officeSf', 'warehouseSf', 'eliDivisibility', 'eliDivisibleMin',
                     'eliDivisibleMax', ...array_keys($specs), 'eliLoopNetEvidence'],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
                     'eliSaleBasis', 'eliTaxCam', 'eliTaxCamBasis', 'eliListingExpires', 'eliAvailableOn', 'eliLeaseTerms', 'eliCallBroker'],
@@ -512,7 +516,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
 }
 
 foreach ([
-    'RealEstateProperty' => ['name', 'eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliDriveIns', 'eliOffering',
+    'RealEstateProperty' => ['name', 'eliAvailableSf', 'eliBuildingSf', 'officeSf', 'warehouseSf', 'eliClearHeight', 'eliDocks', 'eliDriveIns', 'eliOffering',
         'eliPriceDisplay', 'eliTownDisplay', 'status', 'eliMatchCount'],
     'RealEstateRequest' => ['name', 'eliTransaction', 'eliMinSf', 'eliMaxSf', 'eliTowns', 'status', 'eliMatchCount'],
     'Opportunity' => ['name', 'eliPipeline', 'eliStage', 'amount', 'eliCommissionAmount', 'closeDate', 'eliNextStep', 'property', 'request'],
@@ -528,6 +532,12 @@ foreach ([
     }
 }
 $layoutLocation = [];
+$write('layouts/RealEstateProperty/filters', [
+    ...json_decode(file_get_contents(dirname(__DIR__) . '/src/files/custom/Espo/Modules/RealEstate/Resources/layouts/RealEstateProperty/filters.json'),
+        true, flags: JSON_THROW_ON_ERROR),
+    'eliBuildingSf', 'officeSf', 'warehouseSf',
+]);
+$layoutLocation['RealEstateProperty']['filters'] = ['module' => 'EliIndustrialCRM'];
 foreach (['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'Meeting', 'Account', 'Contact'] as $scope) {
     foreach (['detail', 'detailSmall', 'list', 'listSmall'] as $layout) {
         if (isset($files["$path/layouts/$scope/$layout.json"])) {

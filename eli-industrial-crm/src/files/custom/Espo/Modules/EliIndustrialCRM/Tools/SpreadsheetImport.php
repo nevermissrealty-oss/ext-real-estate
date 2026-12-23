@@ -332,6 +332,7 @@ final class SpreadsheetImport
                     $aclField = $this->aclField($field);
                     if (!$this->acl->checkField($scope, $aclField) || !$this->acl->checkField($scope, $aclField, 'edit')) continue;
                     $before = $record->get($field);
+                    if (isset(PropertyArea::PARTS[$field]) && !PropertyArea::blank($before)) continue;
                     if ((string) $before !== (string) $after) $changes[] = compact('field', 'before', 'after');
                 }
             }
@@ -356,6 +357,22 @@ final class SpreadsheetImport
             if ($action === 'update' && !$errors) {
                 if (isset($selectedUpdates[$target])) $errors[] = 'This record already has an update in this import.';
                 $selectedUpdates[$target] = true;
+            }
+            $areaChanges = $action === 'update' ? array_column($changes, 'after', 'field') : $values;
+            if ($scope === 'RealEstateProperty' && $action !== 'skip' &&
+                array_intersect_key($areaChanges, PropertyArea::PARTS)) {
+                $area = $areaChanges + ($action === 'update' ? (array) $record->getValueMap() : []);
+                $area = array_intersect_key($area, array_flip(PropertyArea::readableFields($this->acl)));
+                $sum = PropertyArea::sum($area);
+                $total = $area['eliBuildingSf'] ?? null;
+                if ($sum !== null && !PropertyArea::blank($total) && $sum !== (int) $total) {
+                    $warnings[] = sprintf('Office + Warehouse (%s SF) does not equal Total Building SF (%s SF).',
+                        number_format($sum), number_format((float) $total));
+                }
+                if ($sum !== null && $sum > PropertyArea::MAX && PropertyArea::blank($total) &&
+                    $this->acl->checkField($scope, 'eliBuildingSf', 'edit')) {
+                    $errors[] = 'Office SF plus Warehouse SF exceeds the supported building size.';
+                }
             }
             $rows[] = compact('line', 'values', 'links', 'linkedNames', 'errors', 'warnings', 'duplicate',
                 'action', 'target', 'targetName', 'visibleTarget', 'version', 'changes');

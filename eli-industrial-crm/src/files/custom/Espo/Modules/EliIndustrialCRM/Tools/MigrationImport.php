@@ -265,7 +265,13 @@ final class MigrationImport
                     }
                 }
             }
-            if (in_array($field, self::NUMBERS, true)) {
+            if (isset(PropertyArea::PARTS[$field])) {
+                if (!preg_match('/^\d+(?:\.0+)?$/D', $value) || (float) $value > PropertyArea::MAX) {
+                    $errors[] = 'Enter a non-negative whole number for ' . PropertyArea::PARTS[$field] . '.';
+                    continue;
+                }
+                $value = (int) $value;
+            } elseif (in_array($field, self::NUMBERS, true)) {
                 if (!preg_match('/^\d+(?:\.\d+)?$/D', $value) || !is_finite((float) $value)) {
                     $errors[] = "Enter an unambiguous non-negative number for $label.";
                     continue;

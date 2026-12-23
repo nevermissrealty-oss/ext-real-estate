@@ -191,7 +191,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             const selectors = {};
             const resetOptions = (select, choices, selected, blank = 'None') => {
                 select.replaceChildren(new Option(blank, ''), ...choices.map(row =>
-                    new Option([row.name, row.company, row.address, row.stage].filter(Boolean).join(' · '), row.id)));
+                    new Option([row.name, row.company, row.address, row.buildingArea, row.stage].filter(Boolean).join(' · '), row.id)));
                 select.value = selected || '';
             };
             for (const kind of ['contact', 'company', 'property']) {

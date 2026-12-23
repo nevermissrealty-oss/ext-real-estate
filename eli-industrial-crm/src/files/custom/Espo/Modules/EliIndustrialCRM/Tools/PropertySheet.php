@@ -40,7 +40,9 @@ final class PropertySheet
         ], $present));
         $fields = [
             'eliAvailableSf' => ['Available area', ' SF'],
-            'eliBuildingSf' => ['Building area', ' SF'],
+            'eliBuildingSf' => ['Total Building SF', ' SF'],
+            'officeSf' => ['Office SF', ' SF'],
+            'warehouseSf' => ['Warehouse SF', ' SF'],
             'eliDivisibility' => ['Divisibility', ''],
             'eliDivisibleMin' => ['Minimum divisible', ' SF'],
             'eliDivisibleMax' => ['Maximum divisible', ' SF'],

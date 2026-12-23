@@ -20,6 +20,7 @@ final class AssistTools
     private const FIELDS = [
         'property' => ['addressStreet' => 'Street', 'addressCity' => 'City', 'status' => 'Status',
             'eliOffering' => 'Deal type', 'type' => 'Property type', 'eliAvailableSf' => 'Available SF',
+            ...PropertyArea::FIELDS,
             'eliClearHeight' => 'Clear height', 'eliDocks' => 'Docks', 'eliDriveIns' => 'Drive-ins',
             'eliAskingRent' => 'Asking rent', 'eliRentBasis' => 'Rent basis', 'eliSaleTotal' => 'Purchase price'],
         'requirement' => ['eliTransaction' => 'Transaction', 'eliMinSf' => 'Minimum SF', 'eliMaxSf' => 'Maximum SF',

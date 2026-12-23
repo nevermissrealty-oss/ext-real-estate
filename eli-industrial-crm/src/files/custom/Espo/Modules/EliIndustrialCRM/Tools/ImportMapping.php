@@ -34,6 +34,7 @@ final class ImportMapping
         'properties' => ['name' => 'Property Name', 'addressStreet' => 'Address|Street', 'addressCity' => 'Town|City',
             'addressState' => 'State', 'addressPostalCode' => 'ZIP|Postal Code', 'eliCounty' => 'County',
             'eliAvailableSf' => 'Available SF', 'eliBuildingSf' => 'Building SF|Total Building SF',
+            'officeSf' => 'Office SF', 'warehouseSf' => 'Warehouse SF',
             'eliClearHeight' => 'Clear Height|Ceiling Height', 'eliDocks' => 'Docks|Loading Docks',
             'eliDriveIns' => 'Drive Ins', 'eliOffering' => 'Offering|Transaction Type', 'status' => 'Property Status|Availability|Status',
             'eliDivisibility' => 'Divisibility', 'eliDivisibleMin' => 'Divisible Min', 'eliDivisibleMax' => 'Divisible Max',

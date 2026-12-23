@@ -39,8 +39,9 @@ final class QuickLog
             return [];
         }
 
+        $areaFields = $scope === 'RealEstateProperty' ? array_flip(PropertyArea::readableFields($this->acl)) : [];
         $attributes = match ($scope) {
-            'RealEstateProperty' => ['addressStreet', 'addressCity'],
+            'RealEstateProperty' => ['addressStreet', 'addressCity', ...array_keys($areaFields)],
             'Contact' => ['firstName', 'lastName', 'accountId'],
             default => [],
         };
@@ -61,6 +62,10 @@ final class QuickLog
                 if (!$matchesTerm) {
                     continue 2;
                 }
+            }
+            if ($areaFields) {
+                $area = PropertyArea::summary(array_intersect_key((array) $record->getValueMap(), $areaFields));
+                if ($area !== null) $item['buildingArea'] = $area;
             }
             $matches[] = $item;
             if (count($matches) === 20) {

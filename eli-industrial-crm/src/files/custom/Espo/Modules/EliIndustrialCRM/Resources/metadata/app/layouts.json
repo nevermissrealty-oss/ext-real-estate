@@ -1,5 +1,8 @@
 {
     "RealEstateProperty": {
+        "filters": {
+            "module": "EliIndustrialCRM"
+        },
         "detail": {
             "module": "EliIndustrialCRM"
         },

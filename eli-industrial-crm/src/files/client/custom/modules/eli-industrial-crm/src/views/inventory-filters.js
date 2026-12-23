@@ -18,6 +18,8 @@ define('eli-industrial-crm:views/inventory-filters', [], () => {
     const labels = {
         rentMin: 'Minimum lease rate', rentMax: 'Maximum lease rate', priceMin: 'Minimum purchase price',
         priceMax: 'Maximum purchase price', sfMin: 'Minimum Available SF', sfMax: 'Maximum Available SF',
+        officeMin: 'Minimum Office SF', officeMax: 'Maximum Office SF',
+        warehouseMin: 'Minimum Warehouse SF', warehouseMax: 'Maximum Warehouse SF',
         height: 'Clear height', docks: 'Loading docks', doors: 'Drive-in doors',
         date: 'Availability', towns: 'Towns', allowHeight: 'Allow missing clear height',
         allowMissing: 'Allow missing critical specs', leasedDeal: 'Transaction',
@@ -64,6 +66,8 @@ define('eli-industrial-crm:views/inventory-filters', [], () => {
                 (row.eliOffering === 'Lease' || inRange(salePrice(row), filter.priceMin, filter.priceMax)) &&
                 withinDate(row.eliAvailableOn, filter.date, now) &&
                 inRange(row.eliAvailableSf, filter.sfMin, filter.sfMax, filter.allowMissing) &&
+                inRange(row.officeSf, filter.officeMin, filter.officeMax) &&
+                inRange(row.warehouseSf, filter.warehouseMin, filter.warehouseMax) &&
                 inRange(row.eliClearHeight, filter.height, null, filter.allowHeight || filter.allowMissing) &&
                 inRange(row.eliDocks, filter.docks, null, filter.allowMissing) &&
                 inRange(row.eliDriveIns, filter.doors, null, filter.allowMissing) &&

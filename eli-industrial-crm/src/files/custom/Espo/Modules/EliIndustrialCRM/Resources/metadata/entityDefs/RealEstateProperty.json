@@ -62,7 +62,21 @@
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views/fields/nullable-int"
+            "view": "eli-industrial-crm:views/fields/building-sf"
+        },
+        "officeSf": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views/fields/nullable-int",
+            "max": 2147483647
+        },
+        "warehouseSf": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views/fields/nullable-int",
+            "max": 2147483647
         },
         "eliDivisibility": {
             "type": "enum",

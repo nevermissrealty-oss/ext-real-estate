@@ -8,7 +8,8 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
     const area = 'New Jersey Industrial Inventory';
     const asset = 'client/custom/modules/eli-industrial-crm/res/';
     const filterUnits = {rentMin: ' $/SF/yr NNN', rentMax: ' $/SF/yr NNN', priceMin: ' USD', priceMax: ' USD',
-        sfMin: ' SF', sfMax: ' SF', height: ' ft', docks: ' docks', doors: ' doors'};
+        sfMin: ' SF', sfMax: ' SF', officeMin: ' SF', officeMax: ' SF', warehouseMin: ' SF', warehouseMax: ' SF',
+        height: ' ft', docks: ' docks', doors: ' doors'};
 
     function node(tag, text, className) {
         const element = document.createElement(tag);
@@ -47,6 +48,8 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
         const line = node('div', null, 'ei-specs');
         const specs = [
             ['Available SF', row.eliAvailableSf, compact ? ' SF' : ' SF Available'],
+            ...[['Total Building SF', row.eliBuildingSf, ' SF Total'], ['Office SF', row.officeSf, ' SF Office'],
+                ['Warehouse SF', row.warehouseSf, ' SF Warehouse']].filter(([, value]) => !rules.empty(value)),
             ['Clear height', row.eliClearHeight, '′ Clear'],
             ['Docks', row.eliDocks, ' Docks'],
             ['Drive-ins', row.eliDriveIns, ' DI'],
@@ -613,6 +616,12 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 range(group(building, 'Building Size (Available SF)'), 'sfMin', 'sfMax',
                     [['10k–25k', 10000, 25000], ['25k–50k', 25000, 50000], ['50k–100k', 50000, 100000],
                         ['100k–250k', 100000, 250000], ['250k+', 250000, null]]);
+                if (this.getAcl().checkField('RealEstateProperty', 'officeSf')) {
+                    range(group(building, 'Office SF'), 'officeMin', 'officeMax');
+                }
+                if (this.getAcl().checkField('RealEstateProperty', 'warehouseSf')) {
+                    range(group(building, 'Warehouse SF'), 'warehouseMin', 'warehouseMax');
+                }
                 const height = group(building, 'Clear Height (Ceiling)');
                 minimum(height, 'height', [24, 28, 32, 36, 40], '′+');
                 check(height, 'Allow missing clear height spec', !!draft.allowHeight, value => { draft.allowHeight = value; });
