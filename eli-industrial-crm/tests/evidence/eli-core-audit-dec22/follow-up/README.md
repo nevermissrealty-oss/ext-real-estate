@@ -25,3 +25,16 @@ Branch: `fix/eli-core-audit-dec22`, started clean at `8d9d2c5` (base `eli-phase1
 ## Cleanup and regression checks
 
 The audit fixture returned to baseline across all 192 tables: 0 Email rows, 0 Sent drafts, and 0 active intake polling jobs. Additional verification passed 9 Meeting/Showing checks, 29 intake allowlist and preview checks, 63 LoopNet CRM checks, the mocked extension suite, and PHP, JavaScript, and JSON syntax checks. No merge, deployment, live CRM edits, sends, or spend.
+
+## Round 1: stock duplicate modal links
+
+The Contact, Property, and same-pair Opportunity names were already clickable in the stock warnings. The approver browser test opened all three existing records with pointer clicks. The Contact Properties panel also loaded the linked Property. No application change was needed.
+
+`tests/duplicate-modal-browser.mjs` checks that the existing name is an anchor to the precise record, clicks it, handles the standard discard prompt if shown, and verifies the destination record detail. It also waits for the Contact Properties panel to show the linked Property before taking the updated Showings capture.
+
+- [Contact opened from the manual duplicate warning](contact-opened-from-duplicate.png)
+- [Property opened from the manual duplicate warning](property-opened-from-duplicate.png)
+- [Opportunity opened from the same-pair warning](opportunity-opened-from-duplicate.png)
+- [Contact with Properties and Showings loaded](08-contact-held-showing.png)
+
+After the browser run, all 192 fixture table counts matched baseline: 0 Email rows, 0 Sent drafts, and 0 active intake polling jobs.
