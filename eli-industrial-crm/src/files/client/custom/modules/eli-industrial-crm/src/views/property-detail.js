@@ -104,7 +104,8 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                 if (['Overview', 'People', 'Specs', 'Pricing', 'Map', 'Record Info'].includes(name)) {
                     const blank = [...body.querySelectorAll('.cell[data-name]')].filter(cell => {
                         if (['eliBuildingSf', 'officeSf', 'warehouseSf'].includes(cell.dataset.name)) return false;
-                        if (cell.dataset.name === 'address' && this.model.get('addressStreet')) return false;
+                        if (cell.dataset.name === 'address' && ['addressStreet', 'addressCity', 'addressState', 'addressPostalCode']
+                            .some(part => this.model.get(part))) return false;
                         const value = this.model.get(cell.dataset.name);
                         return value == null || value === '' || (Array.isArray(value) && !value.length);
                     });

@@ -52,5 +52,28 @@
     "dynamicHandler": null,
     "bottomPanels": {
         "detail": []
+    },
+    "dynamicLogic": {
+        "fields": {
+            "eliTransaction": {
+                "required": {
+                    "conditionGroup": [
+                        {
+                            "type": "or",
+                            "value": [
+                                {
+                                    "type": "isEmpty",
+                                    "attribute": "createdAt"
+                                },
+                                {
+                                    "type": "isNotEmpty",
+                                    "attribute": "eliTransaction"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
     }
 }

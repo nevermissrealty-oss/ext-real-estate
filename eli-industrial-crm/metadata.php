@@ -53,7 +53,7 @@ $existing = [
             'notSortable' => true, 'view' => 'eli-industrial-crm:views/fields/property-list-summary'],
         'eliCounty' => $string,
         'eliAvailability' => $enum('Available', 'Under offer', 'Unavailable', 'Verify'),
-        'eliOffering' => $enum('Sale', 'Lease', 'Both') + ['required' => true],
+        'eliOffering' => $enum('Sale', 'Lease', 'Both'), // Required via dynamicLogic below (create-only, legacy-safe).
         'eliAvailableSf' => $number(),
         'eliBuildingSf' => array_replace($number(), ['view' => 'eli-industrial-crm:views/fields/building-sf']),
         'officeSf' => $number() + ['max' => 2147483647],
@@ -86,7 +86,7 @@ $existing = [
     ],
     'RealEstateRequest' => [
         'eliMatchCount' => $matchCount,
-        'eliTransaction' => $enum('Buy', 'Lease') + ['required' => true],
+        'eliTransaction' => $enum('Buy', 'Lease'), // Required via dynamicLogic below (create-only, legacy-safe).
         'eliCompany' => $link('Account') + ['createButton' => true],
         'eliMinSf' => $number(),
         'eliMaxSf' => $number(),
@@ -903,6 +903,17 @@ foreach (['RealEstateProperty', 'RealEstateRequest'] as $scope) {
             ($scope === 'RealEstateProperty' ? ['eliWorkingNotes' => ['layout' => [['name' => 'name', 'link' => true], ['name' => 'body']]]] : []),
         ...($scope === 'RealEstateProperty' ? ['streamPanelView' => 'eli-industrial-crm:views/linked-note-stream'] : []),
         'dynamicHandler' => null,
+        // Item 2: Deal Type required (asterisk + inline error) on create and once set,
+        // but legacy records with blank Deal Type are not trapped on unrelated edits.
+        // Server RequireCreateFields enforces create regardless of client.
+        'dynamicLogic' => ['fields' => [
+            ($scope === 'RealEstateProperty' ? 'eliOffering' : 'eliTransaction') => ['required' => ['conditionGroup' => [
+                ['type' => 'or', 'value' => [
+                    ['type' => 'isEmpty', 'attribute' => 'createdAt'],
+                    ['type' => 'isNotEmpty', 'attribute' => $scope === 'RealEstateProperty' ? 'eliOffering' : 'eliTransaction'],
+                ]],
+            ]]],
+        ]],
         // Item 11: replace (not append) stock bottom panels. Espo DataUtil::merge returns an
         // override array without __APPEND__ as-is, so [] removes the stock Matching panel
         // entirely; a merely hidden panel still instantiates and refetches the blocked stock
