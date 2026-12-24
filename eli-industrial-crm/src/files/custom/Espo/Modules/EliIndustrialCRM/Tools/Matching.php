@@ -46,12 +46,39 @@ final class Matching
             if ($area !== null) $match['buildingArea'] = $area;
             $result[$match['eligible'] ? 'matches' : 'rejected'][] = $match;
         }
+        return $this->rank($result);
+    }
+
+    public function findRequirements(string $id): array
+    {
+        $property = $this->records->read('RealEstateProperty', $id);
+        $this->checkFields();
+        $this->records->requireFields('RealEstateRequest', ['name', 'status']);
+        $values = $this->propertyValues($property);
+        $result = ['matches' => [], 'rejected' => [], 'missingCriteria' => [],
+            'propertyName' => $this->acl->checkField('RealEstateProperty', 'name') ? $property->get('name') : null];
+        $today = gmdate('Y-m-d');
+        foreach ($this->records->visible('RealEstateRequest') as $requirement) {
+            if (in_array($requirement->get('status'), ['Completed', 'Canceled', 'Lost', null, ''], true)) continue;
+            $match = $this->matcher->evaluate((array) $requirement->getValueMap(), $values, $today);
+            $match['id'] = $requirement->getId();
+            $match['name'] = $requirement->get('name');
+            $result[$match['eligible'] ? 'matches' : 'rejected'][] = $match;
+        }
+        return $this->rank($result);
+    }
+
+    private function rank(array $result): array
+    {
         usort($result['matches'], $this->matcher->compare(...));
         foreach ($result['matches'] as $index => &$match) {
             $match['rank'] = $index + 1;
         }
         unset($match);
-
+        foreach ($result['rejected'] as &$row) {
+            $row['nearMiss'] = !$row['failed'] && (bool) $row['missing'];
+        }
+        unset($row);
         return $result;
     }
 

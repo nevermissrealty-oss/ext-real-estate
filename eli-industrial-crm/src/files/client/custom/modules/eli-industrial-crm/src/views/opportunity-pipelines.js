@@ -120,7 +120,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
                 const column = node('section', null, 'ep-column');
                 column.dataset.stage = stage;
                 const rows = deals.filter(deal => stage === deal.stage);
-                column.append(node('h2', stage), node('span', String(rows.length), 'ep-count'));
+                column.append(node('h2', this.stageLabel(stage)), node('span', String(rows.length), 'ep-count'));
                 column.ondragover = event => {
                     if (this.drag?.pipeline === this.pipeline && this.transitions[this.drag.stage]?.includes(stage)) event.preventDefault();
                 };
@@ -154,7 +154,11 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
             const placeholder = node('option', 'Move to stage…');
             placeholder.value = '';
             control.append(placeholder, ...(this.transitions[deal.stage] || [])
-                .map(stage => node('option', stage)));
+                .map(stage => {
+                    const option = node('option', this.stageLabel(stage));
+                    option.value = stage;
+                    return option;
+                }));
             control.onchange = () => {
                 if (!control.value) return;
                 if (!window.confirm(`Move ${deal.name || 'this opportunity'} from ${deal.stage} to ${control.value}?`)) {
@@ -177,13 +181,17 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
                     id: deal.id, pipeline: deal.pipeline, from: deal.stage, stage,
                 });
                 deal.stage = stage;
-                this.status.textContent = 'Moved to ' + stage + '.';
+                this.status.textContent = 'Moved to ' + this.stageLabel(stage) + '.';
             } catch {
                 this.status.textContent = 'Stage could not be saved. Refresh the board and try again.';
             } finally {
                 this.moving = false;
                 this.renderBoard();
             }
+        }
+
+        stageLabel(stage) {
+            return this.getLanguage().translateOption(stage, 'eliStage', 'Opportunity');
         }
     };
 });

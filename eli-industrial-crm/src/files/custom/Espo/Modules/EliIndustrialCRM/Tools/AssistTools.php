@@ -324,6 +324,16 @@ final class AssistTools
     {
         $question = trim((string) ($input['question'] ?? ''));
         $selected = $input['requirementId'] ?? '';
+        if (preg_match('/^how many (?:properties|warehouses) are available(?:\s+for\s+(.+?))?[?.!]*$/iu', $question, $parts)) {
+            if ($selected || !empty($parts[1])) return $this->rankedMatches($parts[1] ?? '', $selected, 0);
+            $this->records->requireFields('RealEstateProperty', ['status']);
+            $count = 0;
+            foreach ($this->records->visible('RealEstateProperty', ['status']) as $property) {
+                if ($property->get('status') === 'Available') ++$count;
+            }
+            return ['kind' => 'availablePropertyCount', 'total' => $count,
+                'message' => "$count properties are available. This counts properties you can see with CRM status Available; no requirement filter was applied."];
+        }
         if (preg_match('/^how many (?:eligible )?matches (?:does|did) (.+?) (?:have|get)[?.!]*$/iu', $question, $parts) ||
             preg_match('/^how many (?:(?:eligible )?(?:properties|warehouses) (?:match|fit)|(?:eligible )?matches(?: are there)?)(?:\s+(?:for|against))?\s*(.*?)[?.!]*$/iu',
             $question, $parts)) {
@@ -369,8 +379,7 @@ final class AssistTools
         $answer['countOnly'] = $limit === 0;
         $answer['matches'] = array_slice($answer['matches'], 0, $limit);
         $answer['missingSpecCount'] = count(array_filter($answer['rejected'], static fn (array $row) => $row['missing']));
-        $near = array_values(array_filter($answer['rejected'], static fn (array $row) =>
-            count($row['missing']) + count($row['failed']) === 1 && $row['passed']));
+        $near = array_filter($answer['rejected'], static fn (array $row) => $row['nearMiss']);
         $answer['nearMissCount'] = count($near);
         if (!$answer['total'] && !$answer['missingCriteria'] && $answer['rejected']) {
             $rejected = $answer['rejected'];

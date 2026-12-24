@@ -17,6 +17,7 @@ final class DealStage
     public const LISTING_AGREEMENT = 'Listing agreement';
     public const WON = 'Closed/Won';
     public const LOST = 'Lost';
+    public const LABELS = [self::UNQUALIFIED => 'Unqualified', self::NEW => 'New', self::QUALIFIED => 'Qualified'];
     public const STAGES = [
         self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED,
         self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST,

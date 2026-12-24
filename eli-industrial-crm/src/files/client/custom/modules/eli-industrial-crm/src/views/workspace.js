@@ -653,6 +653,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             }
             if (answer.source) output.append(link(answer.source));
             if (answer.message) output.append(element('p', answer.message));
+            if (answer.locationNote) output.append(element('p', answer.locationNote, 'text-warning'));
             if (answer.kind === 'emailSearch') {
                 const list = element('ul');
                 for (const item of answer.messages) {
@@ -679,7 +680,7 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                         ' — ' + [...answer.closest.failed, ...answer.closest.missing].join(' '));
                     output.append(closest);
                 }
-                output.append(element('p', `${answer.nearMissCount} ${answer.nearMissCount === 1 ? 'near miss' : 'near misses'} (one criterion failed or unverified).`));
+                output.append(element('p', `${answer.nearMissCount} ${answer.nearMissCount === 1 ? 'near miss' : 'near misses'} (no failed criteria, but some are unverified).`));
                 if (answer.missingSpecCount) {
                     output.append(element('p', `${answer.missingSpecCount} excluded with unverified required criteria.`));
                 }
@@ -1096,6 +1097,15 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             if (context) await render(context);
         }
 
+        async propertyMatcher(parent) {
+            const propertyId = this.options.recordId;
+            const result = await this.get('property-matches', {id: propertyId});
+            parent.append(this.pageHeading('Properties / Matcher', result.propertyName || 'Match property',
+                'Open requirements ranked by fit. Verified price is used only after fit.'),
+                this.cancelLink('#RealEstateProperty/view/' + encodeURIComponent(propertyId)));
+            this.renderMatches(parent, result, null, propertyId);
+        }
+
         async showing(parent) {
             const card = this.card('Record showing');
             card.append(element('p', 'Save the showing in the CRM only. No calendar invitation is sent.'));
@@ -1354,11 +1364,11 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             render();
         }
 
-        renderMatches(output, result, requirementId = null) {
+        renderMatches(output, result, requirementId = null, propertyId = null) {
             const groups = [
                 ['Matches', result.matches],
-                ['Near misses — verify', result.rejected.filter(row => !row.failed.length && row.missing.length)],
-                ['Excluded', result.rejected.filter(row => row.failed.length || !row.missing.length)],
+                ['Near misses — verify', result.rejected.filter(row => row.nearMiss)],
+                ['Excluded', result.rejected.filter(row => !row.nearMiss)],
             ];
             const sections = [];
             const selected = new Set();
@@ -1394,13 +1404,16 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                 const section = element('section', null, 'eli-match-section');
                 section.hidden = Boolean(requirementId) && index !== 0;
                 section.append(element('h2', `${label} (${rows.length})`));
-                if (!rows.length) section.append(element('p', 'No properties in this group.', 'eli-empty'));
+                if (!rows.length) section.append(element('p', propertyId ? 'No requirements in this group.' : 'No properties in this group.', 'eli-empty'));
                 const cards = element('div');
                 section.append(cards);
                 this.paginate(section, rows.length, 15, (start, end) => {
                     cards.replaceChildren();
                     for (const match of rows.slice(start, end)) {
-                        const card = this.matchCard(match);
+                        const card = this.matchCard(match, propertyId ? 'RealEstateRequest' : 'RealEstateProperty');
+                        if (propertyId && match.eligible && this.getAcl().checkScope('Opportunity', 'create')) {
+                            this.addMatchConversion(card, match.id, propertyId);
+                        }
                         if (requirementId && match.eligible) {
                             const choice = element('input');
                             choice.checked = selected.has(match.id);
@@ -1586,10 +1599,10 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
             search.focus();
         }
 
-        matchCard(match) {
+        matchCard(match, scope = 'RealEstateProperty') {
             const card = element('article', null, 'eli-card eli-match-card');
             const title = element('a', match.name);
-            title.href = '#RealEstateProperty/view/' + match.id;
+            title.href = `#${scope}/view/${encodeURIComponent(match.id)}`;
             const heading = element('h3');
             heading.append(title);
             const header = element('div', null, 'eli-match-header');

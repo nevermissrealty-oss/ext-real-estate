@@ -27,14 +27,28 @@ final class Showings
 
     public function forRecord(string $scope, string $id): array
     {
-        if (!in_array($scope, ['Contact', 'RealEstateProperty'], true)) throw new BadRequest('Choose a contact or property.');
+        if (!in_array($scope, ['Contact', 'RealEstateProperty', 'RealEstateRequest'], true)) throw new BadRequest('Choose a contact, property, or requirement.');
         if (!$this->acl->checkScope('Meeting', 'read')) throw new Forbidden();
         $source = $this->records->read($scope, MeetingProperties::id($id));
         $this->records->requireFields('Meeting', ['name', 'dateStart', 'status', 'eliShowing', 'eliMeetingType']);
         $repo = $this->entities->getRDBRepository($scope);
-        $property = $scope === 'RealEstateProperty';
-        $groups = [$repo->getRelation($source, $property ? 'eliMeetings' : 'meetings')->find(),
-            $this->entities->getRDBRepository('Meeting')->where(['parentType' => $scope, 'parentId' => $id])->find()];
+        $meetings = $this->entities->getRDBRepository('Meeting');
+        $groups = [];
+        if ($this->acl->checkField('Meeting', 'parent')) {
+            $groups[] = $meetings->where(['parentType' => $scope, 'parentId' => $id])->find();
+        }
+        $link = match ($scope) {'Contact' => 'meetings', 'RealEstateProperty' => 'eliMeetings', default => null};
+        if ($link !== null && $this->acl->checkField($scope, $link)) {
+            $groups[] = $repo->getRelation($source, $link)->find();
+        }
+        if ($scope === 'RealEstateRequest' && $this->acl->checkScope('Opportunity', 'read') &&
+            $this->acl->checkField('Opportunity', 'request') && $this->acl->checkField('Meeting', 'eliOpportunity')) {
+            $ids = [];
+            foreach ($this->entities->getRDBRepository('Opportunity')->where(['requestId' => $id])->find() as $deal) {
+                if ($this->acl->checkEntityRead($deal)) $ids[] = $deal->getId();
+            }
+            if ($ids) $groups[] = $meetings->where(['eliOpportunityId' => $ids])->find();
+        }
         $result = [];
         foreach ($groups as $group) {
             foreach ($group as $meeting) {
@@ -53,6 +67,41 @@ final class Showings
         }
         usort($result, static fn (array $a, array $b): int => $b['start'] <=> $a['start']);
         return $result;
+    }
+
+    public function propertyPeople(string $id): array
+    {
+        $this->records->read('RealEstateProperty', MeetingProperties::id($id));
+        $this->records->requireFields('Contact', ['name']);
+        $result = [];
+        if ($this->acl->checkScope('Meeting', 'read') &&
+            $this->acl->checkField('Meeting', 'name') && $this->acl->checkField('Meeting', 'dateStart') &&
+            $this->acl->checkField('Meeting', 'status') && $this->acl->checkField('Meeting', 'eliShowing') &&
+            $this->acl->checkField('Meeting', 'eliMeetingType')) {
+            foreach ($this->forRecord('RealEstateProperty', $id) as $showing) {
+                foreach ($showing['people'] as $contact) $result[$contact['id']] = $contact + ['title' => 'Showing contact'];
+            }
+        }
+        if ($this->acl->checkScope('Opportunity', 'read') && $this->acl->checkField('Opportunity', 'property')) {
+            $repo = $this->entities->getRDBRepository('Opportunity');
+            foreach ($repo->where(['propertyId' => $id])->find() as $deal) {
+                if (!$this->acl->checkEntityRead($deal)) continue;
+                $contacts = [];
+                if ($this->acl->checkField('Opportunity', 'contact') && $deal->get('contactId')) {
+                    $contacts[] = $this->entities->getEntityById('Contact', $deal->get('contactId'));
+                }
+                if ($this->acl->checkField('Opportunity', 'contacts')) {
+                    foreach ($repo->getRelation($deal, 'contacts')->find() as $contact) $contacts[] = $contact;
+                }
+                foreach ($contacts as $contact) {
+                    if ($contact && $this->acl->checkEntityRead($contact)) {
+                        $result[$contact->getId()] ??= ['id' => $contact->getId(), 'name' => $contact->get('name'),
+                            'title' => 'Opportunity contact'];
+                    }
+                }
+            }
+        }
+        return array_values($result);
     }
 
     public function isReadableShowing(Entity $meeting): bool

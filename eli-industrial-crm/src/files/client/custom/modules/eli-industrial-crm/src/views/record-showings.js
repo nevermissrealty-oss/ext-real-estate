@@ -14,7 +14,7 @@ define('eli-industrial-crm:views/record-showings', [], () => view => {
     heading.append(title);
     const body = document.createElement('div');
     body.className = 'panel-body';
-    if (view.getAcl().checkScope('Meeting', 'create')) {
+    if (scope !== 'RealEstateRequest' && view.getAcl().checkScope('Meeting', 'create')) {
         const add = document.createElement('a');
         add.className = 'btn btn-default';
         add.textContent = 'Record showing';

@@ -1,4 +1,5 @@
-define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], Detail => {
+define('eli-industrial-crm:views/industrial-detail',
+    ['views/record/detail', 'eli-industrial-crm:views/record-showings'], (Detail, showings) => {
     const numbers = new Intl.NumberFormat('en-US');
     const dollars = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
 
@@ -9,12 +10,17 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
                 this.addButton({name: 'runMatcher', text: 'Run matcher', style: 'primary'});
             } else {
                 this.addButton({name: 'downloadSpecSheet', text: 'PDF spec sheet'});
+                this.addDropdownItem({name: 'runMatcher', text: 'Run matcher'});
+                if (this.getAcl().checkScope('Opportunity', 'create')) {
+                    this.addDropdownItem({name: 'createOpportunity', text: 'Create Opportunity'});
+                }
             }
             this.listenTo(this.model, 'change', () => this.renderMetrics());
         }
 
         afterRender() {
             super.afterRender();
+            if (this.model.entityType === 'RealEstateRequest') showings(this);
             if (this.model.entityType === 'RealEstateProperty') {
                 this.el.classList.add('eli-property-report-controls');
                 Espo.Ajax.getRequest('EliWorkspace/summary').then(summary => {
@@ -90,7 +96,17 @@ define('eli-industrial-crm:views/industrial-detail', ['views/record/detail'], De
         }
 
         actionRunMatcher() {
-            this.getRouter().navigate('#EliWorkspace/match/id=' + this.model.id, {trigger: true});
+            const action = this.model.entityType === 'RealEstateProperty' ? 'matchProperty' : 'match';
+            this.getRouter().navigate(`#EliWorkspace/${action}/id=${encodeURIComponent(this.model.id)}`, {trigger: true});
+        }
+
+        async actionCreateOpportunity() {
+            const attributes = await Espo.Ajax.getRequest('EliWorkspace/create-defaults', {
+                target: 'Opportunity', source: 'RealEstateProperty', id: this.model.id,
+            });
+            this.getRouter().dispatch('Opportunity', 'create', {
+                attributes, returnUrl: '#RealEstateProperty/view/' + encodeURIComponent(this.model.id),
+            });
         }
 
         async actionDownloadSpecSheet() {
