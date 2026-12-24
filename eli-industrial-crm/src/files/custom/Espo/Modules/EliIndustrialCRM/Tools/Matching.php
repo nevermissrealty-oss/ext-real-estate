@@ -59,7 +59,8 @@ final class Matching
             'propertyName' => $this->acl->checkField('RealEstateProperty', 'name') ? $property->get('name') : null];
         $today = gmdate('Y-m-d');
         foreach ($this->records->visible('RealEstateRequest') as $requirement) {
-            if (in_array($requirement->get('status'), ['Completed', 'Canceled', 'Lost', null, ''], true)) continue;
+            // Only terminal requirements are excluded; blank status is still open (Hark item 11).
+            if (in_array($requirement->get('status'), ['Completed', 'Canceled', 'Lost'], true)) continue;
             $match = $this->matcher->evaluate((array) $requirement->getValueMap(), $values, $today);
             $match['id'] = $requirement->getId();
             $match['name'] = $requirement->get('name');
@@ -193,6 +194,7 @@ final class Matching
         $newProperties = [];
         $today = gmdate('Y-m-d');
         foreach ($this->records->visible('RealEstateRequest') as $requirement) {
+            // Only terminal requirements are excluded; blank status is still open (Hark item 11).
             if ($properties === null) {
                 $properties = iterator_to_array($this->visiblePropertyValues(), false);
                 if ($day !== null && $this->acl->checkField('RealEstateProperty', 'createdAt')) {

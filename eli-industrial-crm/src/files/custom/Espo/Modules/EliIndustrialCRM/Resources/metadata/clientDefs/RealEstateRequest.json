@@ -50,18 +50,7 @@
         }
     },
     "dynamicHandler": null,
-    "dynamicLogic": {
-        "panels": {
-            "matchingProperties": {
-                "visible": {
-                    "conditionGroup": [
-                        {
-                            "type": "isTrue",
-                            "attribute": "eliShowLegacyMatches"
-                        }
-                    ]
-                }
-            }
-        }
+    "bottomPanels": {
+        "detail": []
     }
 }
