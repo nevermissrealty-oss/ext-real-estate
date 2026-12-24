@@ -324,15 +324,22 @@ final class AssistTools
     {
         $question = trim((string) ($input['question'] ?? ''));
         $selected = $input['requirementId'] ?? '';
-        if (preg_match('/^how many (?:properties|warehouses) are available(?:\s+for\s+(.+?))?[?.!]*$/iu', $question, $parts)) {
-            if ($selected || !empty($parts[1])) return $this->rankedMatches($parts[1] ?? '', $selected, 0);
-            $this->records->requireFields('RealEstateProperty', ['status']);
-            $count = 0;
-            foreach ($this->records->visible('RealEstateProperty', ['status']) as $property) {
-                if ($property->get('status') === 'Available') ++$count;
+        // Hark item 6: natural count phrasings. A named requirement routes to the
+        // matcher (shared nearMiss definition); a town/county routes to a plain
+        // status count filtered on the same town/county fields the matcher reads.
+        if (preg_match('/^how many (?:properties|warehouses|buildings|spaces) are available\s+for\s+(.+?)[?.!]*$/iu', $question, $parts)) {
+            return $this->rankedMatches($parts[1], $selected, 0);
+        }
+        $countPatterns = [
+            '/^(?:how many|what(?:\'s| is) the (?:count|number) of|count(?: of)?|give me the (?:count|number) of)\s+(?:available\s+)?(?:properties|warehouses|buildings|spaces)(?:\s+(?:are\s+)?available)?(?:\s+(?:in|near|around)\s+(.+?))?[?.!]*$/iu',
+            '/^how many (?:properties|warehouses|buildings|spaces)(?:\s+do we have)?\s+(?:in|near|around)\s+(.+?)\s+(?:are\s+)?available[?.!]*$/iu',
+            '/^how many available (?:properties|warehouses|buildings|spaces) (?:are there\s+)?(?:in|near|around)\s+(.+?)[?.!]*$/iu',
+        ];
+        foreach ($countPatterns as $pattern) {
+            if (preg_match($pattern, $question, $parts)) {
+                if ($selected && empty($parts[1])) return $this->rankedMatches('', $selected, 0);
+                return $this->availableCount(trim($parts[1] ?? ''));
             }
-            return ['kind' => 'availablePropertyCount', 'total' => $count,
-                'message' => "$count properties are available. This counts properties you can see with CRM status Available; no requirement filter was applied."];
         }
         if (preg_match('/^how many (?:eligible )?matches (?:does|did) (.+?) (?:have|get)[?.!]*$/iu', $question, $parts) ||
             preg_match('/^how many (?:(?:eligible )?(?:properties|warehouses) (?:match|fit)|(?:eligible )?matches(?: are there)?)(?:\s+(?:for|against))?\s*(.*?)[?.!]*$/iu',
@@ -364,6 +371,27 @@ final class AssistTools
         }
         $query = trim($parts[2] ?? '');
         return $this->match(['property' => $parts[1], 'query' => $query], $input, true);
+    }
+
+    private function availableCount(string $location): array
+    {
+        $this->records->requireFields('RealEstateProperty', ['status', 'addressCity', 'eliCounty']);
+        $needle = strtolower(trim(preg_replace('/\s+(county|nj|new jersey)$/iu', '', $location)));
+        $count = 0;
+        foreach ($this->records->visible('RealEstateProperty', ['status', 'addressCity', 'eliCounty']) as $property) {
+            if ($property->get('status') !== 'Available') continue;
+            if ($needle !== '') {
+                $town = strtolower(trim((string) $property->get('addressCity')));
+                $county = strtolower(trim(preg_replace('/\s+county$/iu', '', (string) $property->get('eliCounty'))));
+                if ($town !== $needle && $county !== $needle) continue;
+            }
+            ++$count;
+        }
+        $where = $location === '' ? '' : " in $location";
+        return ['kind' => 'availablePropertyCount', 'total' => $count,
+            'message' => "$count properties are available$where. This counts properties you can see with CRM status Available"
+                . ($location === '' ? '; no requirement or location filter was applied.'
+                    : ", filtered to town/county matching \"$location\"; no requirement filter was applied.")];
     }
 
     private function rankedMatches(string $query, mixed $selected, int $limit): array
