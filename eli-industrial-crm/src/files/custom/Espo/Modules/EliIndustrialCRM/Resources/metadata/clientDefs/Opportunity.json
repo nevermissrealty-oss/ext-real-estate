@@ -1,8 +1,8 @@
 {
-    "controller": "eli-industrial-crm:controllers/opportunity-pipelines",
+    "controller": "eli-industrial-crm:controllers\/opportunity-pipelines",
     "progressBar": false,
     "recordViews": {
-        "detail": "eli-industrial-crm:views/opportunity-detail"
+        "detail": "eli-industrial-crm:views\/opportunity-detail"
     },
     "sidePanels": {
         "detail": [
@@ -10,19 +10,19 @@
                 "name": "activities",
                 "label": "Activities",
                 "reference": "activities",
-                "view": "eli-industrial-crm:views/panels/opportunity-quick-log-activities"
+                "view": "eli-industrial-crm:views\/panels\/opportunity-quick-log-activities"
             },
             {
                 "name": "history",
                 "label": "History",
                 "reference": "history",
-                "view": "eli-industrial-crm:views/panels/quick-log-history"
+                "view": "eli-industrial-crm:views\/panels\/quick-log-history"
             },
             {
                 "name": "tasks",
                 "label": "Tasks",
                 "reference": "tasks",
-                "view": "eli-industrial-crm:views/panels/refresh-tasks"
+                "view": "eli-industrial-crm:views\/panels\/refresh-tasks"
             }
         ]
     },
@@ -35,7 +35,7 @@
             "Properties submitted",
             "Property tour completed",
             "Listing agreement",
-            "Closed/Won",
+            "Closed\/Won",
             "Lost"
         ],
         "Landlord & Seller Representation": [
@@ -46,39 +46,82 @@
             "Properties submitted",
             "Property tour completed",
             "Listing agreement",
-            "Closed/Won",
+            "Closed\/Won",
             "Lost"
         ]
     },
     "eliStageTransitions": {
         "Unqualified Leads": [
-            "New leads"
+            "New leads",
+            "Qualified Leads",
+            "Property matching",
+            "Properties submitted",
+            "Property tour completed",
+            "Listing agreement",
+            "Closed\/Won",
+            "Lost"
         ],
         "New leads": [
             "Unqualified Leads",
-            "Qualified Leads"
+            "Qualified Leads",
+            "Property matching",
+            "Properties submitted",
+            "Property tour completed",
+            "Listing agreement",
+            "Closed\/Won",
+            "Lost"
         ],
         "Qualified Leads": [
+            "Unqualified Leads",
+            "New leads",
             "Property matching",
+            "Properties submitted",
+            "Property tour completed",
+            "Listing agreement",
+            "Closed\/Won",
             "Lost"
         ],
         "Property matching": [
+            "Unqualified Leads",
+            "New leads",
+            "Qualified Leads",
             "Properties submitted",
+            "Property tour completed",
+            "Listing agreement",
+            "Closed\/Won",
             "Lost"
         ],
         "Properties submitted": [
+            "Unqualified Leads",
+            "New leads",
+            "Qualified Leads",
+            "Property matching",
             "Property tour completed",
+            "Listing agreement",
+            "Closed\/Won",
             "Lost"
         ],
         "Property tour completed": [
+            "Unqualified Leads",
+            "New leads",
+            "Qualified Leads",
+            "Property matching",
+            "Properties submitted",
             "Listing agreement",
+            "Closed\/Won",
             "Lost"
         ],
         "Listing agreement": [
-            "Closed/Won",
+            "Unqualified Leads",
+            "New leads",
+            "Qualified Leads",
+            "Property matching",
+            "Properties submitted",
+            "Property tour completed",
+            "Closed\/Won",
             "Lost"
         ],
-        "Closed/Won": [],
+        "Closed\/Won": [],
         "Lost": [
             "Unqualified Leads",
             "New leads",
@@ -87,29 +130,29 @@
             "Properties submitted",
             "Property tour completed",
             "Listing agreement",
-            "Closed/Won"
+            "Closed\/Won"
         ]
     },
     "eliClosedStages": [
-        "Closed/Won",
+        "Closed\/Won",
         "Lost"
     ],
     "relationshipPanels": {
         "eliQuickActivities": {
             "create": false,
             "select": false,
-            "rowActionsView": "views/record/row-actions/empty"
+            "rowActionsView": "views\/record\/row-actions\/empty"
         },
         "eliShowings": {
             "create": false,
             "select": false,
-            "rowActionsView": "views/record/row-actions/empty"
+            "rowActionsView": "views\/record\/row-actions\/empty"
         }
     },
     "viewSetupHandlers": {
         "list": [
             "__APPEND__",
-            "eli-industrial-crm:handlers/lead-import"
+            "eli-industrial-crm:handlers\/lead-import"
         ]
     }
 }

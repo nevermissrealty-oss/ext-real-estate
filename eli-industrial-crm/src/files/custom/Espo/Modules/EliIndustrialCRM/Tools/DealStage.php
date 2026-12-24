@@ -33,10 +33,18 @@ final class DealStage
         self::WON => [],
         self::LOST => [],
     ];
+    // Joseph Dec 22: an opportunity may move to any stage; Lost is not terminal.
+    // Closed/Won is the only terminal stage. Lead TRANSITIONS above stay sequential.
     public const OPPORTUNITY_TRANSITIONS = [
-        ...self::TRANSITIONS,
-        self::LOST => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED,
-            self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON],
+        self::UNQUALIFIED => [self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
+        self::NEW => [self::UNQUALIFIED, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
+        self::QUALIFIED => [self::UNQUALIFIED, self::NEW, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
+        self::MATCHING => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
+        self::SUBMITTED => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
+        self::TOUR_COMPLETED => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::LISTING_AGREEMENT, self::WON, self::LOST],
+        self::LISTING_AGREEMENT => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::WON, self::LOST],
+        self::WON => [],
+        self::LOST => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON],
     ];
     public const PIPELINES = [
         self::TENANT => self::STAGES,
