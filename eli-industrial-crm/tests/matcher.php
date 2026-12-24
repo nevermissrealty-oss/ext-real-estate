@@ -144,3 +144,16 @@ foreach ([$leased, $cheap, $low, $big] as $candidate) {
     expect(!$excluded['eligible'] && $excluded['comparablePrice'] === null, 'Matching county cannot override physical gates or rank cheap rejects');
 }
 echo "Industrial matcher cases passed.\n";
+
+// Hark item 10: opportunity moves are any-to-any except Closed/Won terminal.
+require __DIR__ . '/../src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/DealStage.php';
+foreach (\Espo\Modules\EliIndustrialCRM\Tools\DealStage::STAGES as $from) {
+    foreach (\Espo\Modules\EliIndustrialCRM\Tools\DealStage::STAGES as $to) {
+        if ($from === $to) continue;
+        $expected = $from !== \Espo\Modules\EliIndustrialCRM\Tools\DealStage::WON;
+        expect(\Espo\Modules\EliIndustrialCRM\Tools\DealStage::canMove($from, $to, true) === $expected,
+            "Opportunity move $from -> $to");
+    }
+}
+expect(\Espo\Modules\EliIndustrialCRM\Tools\DealStage::canMove('Lost', 'Property matching', true), 'Lost is movable');
+expect(!\Espo\Modules\EliIndustrialCRM\Tools\DealStage::canMove('Closed/Won', 'Lost', true), 'Closed/Won is terminal');

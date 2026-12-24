@@ -331,9 +331,9 @@ final class AssistTools
             return $this->rankedMatches($parts[1], $selected, 0);
         }
         $countPatterns = [
-            '/^(?:how many|what(?:\'s| is) the (?:count|number) of|count(?: of)?|give me the (?:count|number) of)\s+(?:available\s+)?(?:properties|warehouses|buildings|spaces)(?:\s+(?:are\s+)?available)?(?:\s+(?:in|near|around)\s+(.+?))?[?.!]*$/iu',
             '/^how many (?:properties|warehouses|buildings|spaces)(?:\s+do we have)?\s+(?:in|near|around)\s+(.+?)\s+(?:are\s+)?available[?.!]*$/iu',
             '/^how many available (?:properties|warehouses|buildings|spaces) (?:are there\s+)?(?:in|near|around)\s+(.+?)[?.!]*$/iu',
+            '/^(?:how many|what(?:\'s| is) the (?:count|number) of|count(?: of)?|give me the (?:count|number) of)\s+(?:available\s+)?(?:properties|warehouses|buildings|spaces)(?:\s+(?:are\s+)?available)?(?:\s+(?:in|near|around)\s+(.+?))?[?.!]*$/iu',
         ];
         foreach ($countPatterns as $pattern) {
             if (preg_match($pattern, $question, $parts)) {
