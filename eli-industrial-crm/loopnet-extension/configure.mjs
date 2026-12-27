@@ -10,7 +10,7 @@ if (!directory || url.href !== url.origin + '/' || url.username || url.password 
 }
 const destination = resolve(directory);
 await mkdir(destination);
-for (const file of ['worker.mjs', 'offscreen.html', 'offscreen.mjs', 'lookup.mjs', 'sources.mjs', 'refresh.mjs']) {
+for (const file of ['worker.mjs', 'offscreen.html', 'offscreen.mjs', 'lookup.mjs', 'sources.mjs']) {
     await copyFile(new URL(`./${file}`, import.meta.url), resolve(destination, file));
 }
 const manifest = {
@@ -20,7 +20,7 @@ const manifest = {
     minimum_chrome_version: '116',
     description: 'One-time signed-in CRM requests for logged-out public LoopNet enrichment.',
     background: {service_worker: 'worker.mjs', type: 'module'},
-    permissions: ['offscreen', 'alarms', 'storage'],
+    permissions: ['offscreen'],
     host_permissions: [...providerHosts, ...photoHosts].map(host => `https://${host}/*`).concat(`${url.protocol}//${url.hostname}/*`),
     externally_connectable: {matches: [`${url.protocol}//${url.hostname}/*`]},
 };

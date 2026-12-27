@@ -1,4 +1,4 @@
-import {lookupAll, observe} from './lookup.mjs';
+import {lookupAll} from './lookup.mjs';
 
 let active;
 chrome.runtime.onMessage.addListener((message, sender, send) => {
@@ -8,15 +8,14 @@ chrome.runtime.onMessage.addListener((message, sender, send) => {
         send({status: 'cancelled'});
         return;
     }
-    if (!['lookup', 'observe'].includes(message.type)) return;
+    if (message.type !== 'lookup') return;
     if (active) {
         send({status: 'error'});
         return;
     }
     const controller = new AbortController();
     active = {id: message.job, controller};
-    const result = message.type === 'observe' ? observe(message.source, message.address, controller.signal) :
-        lookupAll(message.address, controller.signal);
+    const result = lookupAll(message.address, controller.signal);
     result.then(send, () => send({status: controller.signal.aborted ? 'cancelled' : 'error'}))
         .finally(() => { active = undefined; });
     return true;

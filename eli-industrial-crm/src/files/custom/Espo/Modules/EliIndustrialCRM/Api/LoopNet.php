@@ -35,9 +35,7 @@ final class LoopNet implements Action
             $data = match ($operation) {
                 'stage' => $this->enrichment->stage($this->id($input['id'] ?? null), (array) ($input['candidate'] ?? [])),
                 'approve', 'reject' => $this->enrichment->decide($this->id($input['id'] ?? null), $operation === 'approve'),
-                'refresh-pair', 'refresh-unpair' => $this->refresh->pair($operation === 'refresh-pair'),
                 'lookup-log' => $this->refresh->manualLog($this->id($input['id'] ?? null), (array) ($input['outcomes'] ?? [])),
-                'refresh-approve', 'refresh-reject' => $this->refresh->decide($this->id($input['id'] ?? null), $operation === 'refresh-approve'),
                 default => throw new NotFound(),
             };
         }

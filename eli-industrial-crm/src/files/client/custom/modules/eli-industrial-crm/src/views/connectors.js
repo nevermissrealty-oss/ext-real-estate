@@ -83,10 +83,8 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
                     const result = await loopnet.call(input.value.trim(), {type: 'ping'});
                     if (result.status !== 'ready') throw new Error('The extension did not respond.');
                     if (allow) localStorage.setItem(key, input.value.trim());
-                    status.textContent = result.weekly ? 'Connected · Weekly listing refresh enabled' : 'Connected';
+                    status.textContent = 'Connected';
                     unlink.hidden = false;
-                    weekly.hidden = this.getUser().get('type') !== 'admin';
-                    weekly.textContent = result.weekly ? 'Renew weekly refresh' : 'Enable weekly refresh';
                 } catch (error) {
                     status.textContent = error.message;
                 } finally {
@@ -94,39 +92,18 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
                 }
             };
             const allowButton = button('Allow LoopNet + broker sites', () => verify(true));
-            const weekly = button('Enable weekly refresh', async () => {
-                weekly.disabled = true;
-                try {
-                    const id = localStorage.getItem(key);
-                    const {token} = await loopnet.post('refresh-pair', {});
-                    const result = await loopnet.call(id, {type: 'configure', token});
-                    if (!result.weekly) throw new Error('Chrome did not confirm the weekly schedule.');
-                    status.textContent = 'Connected · Weekly listing refresh enabled';
-                    weekly.textContent = 'Renew weekly refresh';
-                } catch (error) {
-                    status.textContent = error.message || 'Could not enable weekly refresh.';
-                } finally {
-                    weekly.disabled = false;
-                }
+            const unlink = button('Disconnect', () => {
+                localStorage.removeItem(key);
+                status.textContent = 'Not connected.';
+                unlink.hidden = true;
             });
-            const unlink = button('Disconnect', async () => {
-                try {
-                    if (this.getUser().get('type') === 'admin') await loopnet.post('refresh-unpair', {});
-                    await loopnet.call(localStorage.getItem(key), {type: 'configure', token: null}).catch(() => {});
-                    localStorage.removeItem(key);
-                    status.textContent = 'Not connected.';
-                    unlink.hidden = weekly.hidden = true;
-                } catch {
-                    status.textContent = 'Could not revoke weekly access. Try Disconnect again.';
-                }
-            });
-            unlink.hidden = weekly.hidden = true;
+            unlink.hidden = true;
             const open = element('a', 'Open enrichment queue', 'btn ec-button');
             open.href = '#EliConnectors/loopnet';
             const actions = element('div', null, 'ln-actions');
-            actions.append(allowButton, weekly, unlink, open);
+            actions.append(allowButton, unlink, open);
             panel.append(element('h2', 'LoopNet enrichment', 'h4'),
-                element('p', 'Allow LoopNet + broker sites in this browser. Weekly listing refresh is optional and stages changes for review.'),
+                element('p', 'Allow public property lookups from this browser.'),
                 label, actions, status);
             this.cards.before(panel);
             if (input.value) await verify(false);
