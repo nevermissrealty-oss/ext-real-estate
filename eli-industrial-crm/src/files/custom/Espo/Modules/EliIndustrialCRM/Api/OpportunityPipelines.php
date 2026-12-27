@@ -49,7 +49,7 @@ final class OpportunityPipelines implements Action
                 'pipeline' => $pipeline, 'stage' => $stage, 'amount' => $amount ? $deal->get('amount') : null,
                 'currency' => $amount ? $deal->get('amountCurrency') : null,
                 'nextStep' => $nextStep ? $deal->get('eliNextStep') : null,
-                'canMove' => $valid && DealStage::OPPORTUNITY_TRANSITIONS[$stage] !== [] && $editStage &&
+                'canMove' => $valid && $stage !== DealStage::WON && $editStage &&
                     $this->acl->checkEntityEdit($deal)];
             if ($valid) $deals[] = $row; else $review[] = $row;
         }
@@ -65,7 +65,7 @@ final class OpportunityPipelines implements Action
         $from = $input['from'] ?? null;
         $stage = $input['stage'] ?? null;
         if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id) ||
-            !DealStage::valid($pipeline, $from) || !DealStage::canMove($from, $stage, opportunity: true)) {
+            !DealStage::valid($pipeline, $from) || !DealStage::canMoveOpportunity($pipeline, $from, $stage)) {
             throw new BadRequest('Choose an allowed move from the current stage in this pipeline.');
         }
         if (!$this->acl->checkField(self::SCOPE, 'eliStage', 'edit')) throw new Forbidden();

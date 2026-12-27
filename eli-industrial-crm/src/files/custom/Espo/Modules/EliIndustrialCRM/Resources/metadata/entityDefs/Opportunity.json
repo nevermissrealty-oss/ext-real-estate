@@ -22,7 +22,13 @@
                 "Property tour completed",
                 "Listing agreement",
                 "Closed\/Won",
-                "Lost"
+                "Lost",
+                "New lead",
+                "Qualified",
+                "Listing pitch",
+                "Marketing",
+                "Offers",
+                "Negotiation"
             ],
             "default": "New leads",
             "view": "eli-industrial-crm:views\/fields\/pipeline-stage",
@@ -79,7 +85,13 @@
                 "Property tour completed",
                 "Listing agreement",
                 "Closed Won",
-                "Closed Lost"
+                "Closed Lost",
+                "New lead",
+                "Qualified",
+                "Listing pitch",
+                "Marketing",
+                "Offers",
+                "Negotiation"
             ],
             "default": "New leads",
             "layoutFiltersDisabled": true,

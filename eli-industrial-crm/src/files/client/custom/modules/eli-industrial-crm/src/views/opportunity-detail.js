@@ -12,7 +12,7 @@ define('eli-industrial-crm:views/opportunity-detail',
         const pipeline = this.model.get('eliPipeline');
         const stages = this.getMetadata().get('clientDefs.Opportunity.eliPipelines')?.[pipeline] || [];
         const current = this.model.get('eliStage');
-        const transitions = this.getMetadata().get('clientDefs.Opportunity.eliStageTransitions');
+        const transitions = this.getMetadata().get('clientDefs.Opportunity.eliStageTransitions')?.[pipeline] || {};
         const canEdit = this.getAcl().checkModel(this.model, 'edit') && this.getAcl().checkField('Opportunity', 'eliStage', 'edit');
         const canMove = stage => canEdit && stages.includes(current) && !!transitions[current]?.includes(stage);
         const container = document.createElement('section');

@@ -109,7 +109,8 @@ final class Matching
             throw new BadRequest('This property no longer satisfies the requirement.');
         }
         $values = $this->context->opportunity($request, $property);
-        $values['eliStage'] = DealStage::MATCHING;
+        $values['eliStage'] = $values['eliPipeline'] === DealStage::LANDLORD ?
+            DealStage::LANDLORD_NEW : DealStage::MATCHING;
         foreach (['name', 'request', 'property', 'eliPipeline', 'eliStage', 'assignedUser', 'teams',
             ...(isset($values['accountId']) ? ['account'] : []), ...(isset($values['contactId']) ? ['contacts'] : [])] as $field) {
             if (!$this->acl->checkField('Opportunity', $field, 'edit')) throw new Forbidden();

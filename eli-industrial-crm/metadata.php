@@ -105,7 +105,7 @@ $existing = [
     'Opportunity' => [
         'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'default' => DealStage::TENANT,
             'required' => true, 'inlineEditDisabled' => true],
-        'eliStage' => ['type' => 'enum', 'options' => DealStage::STAGES, 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
+        'eliStage' => ['type' => 'enum', 'options' => DealStage::opportunityStages(), 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
             'inlineEditDisabled' => true, 'audited' => true],
         'eliListing' => $link('EliListing'),
         'eliCommissionAmount' => $number('float'),
@@ -710,7 +710,7 @@ $opportunity = $files["$path/metadata/entityDefs/Opportunity.json"];
 $opportunity['fields']['name']['required'] = true;
 $opportunity['fields']['amount'] = ['view' => 'eli-industrial-crm:views/fields/opportunity-amount', 'required' => false];
 $opportunity['fields']['stage'] = [
-    'options' => array_map([DealStage::class, 'stock'], DealStage::STAGES),
+    'options' => array_map([DealStage::class, 'stock'], DealStage::opportunityStages()),
     'default' => DealStage::NEW,
     'layoutFiltersDisabled' => true,
     'probabilityMap' => [DealStage::UNQUALIFIED => 0, DealStage::NEW => 10, DealStage::QUALIFIED => 20,
@@ -729,7 +729,7 @@ $write('metadata/clientDefs/Opportunity', [
         1 => ['view' => 'eli-industrial-crm:views/panels/opportunity-history'],
     ])],
     'eliPipelines' => DealStage::PIPELINES,
-    'eliStageTransitions' => DealStage::OPPORTUNITY_TRANSITIONS,
+    'eliStageTransitions' => DealStage::opportunityTransitions(),
     'eliClosedStages' => DealStage::CLOSED,
     'relationshipPanels' => ['eliQuickActivities' => $quickPanel,
         'eliWorkingNotes' => ['layout' => [['name' => 'name', 'link' => true], ['name' => 'body']],

@@ -65,7 +65,7 @@ final class AssistTools
         };
         foreach ($tools as $name => [$description, $fields]) {
             if ($name === 'search') {
-                $description .= ' For leads and opportunities, use an exact status: ' . implode(', ', DealStage::STAGES) . '.';
+                $description .= ' For leads and opportunities, use an exact status: ' . implode(', ', DealStage::opportunityStages()) . '.';
             }
             $properties = [];
             foreach ($fields as $field) {
@@ -470,7 +470,8 @@ final class AssistTools
         $result = [];
         foreach (isset($args['scope']) ? [$args['scope']] : array_keys(self::SCOPES) as $scope) {
             $statusField = in_array($scope, ['lead', 'opportunity'], true) ? 'eliStage' : 'status';
-            if ($statusField === 'eliStage' && isset($args['status']) && !in_array($args['status'], DealStage::STAGES, true)) continue;
+            $stages = $scope === 'opportunity' ? DealStage::opportunityStages() : DealStage::STAGES;
+            if ($statusField === 'eliStage' && isset($args['status']) && !in_array($args['status'], $stages, true)) continue;
             foreach ($this->find($scope, $query) as $row) {
                 foreach (['status' => $statusField, 'dealType' => 'eliOffering', 'propertyType' => 'type',
                     'minDocks' => 'eliDocks', 'minSf' => 'eliAvailableSf', 'minHeight' => 'eliClearHeight',

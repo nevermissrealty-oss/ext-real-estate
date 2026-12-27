@@ -364,7 +364,7 @@ final class NaturalQuickLog
             if ($sameProperty || $sameContact) {
                 $stage = $this->acl->checkField('Opportunity', 'eliStage') ? $deal->get('eliStage') : null;
                 $rows[] = $this->choice($deal) + ['certain' => (!$contact || $sameContact) && (!$property || $sameProperty),
-                    'stage' => in_array($stage, DealStage::STAGES, true) ? $stage : null];
+                    'stage' => DealStage::valid($deal->get('eliPipeline'), $stage) ? $stage : null];
             }
         }
         return $rows;

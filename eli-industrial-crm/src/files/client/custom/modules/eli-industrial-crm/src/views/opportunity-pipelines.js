@@ -126,7 +126,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
                 const rows = deals.filter(deal => stage === deal.stage);
                 column.append(node('h2', this.stageLabel(stage)), node('span', String(rows.length), 'ep-count'));
                 column.ondragover = event => {
-                    if (this.drag?.pipeline === this.pipeline && this.transitions[this.drag.stage]?.includes(stage)) event.preventDefault();
+                    if (this.drag?.pipeline === this.pipeline && this.transitions[this.pipeline]?.[this.drag.stage]?.includes(stage)) event.preventDefault();
                 };
                 column.ondrop = event => {
                     event.preventDefault();
@@ -157,7 +157,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
             control.setAttribute('aria-label', 'Move ' + deal.name);
             const placeholder = node('option', 'Move to stage…');
             placeholder.value = '';
-            control.append(placeholder, ...(this.transitions[deal.stage] || [])
+            control.append(placeholder, ...(this.transitions[deal.pipeline]?.[deal.stage] || [])
                 .map(stage => {
                     const option = node('option', this.stageLabel(stage));
                     option.value = stage;
@@ -177,7 +177,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
         }
 
         async move(deal, stage) {
-            if (this.moving || !this.transitions[deal.stage]?.includes(stage)) return;
+            if (this.moving || !this.transitions[deal.pipeline]?.[deal.stage]?.includes(stage)) return;
             this.moving = true;
             this.status.textContent = 'Saving stage…';
             try {

@@ -33,23 +33,40 @@ final class DealStage
         self::WON => [],
         self::LOST => [],
     ];
-    // Joseph Dec 22: an opportunity may move to any stage; Lost is not terminal.
-    // Closed/Won is the only terminal stage. Lead TRANSITIONS above stay sequential.
-    public const OPPORTUNITY_TRANSITIONS = [
-        self::UNQUALIFIED => [self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
-        self::NEW => [self::UNQUALIFIED, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
-        self::QUALIFIED => [self::UNQUALIFIED, self::NEW, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
-        self::MATCHING => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
-        self::SUBMITTED => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON, self::LOST],
-        self::TOUR_COMPLETED => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::LISTING_AGREEMENT, self::WON, self::LOST],
-        self::LISTING_AGREEMENT => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::WON, self::LOST],
-        self::WON => [],
-        self::LOST => [self::UNQUALIFIED, self::NEW, self::QUALIFIED, self::MATCHING, self::SUBMITTED, self::TOUR_COMPLETED, self::LISTING_AGREEMENT, self::WON],
+    public const LANDLORD_NEW = 'New lead';
+    public const LANDLORD_QUALIFIED = 'Qualified';
+    public const LANDLORD_STAGES = [
+        self::LANDLORD_NEW, self::LANDLORD_QUALIFIED, 'Listing pitch', self::LISTING_AGREEMENT,
+        'Marketing', 'Offers', 'Negotiation', self::WON, self::LOST,
     ];
     public const PIPELINES = [
         self::TENANT => self::STAGES,
-        self::LANDLORD => self::STAGES,
+        self::LANDLORD => self::LANDLORD_STAGES,
     ];
+
+    public static function opportunityStages(): array
+    {
+        return array_values(array_unique([...self::STAGES, ...self::LANDLORD_STAGES]));
+    }
+
+    public static function opportunityTransitions(): array
+    {
+        $result = [];
+        foreach (self::PIPELINES as $pipeline => $stages) {
+            foreach ($stages as $stage) {
+                $result[$pipeline][$stage] = $stage === self::WON ? [] :
+                    array_values(array_diff($stages, [$stage]));
+            }
+        }
+        return $result;
+    }
+
+    public static function canMoveOpportunity(mixed $pipeline, mixed $from, mixed $to): bool
+    {
+        return $from !== self::WON && $from !== $to &&
+            self::valid($pipeline, $from) && self::valid($pipeline, $to);
+    }
+
     public const CLOSED = [self::WON, self::LOST];
 
     public static function valid(mixed $pipeline, mixed $stage): bool
@@ -57,11 +74,9 @@ final class DealStage
         return is_string($pipeline) && in_array($stage, self::PIPELINES[$pipeline] ?? [], true);
     }
 
-    public static function canMove(mixed $from, mixed $to, bool $opportunity = false): bool
+    public static function canMove(mixed $from, mixed $to): bool
     {
-        $transitions = $opportunity ? self::OPPORTUNITY_TRANSITIONS : self::TRANSITIONS;
-
-        return is_string($from) && in_array($to, $transitions[$from] ?? [], true);
+        return is_string($from) && in_array($to, self::TRANSITIONS[$from] ?? [], true);
     }
 
     /** Used for newly imported rows only. Historical CRM records require a separate reviewed mapping. */

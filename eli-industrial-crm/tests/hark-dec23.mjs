@@ -31,11 +31,15 @@ assert.ok(!matching.includes("'Lost', null"), 'blank status not excluded');
 
 // Item 10 transitions matrix (committed clientDefs mirrors DealStage).
 const opp = JSON.parse(read('src/files/custom/Espo/Modules/EliIndustrialCRM/Resources/metadata/clientDefs/Opportunity.json'));
-const stages = Object.keys(opp.eliStageTransitions);
-assert.equal(stages.length, 9);
-for (const from of stages) {
-    const expected = from === 'Closed/Won' ? [] : stages.filter(s => s !== from);
-    assert.deepEqual([...opp.eliStageTransitions[from]].sort(), [...expected].sort(), `moves from ${from}`);
+assert.deepEqual(Object.keys(opp.eliPipelines), ['Tenant & Buyer Representation', 'Landlord & Seller Representation']);
+assert.deepEqual(opp.eliPipelines['Landlord & Seller Representation'],
+    ['New lead', 'Qualified', 'Listing pitch', 'Listing agreement', 'Marketing', 'Offers', 'Negotiation', 'Closed/Won', 'Lost']);
+for (const [pipeline, stages] of Object.entries(opp.eliPipelines)) {
+    assert.deepEqual(Object.keys(opp.eliStageTransitions[pipeline]), stages);
+    for (const from of stages) {
+        const expected = from === 'Closed/Won' ? [] : stages.filter(stage => stage !== from);
+        assert.deepEqual(opp.eliStageTransitions[pipeline][from], expected, `${pipeline} moves from ${from}`);
+    }
 }
 
 // Item 6 count phrasings: extract the PHP patterns and run them as JS regexes.

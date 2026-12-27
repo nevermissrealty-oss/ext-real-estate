@@ -85,9 +85,13 @@ final class IndustrialRecords
         if ($type === 'Lead' || $type === 'Opportunity') {
             $opportunity = $type === 'Opportunity';
             // Only the validated matcher conversion passes this server-side save option.
+            $pipeline = $entity->get('eliPipeline');
             $initialStage = !$opportunity ? DealStage::NEW : $entity->get('eliStage') ?? DealStage::NEW;
+            if ($pipeline === DealStage::LANDLORD && $initialStage === DealStage::NEW) {
+                $initialStage = DealStage::LANDLORD_NEW;
+            }
             if ($opportunity && ($options[Matching::CONVERSION_SAVE_OPTION] ?? false) === true) {
-                $initialStage = DealStage::MATCHING;
+                $initialStage = $pipeline === DealStage::LANDLORD ? DealStage::LANDLORD_NEW : DealStage::MATCHING;
             }
             $this->leadStage($entity, $opportunity, $initialStage);
         }
@@ -112,7 +116,12 @@ final class IndustrialRecords
         if ($entity->isNew()) {
             $entity->set('eliStage', $initialStage);
         } elseif ($entity->isAttributeChanged('eliStage')) {
-            if (!DealStage::canMove($entity->getFetched('eliStage'), $entity->get('eliStage'), $opportunity)) {
+            $from = $entity->getFetched('eliStage');
+            $to = $entity->get('eliStage');
+            $allowed = $opportunity ?
+                DealStage::canMoveOpportunity($entity->get('eliPipeline'), $from, $to) :
+                DealStage::canMove($from, $to);
+            if (!$allowed) {
                 throw new BadRequest('Choose an allowed move from the current stage.');
             }
         } elseif (!$opportunity || !$entity->isAttributeChanged('eliPipeline')) {

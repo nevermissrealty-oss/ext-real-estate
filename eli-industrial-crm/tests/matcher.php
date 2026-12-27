@@ -145,15 +145,18 @@ foreach ([$leased, $cheap, $low, $big] as $candidate) {
 }
 echo "Industrial matcher cases passed.\n";
 
-// Hark item 10: opportunity moves are any-to-any except Closed/Won terminal.
-require __DIR__ . '/../src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/DealStage.php';
-foreach (\Espo\Modules\EliIndustrialCRM\Tools\DealStage::STAGES as $from) {
-    foreach (\Espo\Modules\EliIndustrialCRM\Tools\DealStage::STAGES as $to) {
-        if ($from === $to) continue;
-        $expected = $from !== \Espo\Modules\EliIndustrialCRM\Tools\DealStage::WON;
-        expect(\Espo\Modules\EliIndustrialCRM\Tools\DealStage::canMove($from, $to, true) === $expected,
-            "Opportunity move $from -> $to");
+// Every allowed stage pair agrees with the metadata for its own pipeline.
+require_once __DIR__ . '/../src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/DealStage.php';
+$stageClass = \Espo\Modules\EliIndustrialCRM\Tools\DealStage::class;
+foreach ($stageClass::PIPELINES as $pipeline => $stages) {
+    foreach ($stageClass::opportunityStages() as $from) {
+        foreach ($stageClass::opportunityStages() as $to) {
+            $expected = in_array($from, $stages, true) && in_array($to, $stages, true) &&
+                $from !== $to && $from !== $stageClass::WON;
+            expect($stageClass::canMoveOpportunity($pipeline, $from, $to) === $expected,
+                "$pipeline move $from -> $to");
+            expect(in_array($to, $stageClass::opportunityTransitions()[$pipeline][$from] ?? [], true) === $expected,
+                "$pipeline metadata move $from -> $to");
+        }
     }
 }
-expect(\Espo\Modules\EliIndustrialCRM\Tools\DealStage::canMove('Lost', 'Property matching', true), 'Lost is movable');
-expect(!\Espo\Modules\EliIndustrialCRM\Tools\DealStage::canMove('Closed/Won', 'Lost', true), 'Closed/Won is terminal');
