@@ -18,6 +18,8 @@ $write = static function (string $name, array $data) use (&$files, $path): void 
 
 $enum = static fn (string ...$options): array => ['type' => 'enum', 'options' => ['', ...$options], 'default' => null,
     'view' => 'eli-industrial-crm:views/fields/nullable-enum'];
+$dealType = static fn (string ...$options): array => array_replace($enum(...[...$options, 'Unknown']),
+    ['view' => 'eli-industrial-crm:views/fields/deal-type']);
 $number = static fn (string $type = 'int'): array => ['type' => $type, 'min' => 0, 'notNull' => false,
     'view' => "eli-industrial-crm:views/fields/nullable-$type"];
 $coordinate = ['layoutDetailDisabled' => true, 'layoutListDisabled' => true, 'layoutMassUpdateDisabled' => true,
@@ -53,7 +55,7 @@ $existing = [
             'notSortable' => true, 'view' => 'eli-industrial-crm:views/fields/property-list-summary'],
         'eliCounty' => $string,
         'eliAvailability' => $enum('Available', 'Under offer', 'Unavailable', 'Verify'),
-        'eliOffering' => $enum('Sale', 'Lease', 'Both'), // Required via dynamicLogic below (create-only, legacy-safe).
+        'eliOffering' => $dealType('Sale', 'Lease', 'Both'),
         'eliAvailableSf' => $number(),
         'eliBuildingSf' => array_replace($number(), ['view' => 'eli-industrial-crm:views/fields/building-sf']),
         'officeSf' => $number() + ['max' => 2147483647],
@@ -86,7 +88,7 @@ $existing = [
     ],
     'RealEstateRequest' => [
         'eliMatchCount' => $matchCount,
-        'eliTransaction' => $enum('Buy', 'Lease'), // Required via dynamicLogic below (create-only, legacy-safe).
+        'eliTransaction' => $dealType('Buy', 'Lease'),
         'eliCompany' => $link('Account') + ['createButton' => true],
         'eliMinSf' => $number(),
         'eliMaxSf' => $number(),
@@ -104,7 +106,7 @@ $existing = [
         'eliPipeline' => ['type' => 'enum', 'options' => ['', ...array_keys(DealStage::PIPELINES)], 'default' => DealStage::TENANT,
             'required' => true, 'inlineEditDisabled' => true],
         'eliStage' => ['type' => 'enum', 'options' => DealStage::STAGES, 'default' => DealStage::NEW, 'view' => 'eli-industrial-crm:views/fields/pipeline-stage',
-            'inlineEditDisabled' => true],
+            'inlineEditDisabled' => true, 'audited' => true],
         'eliListing' => $link('EliListing'),
         'eliCommissionAmount' => $number('float'),
         'eliCommissionRate' => $number('float'),
@@ -318,12 +320,15 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'RealEstateRequest') {
         $fields['contact'] = ['createButton' => true, 'view' => 'eli-industrial-crm:views/fields/requirement-contact'];
         $links['eliCompany']['foreign'] = 'eliRequirements';
+        $links['eliShowings'] = ['type' => 'hasMany', 'entity' => 'Meeting', 'foreign' => 'eliRequirement'];
+        $labels['eliShowings'] = 'Showings';
     }
     if ($scope === 'Account') {
         $links['eliRequirements'] = ['type' => 'hasMany', 'entity' => 'RealEstateRequest', 'foreign' => 'eliCompany'];
     }
     if ($scope === 'Meeting') {
         $links['eliOpportunity']['foreign'] = 'eliShowings';
+        $links['eliRequirement']['foreign'] = 'eliShowings';
         $links['eliProperties'] = ['type' => 'hasMany', 'entity' => 'RealEstateProperty',
             'relationName' => 'eliMeetingProperty', 'foreign' => 'eliMeetings'];
     }
@@ -570,7 +575,7 @@ $layoutLocation['Opportunity']['kanban'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['Opportunity']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $layoutLocation['RealEstateProperty']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $write('layouts/Contact/relationships', ['eliQuickActivities', 'eliWorkingNotes', 'opportunities', 'requestsPrimary', 'targetLists']);
-$write('layouts/Account/relationships', ['contacts', 'properties', 'opportunities', 'eliRequirements', 'cases', 'documents', 'targetLists']);
+$write('layouts/Account/relationships', ['contacts', 'opportunities', 'eliRequirements', 'cases', 'documents', 'targetLists']);
 $layoutLocation['Account']['relationships'] = ['module' => 'EliIndustrialCRM'];
 $write('layouts/Account/bottomPanelsDetail', [
     '_tabBreak_0' => ['index' => 0, 'tabBreak' => true, 'tabLabel' => '$Account'],
@@ -582,7 +587,6 @@ $write('layouts/Account/bottomPanelsDetail', [
     'stream' => ['index' => 6, 'sticked' => false],
     '_tabBreak_2' => ['index' => 7, 'tabBreak' => true, 'tabLabel' => '$Support'],
     'cases' => ['index' => 8],
-    'properties' => ['index' => 9],
 ]);
 $layoutLocation['Account']['bottomPanelsDetail'] = ['module' => 'EliIndustrialCRM'];
 $quickList = [
@@ -691,7 +695,9 @@ $write('metadata/clientDefs/Contact', ['recordViews' => ['detail' => 'eli-indust
 $contactLabels = $files["$path/i18n/en_US/Contact.json"];
 $contactLabels['links']['requestsPrimary'] = 'Requirements';
 $write('i18n/en_US/Contact', $contactLabels);
-$write('metadata/clientDefs/Account', ['relationshipPanels' => [
+$write('metadata/clientDefs/Account', [
+    'recordViews' => ['detail' => 'eli-industrial-crm:views/company-detail'],
+    'relationshipPanels' => [
     'opportunities' => ['createHandler' => $relatedCreate],
     'eliRequirements' => ['link' => 'eliRequirements', 'select' => false, 'createHandler' => $relatedCreate],
 ]]);
@@ -815,7 +821,8 @@ $write('metadata/entityDefs/RealEstateProperty', array_replace_recursive(
 $write('metadata/entityDefs/RealEstateRequest', array_replace_recursive(
     $files["$path/metadata/entityDefs/RealEstateRequest.json"],
     ['fields' => ['propertyType' => ['default' => 'Warehouse'],
-        'name' => ['readOnly' => false, 'view' => 'views/fields/varchar']]]
+        'name' => ['readOnly' => false, 'view' => 'views/fields/varchar'],
+        'type' => ['options' => ['Rent', 'Sale', 'Unknown']]]]
 ));
 $write('metadata/clientDefs/EliWorkspace', ['controller' => 'eli-industrial-crm:controllers/workspace']);
 $write('metadata/clientDefs/Workspace', ['controller' => 'eli-industrial-crm:controllers/workspace-alias']);

@@ -89,7 +89,11 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
             }
             const any = node('option', 'All stages');
             any.value = '';
-            this.stage.replaceChildren(any, ...(this.pipelines[pipeline] || []).map(stage => node('option', stage)));
+            this.stage.replaceChildren(any, ...(this.pipelines[pipeline] || []).map(stage => {
+                const option = node('option', this.stageLabel(stage));
+                option.value = stage;
+                return option;
+            }));
             this.stage.parentElement.hidden = pipeline === 'review';
             this.renderBoard();
         }

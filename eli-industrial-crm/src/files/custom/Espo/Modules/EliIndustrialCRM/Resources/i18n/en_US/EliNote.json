@@ -2,6 +2,7 @@
     "fields": {
         "contact": "Contact",
         "property": "Property",
+        "opportunity": "Opportunity",
         "body": "Body",
         "name": "Name",
         "assignedUser": "Assigned User",

@@ -1,8 +1,20 @@
 define('eli-industrial-crm:views/fields/requirement-contact', ['views/fields/link'], Link => class extends Link {
-    getCreateAttributes() {
-        const attributes = super.getCreateAttributes();
-        if (!this.model.get('eliCompanyId') || !this.getAcl().checkField('Contact', 'account', 'edit')) return attributes;
-        return {...attributes, accountId: this.model.get('eliCompanyId'), accountName: this.model.get('eliCompanyName')};
+    getCreateAttributesProvider() {
+        const defaults = super.getCreateAttributesProvider();
+        return async () => {
+            const attributes = await defaults();
+            const id = this.model.get('eliCompanyId');
+            const acl = this.getAcl();
+            if (!id || !acl.checkField('RealEstateRequest', 'eliCompany', 'read') ||
+                !acl.checkScope('Account', 'read') || !acl.checkField('Contact', 'account', 'edit')) return attributes;
+            try {
+                const company = await Espo.Ajax.getRequest(`Account/${encodeURIComponent(id)}`, {},
+                    {error: xhr => { xhr.errorIsHandled = true; }});
+                return {...attributes, accountId: company.id, accountName: company.name};
+            } catch {
+                return attributes;
+            }
+        };
     }
 
     afterRender() {

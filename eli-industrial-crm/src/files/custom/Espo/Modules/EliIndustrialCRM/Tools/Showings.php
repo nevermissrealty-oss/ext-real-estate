@@ -41,6 +41,9 @@ final class Showings
         if ($link !== null && $this->acl->checkField($scope, $link)) {
             $groups[] = $repo->getRelation($source, $link)->find();
         }
+        if ($scope === 'RealEstateRequest' && $this->acl->checkField('Meeting', 'eliRequirement')) {
+            $groups[] = $repo->getRelation($source, 'eliShowings')->find();
+        }
         if ($scope === 'RealEstateRequest' && $this->acl->checkScope('Opportunity', 'read') &&
             $this->acl->checkField('Opportunity', 'request') && $this->acl->checkField('Meeting', 'eliOpportunity')) {
             $ids = [];
@@ -107,7 +110,8 @@ final class Showings
     public function isReadableShowing(Entity $meeting): bool
     {
         $type = $meeting->get('eliMeetingType');
-        return ($meeting->get('eliShowing') || $type === 'Site Tour') && $this->acl->checkEntityRead($meeting) &&
+        return $this->acl->checkField('Meeting', 'eliShowing') && $this->acl->checkField('Meeting', 'eliMeetingType') &&
+            ($meeting->get('eliShowing') || $type === 'Site Tour') && $this->acl->checkEntityRead($meeting) &&
             (!in_array($type, MeetingAccess::FIELD_TYPES, true) || $this->meetingAccess->allowed());
     }
 
@@ -120,12 +124,12 @@ final class Showings
         $append = function (?Entity $property, string $reason) use (&$properties): void {
             if (!$property || !$this->acl->checkEntityRead($property)) return;
             $id = $property->getId();
-            $properties[$id] ??= ['id' => $id, 'name' => $property->get('name'), 'links' => []];
+            $properties[$id] ??= $this->propertySummary($property) + ['links' => []];
             $properties[$id]['links'][$reason] = $reason;
         };
         $repo = $this->entities->getRDBRepository('Contact');
         if ($this->acl->checkField('Contact', 'properties')) {
-            foreach ($repo->getRelation($contact, 'properties')->find() as $property) $append($property, 'Linked');
+            foreach ($repo->getRelation($contact, 'properties')->find() as $property) $append($property, 'Direct link');
         }
         foreach (['opportunities' => 'Opportunity', 'opportunitiesPrimary' => 'Opportunity',
             'eliQuickActivities' => 'EliQuickActivity', 'eliWorkingNotes' => 'EliNote'] as $link => $scope) {
@@ -139,19 +143,68 @@ final class Showings
                 });
             }
         }
-        if ($this->acl->checkScope('Meeting', 'read') && $this->acl->checkField('Meeting', 'eliProperties')) {
-            foreach ($repo->getRelation($contact, 'meetings')->find() as $meeting) {
-                if (!$this->isReadableShowing($meeting)) continue;
-                foreach ($this->entities->getRDBRepository('Meeting')->getRelation($meeting, 'eliProperties')->find() as $property) {
-                    $append($property, 'Showing');
-                }
-                if ($this->acl->checkField('Meeting', 'parent') && $meeting->get('parentType') === 'RealEstateProperty' && $meeting->get('parentId')) {
-                    $append($this->entities->getEntityById('RealEstateProperty', $meeting->get('parentId')), 'Showing');
+        if ($this->acl->checkScope('Meeting', 'read')) {
+            $meetings = $this->entities->getRDBRepository('Meeting');
+            $groups = [];
+            $readParent = $this->acl->checkField('Meeting', 'parent');
+            $readProperties = $this->acl->checkField('Meeting', 'eliProperties');
+            if ($this->acl->checkField('Contact', 'meetings')) {
+                $groups[] = $repo->getRelation($contact, 'meetings')->find();
+            }
+            if ($readParent && $readProperties) {
+                $groups[] = $meetings->where(['parentType' => 'Contact', 'parentId' => $id])->find();
+            }
+            $seen = [];
+            foreach ($groups as $group) {
+                foreach ($group as $meeting) {
+                    if (isset($seen[$meeting->getId()]) || !$this->isReadableShowing($meeting)) continue;
+                    $seen[$meeting->getId()] = true;
+                    if ($readProperties) {
+                        foreach ($meetings->getRelation($meeting, 'eliProperties')->find() as $property) {
+                            $append($property, 'Showing');
+                        }
+                    }
+                    if ($readParent && $meeting->get('parentType') === 'RealEstateProperty' && $meeting->get('parentId')) {
+                        $append($this->entities->getEntityById('RealEstateProperty', $meeting->get('parentId')), 'Showing');
+                    }
                 }
             }
         }
         usort($properties, static fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
         return array_map(static fn (array $row): array => array_replace($row, ['links' => array_values($row['links'])]), $properties);
+    }
+
+    public function connectedProperties(string $scope, string $id): array
+    {
+        if ($scope === 'Contact') return $this->contactProperties($id);
+        if (!in_array($scope, ['Account', 'Opportunity'], true)) throw new BadRequest('Choose a record type.');
+        $source = $this->records->read($scope, MeetingProperties::id($id));
+        if (!$this->acl->checkScope('RealEstateProperty', 'read')) throw new Forbidden();
+        $this->records->requireFields('RealEstateProperty', ['name']);
+        $link = $scope === 'Account' ? 'properties' : 'property';
+        $this->records->requireFields($scope, [$link]);
+        if ($scope === 'Opportunity') {
+            $propertyId = $source->get('propertyId');
+            $property = $propertyId ? $this->entities->getEntityById('RealEstateProperty', $propertyId) : null;
+            return $property && $this->acl->checkEntityRead($property) ? [$this->propertySummary($property)] : [];
+        }
+        $result = [];
+        foreach ($this->entities->getRDBRepository('Account')->getRelation($source, $link)->find() as $property) {
+            if ($this->acl->checkEntityRead($property)) $result[] = $this->propertySummary($property);
+        }
+        usort($result, static fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
+        return $result;
+    }
+
+    private function propertySummary(Entity $property): array
+    {
+        $result = ['id' => $property->getId(), 'name' => $property->get('name')];
+        foreach (['eliAvailableSf', 'eliBuildingSf', 'addressCity', 'status', 'eliAskingRent', 'eliRentBasis'] as $field) {
+            if ($this->acl->checkField('RealEstateProperty', $field === 'addressCity' ? 'address' : $field)) {
+                $result[$field] = $property->get($field);
+            }
+        }
+        return $result;
     }
 
     public function list(): array

@@ -226,7 +226,7 @@ final class Matcher
 
     private function criterion(array &$result, string $label, mixed $actual, bool $passes, string $target): void
     {
-        if (!$this->known($actual)) {
+        if (!$this->known($actual) || ($label === 'Transaction type' && $actual === 'Unknown')) {
             $result['missing'][] = "$label: Missing; required: $target.";
         } elseif (!$passes) {
             $result['failed'][] = "$label: $actual; required: $target.";

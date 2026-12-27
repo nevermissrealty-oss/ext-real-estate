@@ -17,6 +17,7 @@ define('eli-industrial-crm:views/panels/opportunity-history',
         this.el.prepend(detail);
         let offset = 0;
         const label = value => this.getLanguage().translateOption(value, 'eliStage', 'Opportunity');
+        const stages = this.getMetadata().get('entityDefs.Opportunity.fields.eliStage.options') || [];
         const load = async () => {
             more.hidden = true;
             status.textContent = 'Loading stage history…';
@@ -28,10 +29,11 @@ define('eli-industrial-crm:views/panels/opportunity-history',
                 for (const note of list) {
                     if (note.type !== 'Update') continue;
                     const data = note.data || {};
-                    const before = data.attributes?.was?.eliStage ?? data.attributes?.was?.stage;
-                    const after = data.attributes?.became?.eliStage ?? data.attributes?.became?.stage ??
-                        (data.statusField === 'eliStage' ? data.statusValue : null) ?? data.value;
-                    if (!after || after === before) continue;
+                    const normalize = value => ({'Closed Won': 'Closed/Won', 'Closed Lost': 'Lost'}[value] || value);
+                    const before = normalize(data.attributes?.was?.eliStage ?? data.attributes?.was?.stage);
+                    const after = normalize(data.attributes?.became?.eliStage ?? data.attributes?.became?.stage ??
+                        (data.statusField === 'eliStage' ? data.statusValue : null) ?? data.value);
+                    if (!stages.includes(after) || after === before) continue;
                     const item = document.createElement('li');
                     const date = this.getDateTime().toDisplay(note.createdAt);
                     item.textContent = `${date}: ${before ? label(before) + ' → ' : 'Moved to '}${label(after)}`;

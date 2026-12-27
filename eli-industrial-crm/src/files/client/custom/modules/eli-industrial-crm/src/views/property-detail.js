@@ -59,6 +59,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                         const panel = this.el.querySelector(`[data-eli-section="${name}"]`);
                         if (!panel) { Espo.Ui.error(`${name} is not available for this record.`); return; }
                         panel.dataset.eliUserToggled = '1';
+                        (this.propertySectionState ??= new Map()).set(name, true);
                         this.setSectionOpen(panel, true);
                         panel.scrollIntoView({behavior: 'smooth', block: 'start'});
                     });
@@ -97,14 +98,16 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                 toggle.type = 'button'; toggle.className = 'eli-section-toggle';
                 toggle.addEventListener('click', () => {
                     panel.dataset.eliUserToggled = '1';
+                    (this.propertySectionState ??= new Map()).set(name, body.hidden);
                     this.setSectionOpen(panel, body.hidden);
                 });
                 heading.prepend(toggle);
-                this.setSectionOpen(panel, !folded.has(name));
+                if (this.propertySectionState?.has(name)) panel.dataset.eliUserToggled = '1';
+                this.setSectionOpen(panel, this.propertySectionState?.get(name) ?? !folded.has(name));
                 if (['Overview', 'People', 'Specs', 'Pricing', 'Map', 'Record Info'].includes(name)) {
                     const blank = [...body.querySelectorAll('.cell[data-name]')].filter(cell => {
                         if (['eliBuildingSf', 'officeSf', 'warehouseSf'].includes(cell.dataset.name)) return false;
-                        if (cell.dataset.name === 'address' && ['addressStreet', 'addressCity', 'addressState', 'addressPostalCode']
+                        if (cell.dataset.name === 'address' && ['addressStreet', 'addressCity', 'addressState', 'addressPostalCode', 'addressCountry']
                             .some(part => this.model.get(part))) return false;
                         const value = this.model.get(cell.dataset.name);
                         return value == null || value === '' || (Array.isArray(value) && !value.length);

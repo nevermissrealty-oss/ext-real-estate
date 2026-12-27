@@ -19,10 +19,11 @@
         "eliPreferences": "Preferences",
         "eliBudget": "Budget",
         "eliBudgetBasis": "Budget Basis",
-        "eliBudgetHard": "Budget Hard",
+        "eliBudgetHard": "Stay within budget",
         "eliBudgetNotes": "Budget Notes",
         "eliTiming": "Timing",
-        "eliMissingCriteria": "Missing Criteria"
+        "eliMissingCriteria": "What\u2019s missing",
+        "eliShowings": "Showings"
     },
     "labels": {
         "Create RealEstateRequest": "Create Requirement"

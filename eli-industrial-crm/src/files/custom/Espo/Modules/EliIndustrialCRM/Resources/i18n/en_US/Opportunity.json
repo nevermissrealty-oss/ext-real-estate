@@ -2,7 +2,6 @@
     "fields": {
         "eliPipeline": "Pipeline",
         "eliStage": "Stage",
-        "eliStagePipeline": "Stage Pipeline",
         "eliListing": "Listing",
         "eliCommissionAmount": "Commission Amount",
         "eliCommissionRate": "Commission Rate",
@@ -10,17 +9,26 @@
         "eliCommissionTerm": "Commission Term",
         "eliCommissionSide": "Commission Side",
         "eliNextStep": "Next Step",
-        "eliShowings": "Showing history",
+        "eliShowings": "Showings",
         "account": "Company"
     },
     "links": {
+        "eliWorkingNotes": "Working notes",
         "account": "Company",
-        "eliShowings": "Showing history",
+        "eliShowings": "Showings",
         "eliQuickActivities": "Quick-log activity"
     },
     "options": {
+        "eliStage": {
+            "Unqualified Leads": "Unqualified",
+            "New leads": "New",
+            "Qualified Leads": "Qualified"
+        },
         "stage": {
-            "Closed Lost": "Lost"
+            "Closed Lost": "Lost",
+            "Unqualified Leads": "Unqualified",
+            "New leads": "New",
+            "Qualified Leads": "Qualified"
         }
     }
 }

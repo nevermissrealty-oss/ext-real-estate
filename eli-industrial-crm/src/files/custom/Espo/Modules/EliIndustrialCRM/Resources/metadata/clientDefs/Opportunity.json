@@ -16,7 +16,7 @@
                 "name": "history",
                 "label": "History",
                 "reference": "history",
-                "view": "eli-industrial-crm:views\/panels\/quick-log-history"
+                "view": "eli-industrial-crm:views\/panels\/opportunity-history"
             },
             {
                 "name": "tasks",
@@ -142,6 +142,21 @@
             "create": false,
             "select": false,
             "rowActionsView": "views\/record\/row-actions\/empty"
+        },
+        "eliWorkingNotes": {
+            "layout": [
+                {
+                    "name": "name",
+                    "link": true
+                },
+                {
+                    "name": "body"
+                }
+            ],
+            "createAttributeMap": {
+                "propertyId": "propertyId",
+                "propertyName": "propertyName"
+            }
         },
         "eliShowings": {
             "create": false,

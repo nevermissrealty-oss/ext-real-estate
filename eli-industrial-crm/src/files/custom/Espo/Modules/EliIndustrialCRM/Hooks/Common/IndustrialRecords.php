@@ -39,12 +39,14 @@ final class IndustrialRecords
             }
         }
         if ($type === 'RealEstateRequest') {
+            $this->preventClearingDealType($entity, 'eliTransaction');
             if (!$entity->get('propertyType') || $entity->get('propertyType') === 'Apartment') {
                 $entity->set('propertyType', 'Warehouse');
             }
             $entity->set('type', match ($entity->get('eliTransaction')) {
                 'Lease' => 'Rent',
                 'Buy' => 'Sale',
+                'Unknown' => 'Unknown',
                 default => null,
             });
             try {
@@ -55,6 +57,7 @@ final class IndustrialRecords
             $entity->set('eliMissingCriteria', implode(' ', $missing));
         }
         if ($type === 'RealEstateProperty') {
+            $this->preventClearingDealType($entity, 'eliOffering');
             PropertyArea::validate($entity, $this->acl);
             $entity->set('requestType', match ($entity->get('eliOffering')) {
                 'Lease' => 'Rent',
@@ -82,8 +85,10 @@ final class IndustrialRecords
         if ($type === 'Lead' || $type === 'Opportunity') {
             $opportunity = $type === 'Opportunity';
             // Only the validated matcher conversion passes this server-side save option.
-            $initialStage = $opportunity && ($options[Matching::CONVERSION_SAVE_OPTION] ?? false) === true ?
-                DealStage::MATCHING : DealStage::NEW;
+            $initialStage = !$opportunity ? DealStage::NEW : $entity->get('eliStage') ?? DealStage::NEW;
+            if ($opportunity && ($options[Matching::CONVERSION_SAVE_OPTION] ?? false) === true) {
+                $initialStage = DealStage::MATCHING;
+            }
             $this->leadStage($entity, $opportunity, $initialStage);
         }
     }
@@ -95,12 +100,16 @@ final class IndustrialRecords
         }
     }
 
-    private function leadStage(Entity $entity, bool $opportunity, string $initialStage): void
+    private function preventClearingDealType(Entity $entity, string $field): void
+    {
+        if (!$entity->isNew() && $entity->isAttributeChanged($field) && $entity->getFetched($field) && !$entity->get($field)) {
+            throw new BadRequest('Choose a deal type, or choose Unknown.');
+        }
+    }
+
+    private function leadStage(Entity $entity, bool $opportunity, mixed $initialStage): void
     {
         if ($entity->isNew()) {
-            if ($opportunity && !DealStage::valid($entity->get('eliPipeline'), $initialStage)) {
-                throw new BadRequest('Choose a representation pipeline.');
-            }
             $entity->set('eliStage', $initialStage);
         } elseif ($entity->isAttributeChanged('eliStage')) {
             if (!DealStage::canMove($entity->getFetched('eliStage'), $entity->get('eliStage'), $opportunity)) {

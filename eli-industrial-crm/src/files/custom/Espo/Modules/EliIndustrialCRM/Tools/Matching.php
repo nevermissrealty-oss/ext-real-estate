@@ -194,7 +194,6 @@ final class Matching
         $newProperties = [];
         $today = gmdate('Y-m-d');
         foreach ($this->records->visible('RealEstateRequest') as $requirement) {
-            // Only terminal requirements are excluded; blank status is still open (Hark item 11).
             if ($properties === null) {
                 $properties = iterator_to_array($this->visiblePropertyValues(), false);
                 if ($day !== null && $this->acl->checkField('RealEstateProperty', 'createdAt')) {

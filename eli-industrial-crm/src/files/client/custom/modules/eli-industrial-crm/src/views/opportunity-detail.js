@@ -1,7 +1,9 @@
-define('eli-industrial-crm:views/opportunity-detail', ['views/record/detail'], Detail => class extends Detail {
+define('eli-industrial-crm:views/opportunity-detail',
+    ['views/record/detail', 'eli-industrial-crm:views/connected-properties'], (Detail, properties) => class extends Detail {
     afterRender() {
         super.afterRender();
         this.renderStages();
+        properties(this);
     }
 
     renderStages() {
@@ -30,7 +32,8 @@ define('eli-industrial-crm:views/opportunity-detail', ['views/record/detail'], D
             const control = document.createElement('button');
             control.type = 'button';
             control.className = 'btn ' + (stage === this.model.get('eliStage') ? 'btn-primary' : 'btn-default');
-            control.textContent = stage;
+            control.dataset.stage = stage;
+            control.textContent = this.getLanguage().translateOption(stage, 'eliStage', 'Opportunity');
             control.setAttribute('aria-pressed', String(stage === this.model.get('eliStage')));
             if (stage === current && showMatches) {
                 control.onclick = () => this.el.querySelector('.eli-opportunity-matches').scrollIntoView({block: 'nearest'});
@@ -45,10 +48,10 @@ define('eli-industrial-crm:views/opportunity-detail', ['views/record/detail'], D
                     await this.model.save({eliStage: stage}, {patch: true, wait: true});
                     this.renderStages();
                     const message = this.el.querySelector('.eli-opportunity-stage-status');
-                    if (message) message.textContent = 'Stage saved: ' + stage + '.';
+                    if (message) message.textContent = 'Stage saved: ' + control.textContent + '.';
                 } catch {
                     status.textContent = 'Stage could not be saved. Refresh the record and try again.';
-                    for (const button of group.querySelectorAll('button')) button.disabled = !canMove(button.textContent);
+                    for (const button of group.querySelectorAll('button')) button.disabled = !canMove(button.dataset.stage);
                 }
             };
             group.append(control);
