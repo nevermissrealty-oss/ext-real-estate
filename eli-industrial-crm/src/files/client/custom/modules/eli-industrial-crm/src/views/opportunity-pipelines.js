@@ -110,7 +110,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
                 totals.textContent = `${review.length} opportunities are pending a reviewed stage mapping.`;
                 for (const deal of review) {
                     const card = node('article', null, 'ep-card');
-                    card.append(link(deal), node('p', `Recorded pipeline: ${deal.pipeline || '—'} · Recorded stage: ${deal.stage || '—'}`));
+                    card.append(link(deal), node('p', `Recorded pipeline: ${deal.pipeline || '—'} · Recorded stage: ${deal.stage ? this.stageLabel(deal.stage) : '—'}`));
                     this.board.append(card);
                 }
                 return;
@@ -165,7 +165,7 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
                 }));
             control.onchange = () => {
                 if (!control.value) return;
-                if (!window.confirm(`Move ${deal.name || 'this opportunity'} from ${deal.stage} to ${control.value}?`)) {
+                if (!window.confirm(`Move ${deal.name || 'this opportunity'} from ${this.stageLabel(deal.stage)} to ${this.stageLabel(control.value)}?`)) {
                     control.value = '';
                     this.status.textContent = 'Move canceled.';
                     return;

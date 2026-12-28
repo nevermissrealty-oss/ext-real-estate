@@ -68,6 +68,13 @@ try {
     $contact = $entities->createEntity('Contact', ['lastName' => "FAKE Pipeline Contact $token"] + $ownership, ['silent' => true]);
     $lead = $entities->createEntity('Lead', ['lastName' => "FAKE Pipeline Lead $token", 'eliStage' => DealStage::WON] +
         $ownership, ['silent' => true]);
+    foreach ([DealStage::TENANT => DealStage::SUBMITTED, DealStage::LANDLORD => 'Marketing'] as $pipeline => $directStage) {
+        $submitted = $entities->createEntity('Opportunity', ['name' => "FAKE Direct Stage $pipeline $token",
+            'eliPipeline' => $pipeline, 'eliStage' => $directStage] + $ownership, ['silent' => true]);
+        $reloaded = $entities->getEntityById('Opportunity', $submitted->getId());
+        $check($reloaded->get('eliStage') === $directStage && $reloaded->get('stage') === $directStage,
+            "$pipeline can create directly at $directStage.");
+    }
     $name = "FAKE Pipeline Opportunity $token";
     $deal = $entities->createEntity('Opportunity', ['name' => $name, 'eliPipeline' => DealStage::TENANT,
         'eliStage' => DealStage::NEW, 'stage' => 'Closed Won'] + $ownership, ['silent' => true]);
@@ -148,6 +155,8 @@ try {
         $selectorDeal = $entities->getEntityById('Opportunity', $selectorDeal->getId());
         $selectorDeal->set('eliStage', $stage);
         $entities->saveEntity($selectorDeal);
+        $check($entities->getEntityById('Opportunity', $selectorDeal->getId())->get('eliStage') === $stage,
+            "Native stage update to $stage persists.");
     }
     $check($entities->getEntityById('Opportunity', $selectorDeal->getId())->get('eliStage') === DealStage::UNQUALIFIED,
         'Native detail stage saves can reopen Lost.');

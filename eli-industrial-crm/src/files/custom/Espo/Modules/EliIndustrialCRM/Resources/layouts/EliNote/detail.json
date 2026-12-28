@@ -12,16 +12,21 @@
             ],
             [
                 {
-                    "name": "body"
+                    "name": "opportunity"
                 },
                 {
-                    "name": "name"
+                    "name": "body"
                 }
             ],
             [
                 {
-                    "name": "assignedUser"
+                    "name": "name"
                 },
+                {
+                    "name": "assignedUser"
+                }
+            ],
+            [
                 {
                     "name": "teams"
                 }

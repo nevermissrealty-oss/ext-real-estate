@@ -48,6 +48,10 @@ try {
             const board = await api('EliOpportunityPipelines');
             assert.ok(board.deals.some(row => row.id === record.id && row.stage === 'New leads'));
             checks += 2;
+            await api('EliOpportunityPipelines', {id: record.id, pipeline: tenant, from: 'New leads', stage: 'Properties submitted'});
+            assert.equal((await api(path)).eliStage, 'Properties submitted');
+            await api(path, {eliStage: 'New leads'}, 'PUT');
+            checks += 1;
         }
         let from = 'New leads';
         for (const stage of ['Unqualified Leads', 'New leads', ...stages.slice(2, -1)]) {

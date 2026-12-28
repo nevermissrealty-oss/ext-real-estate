@@ -920,17 +920,6 @@ foreach (['RealEstateProperty', 'RealEstateRequest'] as $scope) {
             ($scope === 'RealEstateProperty' ? ['eliWorkingNotes' => ['layout' => [['name' => 'name', 'link' => true], ['name' => 'body']]]] : []),
         ...($scope === 'RealEstateProperty' ? ['streamPanelView' => 'eli-industrial-crm:views/linked-note-stream'] : []),
         'dynamicHandler' => null,
-        // Item 2: Deal Type required (asterisk + inline error) on create and once set,
-        // but legacy records with blank Deal Type are not trapped on unrelated edits.
-        // Server RequireCreateFields enforces create regardless of client.
-        'dynamicLogic' => ['fields' => [
-            ($scope === 'RealEstateProperty' ? 'eliOffering' : 'eliTransaction') => ['required' => ['conditionGroup' => [
-                ['type' => 'or', 'value' => [
-                    ['type' => 'isEmpty', 'attribute' => 'createdAt'],
-                    ['type' => 'isNotEmpty', 'attribute' => $scope === 'RealEstateProperty' ? 'eliOffering' : 'eliTransaction'],
-                ]],
-            ]]],
-        ]],
         // Item 11: replace (not append) stock bottom panels. Espo DataUtil::merge returns an
         // override array without __APPEND__ as-is, so [] removes the stock Matching panel
         // entirely; a merely hidden panel still instantiates and refetches the blocked stock

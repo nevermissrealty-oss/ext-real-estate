@@ -59,6 +59,17 @@ try {
     assert.equal(count.countOnly, true);
     assert.equal(count.total, matcher.matches.length);
     assert.deepEqual(count.matches, []);
+    const namedCount = await ask(`How many properties are available for ${lee.name}?`);
+    assert.equal(namedCount.kind, 'rankedMatches');
+    assert.equal(namedCount.total, matcher.matches.length);
+    assert.equal(namedCount.nearMissCount, matcher.rejected.filter(row => row.nearMiss).length);
+    for (const question of ['How many properties are available?', 'How many available warehouses in Edison?',
+        'Count of available properties in Bergen County']) {
+        const answer = await ask(question);
+        assert.equal(answer.kind, 'availablePropertyCount');
+        assert.ok(Number.isInteger(answer.total) && answer.total >= 0);
+        assert.match(answer.message, /CRM status Available/);
+    }
     console.log('PASS: exact Lee prompt returns three matcher-ranked rows with literal reasons and unverified specs.');
 
     assert.equal((await ask(`Show the best matches for ${companyName}`)).matches.length, 3);
