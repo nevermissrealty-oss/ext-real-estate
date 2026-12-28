@@ -12,6 +12,7 @@ $test = static function (bool $condition, string $message): void {
 };
 
 $test($read('i18n/en_US/Account')['labels']['Create Account'] === 'Create Company', 'Company create label');
+$test($read('i18n/en_US/Account')['tabs']['Account'] === 'Company', 'Company relationship tab label');
 $test($read('i18n/en_US/RealEstateRequest')['labels']['Create RealEstateRequest'] === 'Create Requirement', 'Requirement create label');
 foreach (['Contact', 'RealEstateProperty', 'Opportunity', 'Meeting'] as $scope) {
     $test($read("i18n/en_US/$scope")['fields']['account'] === 'Company', "$scope company label");

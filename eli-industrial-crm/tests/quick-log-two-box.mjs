@@ -279,6 +279,7 @@ if (process.argv.includes('--add-new')) {
         await open('#Company', '#Account');
         await expect(`location.hash === '#Account'`);
         await open('#Account/view/' + firm.id);
+        await expect(`document.querySelector('#main')?.innerText.split('\\n').some(line => line.trim() === 'Company')`);
         for (const name of ['eliConnectedProperties', 'contacts', 'opportunities', 'eliRequirements', 'documents']) {
             await checkActions(`.panel[data-name=${name}]`);
         }

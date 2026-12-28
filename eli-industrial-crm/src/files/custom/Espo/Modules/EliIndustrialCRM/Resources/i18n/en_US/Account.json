@@ -11,5 +11,8 @@
     },
     "links": {
         "eliRequirements": "Requirements"
+    },
+    "tabs": {
+        "Account": "Company"
     }
 }
