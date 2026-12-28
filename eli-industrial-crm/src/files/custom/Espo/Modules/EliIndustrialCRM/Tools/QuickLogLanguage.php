@@ -10,7 +10,7 @@ use Espo\Core\Utils\Log;
 
 final class QuickLogLanguage
 {
-    private const FIELDS = ['contact', 'client', 'clientCompany', 'company', 'property', 'street', 'town', 'state', 'zip', 'size', 'docks', 'ceiling',
+    private const FIELDS = ['contact', 'client', 'clientCompany', 'company', 'property', 'street', 'town', 'state', 'zip', 'propertyStatus', 'size', 'docks', 'ceiling',
         'driveIns', 'price', 'dealType', 'date', 'followUp', 'interest', 'pros', 'cons'];
 
     public function __construct(private AssistMode $mode, private AssistProvider $provider,
@@ -47,8 +47,9 @@ final class QuickLogLanguage
                 'Use Note for unspecified activity. Distinguish company and person only if clear; an uncertain name may be contact. ' .
                 'Return dates as spoken, including relative dates. Follow-up is distinct from the date of the activity. ' .
                 'Return quantities with their spoken units and preserve quoted price and basis. Never supply defaults. ' .
-                'For a property extract street, town, state, and ZIP separately when stated. Use change=listing for a new listing, requirement for ' .
-                 'stated customer space demand, status when a property is no longer available, and none for no change. ' .
+                 'For a property extract street, town, state, and ZIP separately when stated. Extract propertyStatus only when explicitly stated. ' .
+                 'Use change=listing for a new listing, requirement for stated customer space demand, ' .
+                 'status when a property is no longer available, and none for no change. ' .
                  'Flag ambiguous when a named person or property, date, or other activity detail cannot be classified safely. ' .
                  'A name after "about" can be a property, not another contact. Omit uncertain fields rather than guessing.';
             $tools = [['name' => 'extract_quick_log', 'description' => 'Extract literal activity evidence.',
@@ -73,6 +74,7 @@ final class QuickLogLanguage
             }
             [$parsed['client'], $parsed['clientCompany']] =
                 QuickLogEvidence::client($parsed['client'], $parsed['clientCompany']);
+            $parsed['propertyStatus'] = QuickLogEvidence::propertyStatus($parsed['propertyStatus']);
             $parsed['date'] = $parsed['date'] === '' ? $today : self::date($parsed['date'], $today);
             $parsed['followUp'] = self::date($parsed['followUp'], $today);
             $parsed['interest'] = match (strtolower($parsed['interest'])) {

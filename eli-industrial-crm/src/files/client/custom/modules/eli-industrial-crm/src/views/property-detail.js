@@ -1,5 +1,6 @@
 define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industrial-crm:views/inventory-map',
-    'eli-industrial-crm:views/loopnet-client', 'eli-industrial-crm:views/record-showings'], (Detail, InventoryMap, loopnet, showings) => {
+    'eli-industrial-crm:views/loopnet-client', 'eli-industrial-crm:views/record-showings',
+    'eli-industrial-crm:views/record-link-actions'], (Detail, InventoryMap, loopnet, showings, linkActions) => {
     const sections = [
         ['Overview', 'Overview'], ['People', 'People'], ['Specs', 'Industrial specifications'],
         ['Pricing', 'Pricing and terms'], ['Map', 'Geocoding'], ['Record Info', 'Record information'],
@@ -14,6 +15,13 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
         History: 'No activity history yet.', Tasks: 'No tasks yet.',
     };
     return class extends Detail {
+        setup() {
+            super.setup();
+            this.listenTo(this.model, 'after:relate:contacts', () => {
+                const body = this.el.querySelector('[data-eli-section="People"] > .panel-body');
+                if (body) this.showPeople(body);
+            });
+        }
         afterRender() {
             super.afterRender();
             this.detailMap?.map.remove();
@@ -115,7 +123,10 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                         const value = this.model.get(cell.dataset.name);
                         return value == null || value === '' || (Array.isArray(value) && !value.length);
                     });
-                    if (name === 'People') this.showPeople(body);
+                    if (name === 'People') {
+                        linkActions(this, body, 'contacts', 'Contact', true);
+                        this.showPeople(body);
+                    }
                     if (blank.length) {
                         blank.forEach(cell => cell.hidden = true);
                         const show = document.createElement('button'); show.type = 'button';
@@ -130,6 +141,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
             }
         }
         async showPeople(body) {
+            body.querySelector(':scope > .eli-property-people')?.remove();
             const area = document.createElement('div');
             area.className = 'eli-property-people';
             area.textContent = 'Loading linked people…';

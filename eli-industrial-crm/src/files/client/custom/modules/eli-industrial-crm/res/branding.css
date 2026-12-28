@@ -253,6 +253,14 @@ body[data-navbar="side"] #navbar .nav-link .short-label {
 }
 .eli-today-metrics > a:hover { border-color: var(--eli-accent); text-decoration: none; }
 .eli-today-sections { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.eli-today-overdue { border-inline-start: 3px solid #a13b37; padding-inline-start: 8px; }
+.eli-enrichment-action:not(:empty) { margin-bottom: 10px; }
+.eli-today-priority > .eli-today-overdue:first-of-type {
+    background-color: var(--state-danger-bg);
+    color: var(--state-danger-text-10);
+    border-radius: 4px;
+}
+.eli-record-link-actions { margin: 4px; }
 .eli-today-section { min-width: 0; padding: 16px; }
 .eli-today-section h3 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
 .eli-today-section p { margin: 0; padding: 8px 0; }

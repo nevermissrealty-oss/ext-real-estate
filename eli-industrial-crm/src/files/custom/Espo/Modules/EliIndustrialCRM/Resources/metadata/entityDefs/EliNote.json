@@ -6,8 +6,7 @@
         },
         "property": {
             "type": "link",
-            "entity": "RealEstateProperty",
-            "required": true
+            "entity": "RealEstateProperty"
         },
         "opportunity": {
             "type": "link",
@@ -19,16 +18,14 @@
         },
         "name": {
             "type": "varchar",
-            "required": true
+            "maxLength": 255
         },
         "assignedUser": {
             "type": "link",
-            "entity": "User",
-            "required": true
+            "entity": "User"
         },
         "teams": {
-            "type": "linkMultiple",
-            "required": true
+            "type": "linkMultiple"
         }
     },
     "links": {

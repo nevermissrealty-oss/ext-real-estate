@@ -76,16 +76,9 @@ define('eli-industrial-crm:views/connected-properties',
                                 link.append(detail);
                             }
                             item.append(link);
-                            if (row.links?.length) {
-                                const via = document.createElement('small');
-                                via.className = 'text-muted';
-                                via.textContent = 'Connected via: ' + row.links.join(', ');
-                                item.append(via);
-                            }
                         } else {
                             item.append(link);
                             if (specs.length) item.append(` · ${specs.join(' · ')}`);
-                            if (row.links?.length) item.append(` · Connected via: ${row.links.join(', ')}`);
                         }
                         list.append(item);
                     }

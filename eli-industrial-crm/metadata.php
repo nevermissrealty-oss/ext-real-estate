@@ -177,9 +177,12 @@ $custom = [
     ],
     'EliNote' => [
         'contact' => $link('Contact'),
-        'property' => $link('RealEstateProperty') + ['required' => true],
+        'property' => $link('RealEstateProperty'),
         'opportunity' => $link('Opportunity'),
         'body' => $text + ['required' => true],
+        'name' => $string,
+        'assignedUser' => $link('User'),
+        'teams' => ['type' => 'linkMultiple'],
     ],
 ];
 $internal = [
@@ -432,6 +435,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     if ($scope === 'Account') {
         $translation['labels']['Create Account'] = 'Create Company';
         $translation['fields']['billingAddressCity'] = 'Town';
+        $translation['fields']['eliPrimaryContactCount'] = 'Contacts';
         $translation['links']['eliRequirements'] = 'Requirements';
     }
     if (in_array($scope, ['Contact', 'RealEstateProperty', 'Opportunity', 'Meeting'], true)) {
@@ -527,6 +531,13 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         }
         if (in_array($scope, ['RealEstateProperty', 'RealEstateRequest', 'Opportunity', 'EliLease'], true)) {
             $write("layouts/$scope/detailSmall", $panels);
+        }
+        if ($scope === 'EliNote') {
+            $write('layouts/EliNote/detailSmall', [['label' => 'Overview', 'rows' => [
+                [['name' => 'body']],
+                [['name' => 'opportunity'], ['name' => 'property']],
+                [['name' => 'contact'], ['name' => 'name']],
+            ]]]);
         }
         if ($isPublicRecord) {
             $write("metadata/clientDefs/$scope", ['controller' => 'controllers/record']);
@@ -654,6 +665,7 @@ $write('layouts/Meeting/list', [
 foreach (['list', 'filters'] as $layout) {
     $layoutLocation['Meeting'][$layout] = ['module' => 'EliIndustrialCRM'];
 }
+$layoutLocation['EliNote']['detailSmall'] = ['module' => 'EliIndustrialCRM'];
 $write('metadata/app/layouts', $layoutLocation);
 $quickPanel = ['create' => false, 'select' => false,
     'rowActionsView' => 'views/record/row-actions/empty'];
@@ -835,7 +847,9 @@ $write('metadata/entityDefs/RealEstateRequest', array_replace_recursive(
         'type' => ['options' => ['Rent', 'Sale', 'Unknown']]]]
 ));
 $write('metadata/clientDefs/EliWorkspace', ['controller' => 'eli-industrial-crm:controllers/workspace']);
-$write('metadata/clientDefs/Workspace', ['controller' => 'eli-industrial-crm:controllers/workspace-alias']);
+foreach (['Workspace', 'Company'] as $alias) {
+    $write("metadata/clientDefs/$alias", ['controller' => 'eli-industrial-crm:controllers/workspace-alias']);
+}
 $write('metadata/clientDefs/EliAssistant', [
     'controller' => 'eli-industrial-crm:controllers/workspace',
     'iconClass' => 'fas fa-magic',
@@ -945,6 +959,15 @@ foreach (['Lead', 'Contact', 'Account', 'RealEstateRequest', 'EliListing', 'Oppo
     }
     $files[$key] = $defs;
 }
+foreach (['RealEstateProperty', 'Meeting'] as $scope) {
+    $files["$path/metadata/clientDefs/$scope.json"]['viewSetupHandlers']['record/detail'] =
+        ['__APPEND__', 'eli-industrial-crm:handlers/record-link-actions'];
+}
+foreach (['Contact' => 'meetings', 'RealEstateProperty' => 'eliMeetings',
+    'RealEstateRequest' => 'eliShowings', 'Opportunity' => 'eliShowings'] as $scope => $link) {
+    $files["$path/metadata/clientDefs/$scope.json"]['relationshipPanels'][$link]['selectHandler'] =
+        'eli-industrial-crm:handlers/select-showings';
+}
 
 foreach (['RealEstateProperty', 'RealEstateRequest', 'Contact', 'Account'] as $scope) {
     $key = "$path/metadata/recordDefs/$scope.json";
@@ -963,6 +986,6 @@ $files["$path/metadata/recordDefs/Opportunity.json"]['duplicateWhereBuilderClass
     'Espo\Modules\EliIndustrialCRM\Classes\DuplicateWhereBuilders\OpportunityPair';
 $files["$path/metadata/clientDefs/Lead.json"]['eliStageTransitions'] = DealStage::TRANSITIONS;
 $global = "$path/i18n/en_US/Global.json";
-$files[$global]['labels']['No Data'] = 'No results for this query';
+$files[$global]['labels']['No Data'] = 'Nothing here yet';
 
 return $files;

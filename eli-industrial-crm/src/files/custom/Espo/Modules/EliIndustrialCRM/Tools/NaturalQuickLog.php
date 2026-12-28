@@ -295,7 +295,7 @@ final class NaturalQuickLog
             $values = ['name' => $street, 'addressStreet' => $street, 'addressCity' => $town,
                 'addressState' => $this->text($new, 'state', 50) ?: null,
                 'addressPostalCode' => $this->text($new, 'zip', 12) ?: null,
-                'status' => $this->option($new, 'status', ['', 'Available']) ?: null,
+                'status' => $this->option($new, 'status', ['', 'Available', 'Leased', 'Sold', 'Off Market']) ?: null,
                 'eliOffering' => $deal ?: null, 'type' => match ($deal) {'Sale' => 'Sale', 'Lease' => 'Rent', default => null},
                 'eliAvailableSf' => $this->number($new, 'size', true), 'eliDocks' => $this->number($new, 'docks', true),
                 'eliClearHeight' => $this->number($new, 'ceiling'), 'eliDriveIns' => $this->number($new, 'driveIns', true)];

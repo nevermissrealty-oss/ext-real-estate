@@ -56,9 +56,10 @@ const api = async (route, body, account = username, secret = password) => {
     const response = await fetch(endpoint, {method: body ? 'POST' : 'GET', body: JSON.stringify(body),
         headers: {'Espo-Authorization': Buffer.from(account + ':' + secret).toString('base64'), 'Content-Type': 'application/json'}});
     assert.equal(response.status, 200, route + ' ' + response.headers.get('X-Status-Reason'));
-    return response.json();
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
 };
-async function open(hash) {
+async function open(hash, destination = hash) {
     const before = await evaluate('performance.timeOrigin');
     await cdp('Page.navigate', {url: url + '?qa=' + Date.now() + hash});
     await expect(`performance.timeOrigin !== ${before}`);
@@ -74,7 +75,7 @@ async function open(hash) {
         await expect(exists('#navbar'));
         await evaluate('location.hash = ' + q(hash));
     }
-    await expect('location.hash === ' + q(hash));
+    await expect('location.hash === ' + q(destination));
 }
 assert.equal(process.env.ELI_PRIVATE_FIXTURE, '1');
 const {user} = await api('App/user');
@@ -97,7 +98,7 @@ if (process.argv.includes('--add-new')) {
     await seed('Account', {name: 'FAKE Richard Storage'}, 'FAKE Richard Storage');
     const exact = await seed('Contact', {firstName: 'Amber', lastName: 'Testbroker'}, 'Amber Testbroker');
     const one = await seed('RealEstateProperty', {name: 'FAKE Civic One', addressStreet: '6732 North Aster Road',
-        addressCity: 'Edison', addressState: 'NJ', eliOffering: 'Lease'}, '6732');
+        addressCity: 'Edison', addressState: 'NJ', eliOffering: 'Lease', eliAvailableSf: 24000}, '6732');
     const twins = [];
     for (const [addressStreet, addressCity] of [['6741 West Aster Road', 'Edison'], ['6741 Aster Street', 'Newark']]) {
         twins.push(await seed('RealEstateProperty', {name: 'FAKE ' + addressStreet, addressStreet, addressCity,
@@ -128,11 +129,13 @@ if (process.argv.includes('--add-new')) {
     assert.deepEqual(ambiguous.links.property.choices.map(row => row.id).sort(), twins.map(row => row.id).sort());
     console.log('PASS: exact person, client, company and property; unique abbreviated street; ambiguous street, first name and company.');
 
-    const unknownText = sentence('Bram Testbroker', '6749 Zephyr Road, Edison, NJ', 'Briar Testclient at Cedar Labs');
+    const unknownText = sentence('Bram Testbroker', '6749 Zephyr Road, Edison, NJ 08817', 'Briar Testclient at Cedar Labs') + ', status: Available';
     const unknown = await preview(unknownText);
     for (const kind of ['contact', 'client', 'company', 'property']) assert.equal(unknown.links[kind].state, 'none');
     assert.equal(unknown.facts.client, 'Briar Testclient');
     assert.equal(unknown.facts.clientCompany, 'Cedar Labs');
+    assert.equal(unknown.facts.zip, '08817');
+    assert.equal(unknown.facts.propertyStatus, 'Available');
     const viewport = async (width, mobile) => {
         await cdp('Emulation.setDeviceMetricsOverride', {width, height: 1000, deviceScaleFactor: 1, mobile});
         assert.equal(await evaluate('innerWidth'), width);
@@ -157,6 +160,7 @@ if (process.argv.includes('--add-new')) {
     }
     await click('Cancel', '.ql-language-preview button');
     await review(unknownText);
+    await expect(`document.querySelector('.ql-not-found-summary')?.innerText.includes('Not found:')`);
     for (const [kind, label] of Object.entries({contact: 'Person', client: 'Client', company: 'Company', property: 'Property'})) {
         const area = `.ql-link-actions`;
         await expect(`document.querySelector('[data-link-kind=${kind}] ${area}')?.innerText.includes('${label} not found')`);
@@ -174,6 +178,8 @@ if (process.argv.includes('--add-new')) {
     assert.equal(await evaluate(`document.querySelector('[data-link-kind=contact] fieldset select').value`), 'Broker');
     assert.equal(await evaluate(`[...document.querySelectorAll('[data-link-kind=client] fieldset input')].some(x=>x.value==='Cedar Labs')`), true);
     assert.equal(await evaluate(`[...document.querySelectorAll('[data-link-kind=property] fieldset input')].some(x=>x.value==='NJ')`), true);
+    assert.equal(await evaluate(`[...document.querySelectorAll('[data-link-kind=property] fieldset input')].some(x=>x.value==='08817')`), true);
+    assert.equal(await evaluate(`[...document.querySelectorAll('[data-link-kind=property] fieldset select')].some(x=>x.value==='Available')`), true);
     await click('Cancel', '.ql-language-preview button');
     assert.deepEqual(await counts(), before);
     console.log('PASS: all four not-found actions, prefilled drafts, and cancel leaves all seven counts unchanged: ' + JSON.stringify(before));
@@ -204,6 +210,119 @@ if (process.argv.includes('--add-new')) {
     assert.ok(linked.propertyId);
     assert.match((await api('RealEstateProperty/' + linked.propertyId)).name, /^FAKE Dec28 Modal Property/);
     console.log('PASS: Opportunity Properties Add new creates and links a Property.');
+    if (process.argv.includes('--ease')) {
+        const captureBoth = async (name, selector) => {
+            await viewport(1440, false);
+            await screenshot(`${name}-desktop`, selector);
+            await viewport(390, true);
+            await screenshot(`${name}-390px`, selector);
+        };
+        const checkActions = async selector => {
+            const controls = selector + ' .eli-record-link-actions';
+            await expect(exists(controls));
+            assert.deepEqual(await evaluate(`[...document.querySelectorAll(${q(controls + ' button')})].map(b=>b.textContent)`),
+                ['Add new', 'Link existing']);
+        };
+        const notesPanel = '.panel[data-name=eliWorkingNotes]';
+        for (const name of ['eliConnectedProperties', 'eliWorkingNotes', 'eliShowings', 'documents', 'tasks']) {
+            await checkActions(`.panel[data-name=${name}]`);
+        }
+        await checkActions('.eli-connected-records .panel:has(.panel-title):not([data-name])');
+        await checkActions('.cell[data-name=account]');
+        await click('Add new', notesPanel + ' button');
+        await expect(exists('.modal .cell[data-name=body] textarea'));
+        await captureBoth('working-note', '.modal .cell[data-name=body]');
+        const note = `FAKE Dec28 Body-only note ${Date.now()}`;
+        await type('.modal .cell[data-name=body] textarea', note);
+        await click('Save', '.modal button');
+        await expect(`!document.querySelector('.modal .cell[data-name=body] textarea')`);
+        const notes = await api(`Opportunity/${deal.id}/eliWorkingNotes`);
+        assert.ok(notes.list.some(row => row.body === note && row.opportunityId === deal.id && row.propertyId === linked.propertyId));
+        console.log('PASS: Opportunity Working notes saves with Body only and prefills the linked Property and Opportunity.');
+
+        const boardDeal = await api('Opportunity', {...owned, name: `FAKE Ease board ${Date.now()}`,
+            propertyId: one.id, contactId: exact.id, contactsIds: [exact.id], accountId: firm.id,
+            amount: 12000, closeDate: '2027-02-12', eliNextStep: 'Confirm client tour'});
+        const board = await api('EliOpportunityPipelines');
+        const card = board.deals.find(row => row.id === boardDeal.id);
+        assert.equal(card.property, one.name);
+        assert.equal(card.contact, exact.name);
+        assert.equal(card.availableSf, 24000);
+        assert.equal(Number(card.amount), 12000);
+        assert.equal(card.closeDate, '2027-02-12');
+        assert.equal(card.nextStep, 'Confirm client tour');
+        const closedCards = [];
+        for (const [stage, result, color] of [
+            ['Closed/Won', 'won', 'rgb(215, 240, 223)'], ['Lost', 'lost', 'rgb(249, 223, 223)'],
+        ]) {
+            const entry = await api('Opportunity', {...owned, name: `FAKE Ease ${result} ${Date.now()}`});
+            const move = await api('EliOpportunityPipelines', {
+                id: entry.id, pipeline: entry.eliPipeline, from: entry.eliStage, stage,
+            });
+            assert.equal(move.stage, stage);
+            closedCards.push([entry.id, result, color]);
+        }
+        await open('#Opportunity');
+        const cardSelector = `.ep-card:has(a[href="#Opportunity/view/${boardDeal.id}"])`;
+        await expect(exists(cardSelector));
+        const cardText = await evaluate(`document.querySelector(${q(cardSelector)}).innerText`);
+        for (const text of [one.name, exact.name, '24,000 SF', '12,000', 'Close date', 'Confirm client tour']) {
+            assert.ok(cardText.includes(text), `Board card shows ${text}`);
+        }
+        for (const [id, result, color] of closedCards) {
+            const selector = `.ep-card:has(a[href="#Opportunity/view/${id}"]) .ep-stage-pill[data-result=${result}]`;
+            await expect(exists(selector));
+            assert.equal(await evaluate(`getComputedStyle(document.querySelector(${q(selector)})).backgroundColor`), color);
+        }
+        await captureBoth('board', cardSelector);
+
+        await open('#Company', '#Account');
+        await expect(`location.hash === '#Account'`);
+        await open('#Account/view/' + firm.id);
+        for (const name of ['eliConnectedProperties', 'contacts', 'opportunities', 'eliRequirements', 'documents']) {
+            await checkActions(`.panel[data-name=${name}]`);
+        }
+        await captureBoth('company', '[data-name=eliConnectedProperties]');
+        await open('#Contact/view/' + exact.id);
+        for (const name of ['eliConnectedProperties', 'opportunities', 'requestsPrimary', 'eliWorkingNotes']) {
+            await checkActions(`.panel[data-name=${name}]`);
+        }
+        await captureBoth('contact', '[data-name=eliConnectedProperties]');
+        await api(`RealEstateProperty/${one.id}/contacts`, {ids: [exact.id]});
+        const linkedPeople = await api(`RealEstateProperty/${one.id}/contacts`);
+        assert.ok(linkedPeople.list.some(person => person.id === exact.id), 'Contact is directly linked to the Property');
+        await open('#RealEstateProperty/view/' + one.id);
+        await expect(exists('a.eli-fill-missing[href]'));
+        await expect(`document.querySelector('.eli-property-people')?.innerText.includes('Amber Testbroker')`);
+        const visible = `(() => {
+            const action = document.querySelector('a.eli-fill-missing[href]');
+            const box = action?.getBoundingClientRect();
+            return !!box && box.top >= 0 && box.bottom < innerHeight;
+        })()`;
+        for (const [width, mobile] of [[1440, false], [390, true]]) {
+            await viewport(width, mobile);
+            await evaluate('window.scrollTo(0, 0)');
+            assert.equal(await evaluate(visible), true);
+            await screenshot('property-' + (mobile ? '390px' : 'desktop'), 'a.eli-fill-missing');
+        }
+        await checkActions('.panel:has(.eli-property-people)');
+        await captureBoth('property-people', '.eli-property-people');
+        console.log('PASS: board context, #Company alias, Contact and Company actions, and above-fold Fill missing info.');
+
+        const enrichment = await api('EliLoopNet/access');
+        assert.ok(enrichment);
+        await open('#EliConnectors/loopnet/id=' + one.id);
+        await expect(`document.querySelector('#main')?.innerText.includes('Next: allow the browser extension in Connectors')`);
+        console.log('PASS: Property Enrichment shows the next step without running a lookup.');
+
+        await open('#Home/dashboard');
+        await expect(exists('.eli-today-priority .eli-today-overdue'));
+        const overdue = '.eli-today-priority .eli-today-overdue';
+        assert.ok(await evaluate(`[...document.querySelectorAll(${q(overdue + ' button')})].some(b => b.textContent === 'Acknowledge' && !b.classList.contains('btn-primary'))`));
+        assert.ok(await evaluate(`[...document.querySelectorAll(${q(overdue + ' button')})].some(b => b.textContent === 'Done' && b.classList.contains('btn-primary'))`));
+        await captureBoth('home-overdue', '.eli-today-priority');
+        console.log('PASS: Home highlights overdue work and gives Acknowledge and Done distinct styles.');
+    }
     socket.close();
     process.exit(0);
 }

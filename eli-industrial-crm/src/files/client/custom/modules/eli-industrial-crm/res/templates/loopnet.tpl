@@ -7,6 +7,7 @@
         </div>
         <a href="#EliConnectors" class="btn ec-button">Connectors</a>
     </header>
+    <p>Next: allow the browser extension in Connectors, then select properties or resume your queue. Nothing is filled until you approve it.</p>
     <p data-role="loopnet-status" role="status" aria-live="polite"></p>
     <div data-role="loopnet-content"></div>
 </section>

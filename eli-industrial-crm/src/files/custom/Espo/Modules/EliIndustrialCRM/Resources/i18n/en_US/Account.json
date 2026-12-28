@@ -2,7 +2,7 @@
     "fields": {
         "eliRole": "Role",
         "eliPropertyCount": "Property Count",
-        "eliPrimaryContactCount": "Primary Contact Count",
+        "eliPrimaryContactCount": "Contacts",
         "eliContactCompleteness": "Contact Completeness",
         "billingAddressCity": "Town"
     },

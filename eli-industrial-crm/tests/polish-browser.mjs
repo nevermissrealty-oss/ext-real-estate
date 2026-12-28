@@ -171,7 +171,7 @@ for (const [size, width, height] of [['desktop', 1440, 900], ['390px', 390, 844]
     await evaluate("document.querySelector('input.text-filter').focus()");
     await cdp('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
     await cdp('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
-    await expect(has('No results for this query'));
+    await expect(has('Nothing here yet'));
     await snap('no-results-' + size);
 }
 

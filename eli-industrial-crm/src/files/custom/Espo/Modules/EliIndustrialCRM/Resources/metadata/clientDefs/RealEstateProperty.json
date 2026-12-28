@@ -14,6 +14,10 @@
         "list": [
             "__APPEND__",
             "eli-industrial-crm:handlers\/property-navigation"
+        ],
+        "record\/detail": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/record-link-actions"
         ]
     },
     "sidePanels": {
@@ -56,6 +60,9 @@
                     "name": "body"
                 }
             ]
+        },
+        "eliMeetings": {
+            "selectHandler": "eli-industrial-crm:handlers\/select-showings"
         }
     },
     "streamPanelView": "eli-industrial-crm:views\/linked-note-stream",

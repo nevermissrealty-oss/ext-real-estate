@@ -143,8 +143,22 @@ define('eli-industrial-crm:views/opportunity-pipelines', ['view'], View => {
         card(deal) {
             const card = node('article', null, 'ep-card');
             card.append(link(deal));
-            if (deal.amount != null && deal.amount !== '') card.append(node('p', 'Amount: ' + money(deal)));
-            else if (deal.nextStep) card.append(node('p', 'Next step: ' + deal.nextStep));
+            const stage = node('span', this.stageLabel(deal.stage), 'ep-stage-pill');
+            stage.dataset.result = deal.stage === 'Closed/Won' ? 'won' : deal.stage === 'Lost' ? 'lost' : 'open';
+            card.append(stage);
+            const number = new Intl.NumberFormat('en-US');
+            const specs = deal.availableSf != null ? `${number.format(deal.availableSf)} SF available` :
+                deal.buildingSf != null ? `${number.format(deal.buildingSf)} SF total` : null;
+            const facts = [
+                ['Property', [deal.property, specs].filter(Boolean).join(' · ')],
+                ['Contact', deal.contact], ['Amount', deal.amount == null ? null : money(deal)],
+                ['Next step', deal.nextStep], ['Close date', deal.closeDate && this.getDateTime().toDisplayDate(deal.closeDate)],
+            ];
+            const details = node('dl', null, 'ep-card-facts');
+            for (const [name, value] of facts) {
+                if (value) details.append(node('dt', name), node('dd', value));
+            }
+            if (details.childElementCount) card.append(details);
             if (!deal.canMove) return card;
             card.draggable = true;
             card.ondragstart = event => {

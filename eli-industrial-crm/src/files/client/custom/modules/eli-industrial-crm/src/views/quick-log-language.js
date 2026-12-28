@@ -193,11 +193,13 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             const pair = el('div', null, 'ql-language-grid');
             const confirmation = el('ul', '', 'ql-review-destinations');
             confirmation.setAttribute('aria-live', 'polite');
+            const summary = el('p', '', 'ql-not-found-summary');
+            summary.setAttribute('role', 'status');
             const details = el('details');
             details.open = true;
             details.append(el('summary', 'Edit activity and destinations'), pair);
             const propertyChanges = el('div', null, 'ql-proposed-property-changes');
-            form.append(confirmation, propertyChanges, details);
+            form.append(summary, confirmation, propertyChanges, details);
             const activityFields = el('div', null, 'ql-language-grid');
             details.append(activityFields);
             const date = field(activityFields, 'Date', saved?.loggedOn ?? facts.date, null, 'date');
@@ -387,7 +389,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 addNew('property', 'newProperty', 'Create a Property', 'RealEstateProperty', [
                     ['street', 'Street address', facts.street || facts.property], ['town', 'Town', facts.town],
                     ['state', 'State', facts.state], ['zip', 'ZIP', facts.zip], ['dealType', 'Deal type', deal, options(['Sale', 'Lease', 'Both'])],
-                    ['status', 'Status', '', options(['Available'])], ...sizes,
+                    ['status', 'Status', facts.propertyStatus || '', options(['Available', 'Leased', 'Sold', 'Off Market'])], ...sizes,
                     ['price', 'Asking price', quantity(price.replace(/^\$/, ''))],
                     ['priceBasis', 'Price basis', basis, options(['USD total', 'USD/SF', 'USD/SF/year', 'USD/month', 'USD/year'])],
                 ]);
@@ -409,6 +411,10 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 !selectors[kind].value && !changes[creates[kind]]?.());
             const updateSave = () => {
                 const unresolved = unresolvedKinds();
+                const missing = unresolved.filter(kind => preview?.links?.[kind]?.state === 'none')
+                    .map(kind => kind === 'contact' ? 'Person' : labels[kind]);
+                summary.hidden = !missing.length;
+                summary.textContent = missing.length ? `Not found: ${missing.join(', ')}. Add new or link an existing record below.` : '';
                 save.disabled = contextPending || unresolved.length > 0 || this.saving === true;
                 unlinked.disabled = save.disabled;
                 gate.textContent = unresolved.length ? 'Choose, create, or leave unlinked: ' +

@@ -213,6 +213,12 @@
     margin-bottom: 10px;
 }
 .eli-quick-log .ql-language-preview > h3 + p { color: var(--ql-muted); }
+.eli-quick-log .ql-not-found-summary:not([hidden]) {
+    background: var(--state-warning-bg, #fff2dc);
+    color: var(--state-warning-text-10, #684918);
+    padding: 10px;
+    border-radius: 6px;
+}
 .eli-quick-log .ql-language-preview > details > summary {
     padding: 8px 10px;
     border-radius: 6px;

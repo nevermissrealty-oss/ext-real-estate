@@ -1,16 +1,20 @@
 {
     "viewSetupHandlers": {
-        "record/list": [
+        "record\/list": [
             "__APPEND__",
-            "eli-industrial-crm:handlers/empty-list"
+            "eli-industrial-crm:handlers\/empty-list"
+        ],
+        "record\/detail": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/record-link-actions"
         ]
     },
     "views": {
-        "detail": "eli-industrial-crm:views/demo-activity-detail",
-        "list": "eli-industrial-crm:views/meeting-list"
+        "detail": "eli-industrial-crm:views\/demo-activity-detail",
+        "list": "eli-industrial-crm:views\/meeting-list"
     },
     "modalViews": {
-        "detail": "eli-industrial-crm:views/demo-activity-modal"
+        "detail": "eli-industrial-crm:views\/demo-activity-modal"
     },
     "dynamicLogic": {
         "fields": {

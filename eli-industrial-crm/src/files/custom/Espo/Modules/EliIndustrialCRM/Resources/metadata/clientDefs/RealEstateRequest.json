@@ -51,6 +51,9 @@
         },
         "opportunities": {
             "createHandler": "eli-industrial-crm:handlers\/create-context"
+        },
+        "eliShowings": {
+            "selectHandler": "eli-industrial-crm:handlers\/select-showings"
         }
     },
     "dynamicHandler": null,

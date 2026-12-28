@@ -19,7 +19,8 @@ final class QuickLogEvidence
         if (!isset($client[1])) return null;
         [$clientName, $clientCompany] = self::client($client[1]);
         preg_match('/\bfollow\s+up\s+(?:on\s+)?((?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|today|tomorrow|\d{4}-\d{2}-\d{2})\b/i', $text, $follow);
-        $parts = [];
+        preg_match('/\b(?:property\s+)?status\s*(?::|is)\s*(available|leased|sold|off[- ]market)\b/i', $text, $status);
+        $parts = ['propertyStatus' => self::propertyStatus($status[1] ?? '')];
         foreach (['pros', 'cons'] as $kind) {
             if (preg_match('/\b' . $kind . '\s*:\s*(.+?)(?=\s*\b(?:pros|cons)\s*:|\s*\bfollow\s+up\b|$)/isu', $text, $part)) {
                 $parts[$kind] = trim($part[1], " \t\n\r;");
@@ -39,6 +40,14 @@ final class QuickLogEvidence
     public static function person(string $name): string
     {
         return trim(preg_replace('/^(?:(?:mr|mrs|ms|dr)\.?\s+)+/i', '', trim($name)));
+    }
+
+    public static function propertyStatus(string $status): string
+    {
+        return match (strtolower(trim($status))) {
+            'available' => 'Available', 'leased' => 'Leased', 'sold' => 'Sold',
+            'off market', 'off-market' => 'Off Market', default => '',
+        };
     }
 
     public static function normalize(string $value, bool $street = false): string

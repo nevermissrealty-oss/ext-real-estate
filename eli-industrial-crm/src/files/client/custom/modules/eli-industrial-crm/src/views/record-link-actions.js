@@ -1,6 +1,6 @@
 define('eli-industrial-crm:views/record-link-actions',
     ['helpers/record-modal', 'helpers/record/create-related', 'helpers/record/select-related'],
-    (RecordModal, CreateRelated, SelectRelated) => (view, container, link, target, multiple = false) => {
+    (RecordModal, CreateRelated, SelectRelated) => (view, container, link, target, multiple = false, options = {}) => {
         const model = view.model;
         const acl = view.getAcl();
         if (container.querySelector(':scope > .eli-record-link-actions') ||
@@ -23,6 +23,10 @@ define('eli-industrial-crm:views/record-link-actions',
             controls.append(button);
         };
         const choose = async create => {
+            if (create && options.createUrl) {
+                view.getRouter().navigate(options.createUrl, {trigger: true});
+                return;
+            }
             if (multiple) {
                 const helper = create ? new CreateRelated(view) : new SelectRelated(view);
                 await helper.process(model, link);
@@ -51,7 +55,7 @@ define('eli-industrial-crm:views/record-link-actions',
                 await modal.render();
             }
         };
-        if (acl.checkScope(target, 'create')) add('Add new', () => choose(true), true);
-        add('Link existing', () => choose(false));
-        container.append(controls);
+        if (options.create !== false && acl.checkScope(target, 'create')) add('Add new', () => choose(true), true);
+        if (options.select !== false) add('Link existing', () => choose(false));
+        if (controls.childElementCount) container.append(controls);
     });
