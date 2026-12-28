@@ -10,7 +10,6 @@ use Espo\Core\Exceptions\Forbidden;
 use Espo\Core\FileStorage\Manager as FileStorage;
 use Espo\Entities\User;
 use Espo\Modules\EliIndustrialCRM\Api\LoopNet;
-use Espo\Modules\EliIndustrialCRM\Api\ListingRefreshDevice;
 use Espo\Modules\EliIndustrialCRM\Tools\ListingRefresh;
 use Espo\Modules\EliIndustrialCRM\Tools\LoopNetEnrichment;
 
@@ -93,7 +92,10 @@ try {
         }
     }
     putenv('ELI_LOOPNET_ALLOW_REGULAR=1');
-    $check($call($eli, 'access')['allowed'] === true, 'Explicit flag allows regular users subject to ACL.');
+    putenv('ELI_ENRICH_APPROVER_USERNAME=eli.fixture');
+    $check($call($eli, 'access')['allowed'] === true, 'Explicit username allows Eli subject to ACL.');
+    $reject(Forbidden::class, fn () => $call($ai, 'access'));
+    $reject(Forbidden::class, fn () => $call($eli, 'lookup-report'));
     putenv('ELI_LOOPNET_ALLOW_REGULAR');
     $make = static fn (string $number, array $fields = []) => $entities->createEntity('RealEstateProperty', $fields + [
         'name' => "FAKE LoopNet $number", 'addressStreet' => "$number FAKE Test Court", 'addressCity' => 'Edison',
@@ -104,7 +106,7 @@ try {
     $rows = array_column($call($joseph, 'list')['eligible'], null, 'id');
     $check(isset($rows[$property->getId()]) && !isset($rows[$incomplete->getId()]), 'Only complete eligible addresses appear.');
     $check(in_array('Photos', $rows[$property->getId()]['missing'], true) &&
-        !in_array('Loading docks', $rows[$property->getId()]['missing'], true), 'Zero docks is explicit, not missing.');
+        !in_array('Exterior docks', $rows[$property->getId()]['missing'], true), 'Zero docks is explicit, not missing.');
     $candidate = ['source' => 'https://www.loopnet.com/Listing/42-fake-test-ct/000001', 'kind' => 'listing',
         'date' => gmdate('Y-m-d'), 'address' => ['street' => '42 FAKE Test Ct.', 'town' => 'Edison', 'state' => 'NJ', 'zip' => '08817'],
         'specs' => ['eliAvailableSf' => 32000, 'eliClearHeight' => 40, 'eliDocks' => 10, 'eliAskingRent' => 15, 'eliRentBasis' => 'USD/SF/year'],
@@ -121,19 +123,19 @@ try {
         $counts()['photos'] === $baseline['photos'], 'Staging does not alter property specs or add images.');
     $review = $call($joseph, 'review', ['id' => $proposal['id']]);
     $table = array_column($review['fields'], null, 'label');
-    $check($table['Loading docks']['current'] === 0 && !$table['Loading docks']['willFill'] && $review['willAddPhotos'],
+    $check(!isset($table['Exterior docks']) && str_contains(implode(' ', $review['notes']), 'CRM has 0') && $review['willAddPhotos'],
         'Side-by-side review distinguishes blank and populated values.');
     $property->set('eliAvailableSf', 21000);
     $entities->saveEntity($property, ['silent' => true]);
-    $result = $call($joseph, 'approve', ['id' => $proposal['id']], true);
+    $result = $call($joseph, 'approve', ['id' => $proposal['id'], 'fields' => ['eliAskingRent', 'images']], true);
     $fresh = $entities->getEntityById('RealEstateProperty', $id);
     $files = $entities->getRDBRepository('Attachment')->where(['parentId' => $id])->find();
     $check($result['status'] === 'Approved' && $fresh->get('eliAvailableSf') === 21000 &&
         $fresh->get('eliDocks') === 0 && $fresh->get('eliClearHeight') === 26.0 &&
         $fresh->get('eliAskingRent') === 15.0 && $fresh->get('eliRentBasis') === 'USD/SF/year' && count($files) === 1,
         'Approval rechecks blanks and adds a native property photo.');
-    $check($call($joseph, 'approve', ['id' => $proposal['id']], true) === $result, 'Duplicate approval creates no second photo.');
-    $reject(Conflict::class, fn () => $stage($candidate));
+    $check($call($joseph, 'approve', ['id' => $proposal['id'], 'fields' => ['eliAskingRent', 'images']], true) === $result, 'Duplicate approval creates no second photo.');
+    $check($stage($candidate)['existing'] === false, 'Existing values can create a comparison note without proposing an overwrite.');
 
     $historicalProperty = $make('43');
     $historical = array_replace($candidate, [
@@ -145,7 +147,7 @@ try {
     $historical['date'] = gmdate('Y-m-d', strtotime('-1 year'));
     $offMarket = $stage($historical, $historicalProperty->getId());
     $check($call($joseph, 'review', ['id' => $offMarket['id']])['kind'] === 'off-market', 'Review shows historical source state.');
-    $call($joseph, 'approve', ['id' => $offMarket['id']], true);
+    $call($joseph, 'approve', ['id' => $offMarket['id'], 'fields' => ['eliBuildingSf']], true);
     $fresh = $entities->getEntityById('RealEstateProperty', $historicalProperty->getId());
     $check($fresh->get('eliBuildingSf') === 44000 && $fresh->get('eliAvailableSf') === null && $fresh->get('eliAskingRent') === null &&
         str_contains($fresh->get('eliLoopNetEvidence'), '* Off-market'), 'Historical facts are marked and never become current availability or rent.');
@@ -162,70 +164,35 @@ try {
         'address' => ['street' => '45 FAKE Test Court'] + $candidate['address'],
         'specs' => ['eliAvailableSf' => 14000, 'eliSaleTotal' => 100000, 'eliAskingRent' => 12, 'eliRentBasis' => 'USD/SF/year'],
     ]);
-    $reject(BadRequest::class, fn () => $stage(array_replace($broker, ['date' => null]), $watch->getId()));
     $reject(BadRequest::class, fn () => $stage(array_replace($broker, ['source' => 'https://cbre.com.example.invalid/listing']), $watch->getId()));
     $brokerRow = $stage($broker, $watch->getId())['id'];
-    $call($joseph, 'approve', ['id' => $brokerRow], true);
+    $call($joseph, 'approve', ['id' => $brokerRow, 'fields' => ['eliAvailableSf']], true);
     $check(!str_contains($entities->getEntityById('RealEstateProperty', $watch->getId())->get('eliLoopNetEvidence'), '*'),
         'Active broker records are not marked off-market.');
-    $log = $call($joseph, 'lookup-log', ['id' => $watch->getId(), 'outcomes' => [
-        ['domain' => 'cbre.com', 'status' => 'match'], ['domain' => 'jll.com', 'status' => 'blocked'],
-        ['domain' => 'example.invalid', 'status' => 'match'],
-    ]], true);
-    $record = $entities->getRDBRepository('EliListingLookup')->where(['propertyId' => $watch->getId()])->findOne();
-    $check($log['recorded'] && json_decode($record->get('outcomes'), true) === ['cbre.com' => 'match', 'jll.com' => 'blocked'],
-        'Blocked sources are recorded and unsupported domains are excluded.');
-    $device = $factory->create(ListingRefreshDevice::class);
-    $deviceCall = static function (?string $token, ?array $data = null) use ($device): array {
-        $request = new class($token, $data) extends RequestNull {
-            public function __construct(private ?string $token, private ?array $data) {}
-            public function getMethod(): string { return $this->data === null ? 'GET' : 'POST'; }
-            public function getHeader(string $name): ?string { return $name === 'X-Eli-Listing-Token' ? $this->token : null; }
-            public function getParsedBody(): stdClass { return (object) ($this->data ?? []); }
-        };
-        return json_decode((string) $device->process($request)->getBody(), true, flags: JSON_THROW_ON_ERROR);
-    };
-    $reject(Forbidden::class, fn () => $deviceCall(null));
-    $token = $call($joseph, 'refresh-pair', [], true)['token'];
-    $known = array_column($deviceCall($token)['items'], 'source', 'id');
-    $check(($known[$brokerRow] ?? null) === $broker['source'], 'Scoped token gets approved matched URLs.');
-    $deviceState = $entities->getRDBRepository('EliListingRefreshDevice')->where(['deviceKey' => 'listing-refresh'])->findOne();
-    $check($deviceState->get('tokenDigest') === hash('sha256', $token), 'CRM stores the token digest only.');
-    $observation = ['address' => $broker['address'], 'source' => $broker['source'], 'market' => 'active',
-        'specs' => ['eliAvailableSf' => 12000, 'eliSaleTotal' => 110000, 'eliAskingRent' => 13, 'eliRentBasis' => 'USD/SF/year']];
-    $send = static fn (array $value) => $deviceCall($token, ['id' => $brokerRow, 'status' => 'match', 'observation' => $value]);
-    $reject(BadRequest::class, fn () => $send(array_replace($observation, ['source' => 'https://www.jll.com/properties/45-fake-test-ct'])));
-    $check($send($observation)['pending'], 'Price, rent and SF changes stage a refresh.');
-    $fresh = $entities->getEntityById('RealEstateProperty', $watch->getId());
-    $check($fresh->get('eliSaleTotal') === 100000.0 && $fresh->get('eliAvailableSf') === 14000 &&
-        $fresh->get('eliAskingRent') === 12.0, 'Refresh does not auto-change fields.');
-    $review = $call($joseph, 'refresh-review', ['id' => $brokerRow]);
-    $table = array_column($review['fields'], null, 'label');
-    $check($table['Sale price (USD)']['new'] === 110000 && $table['Available SF']['new'] === 12000 &&
-        $table['Asking rent']['new'] === 13 && count($call($joseph, 'refresh-list')['pending']) === 1, 'Old/new review and pending count work.');
-    $call($joseph, 'refresh-approve', ['id' => $brokerRow], true);
-    $fresh = $entities->getEntityById('RealEstateProperty', $watch->getId());
-    $check($fresh->get('eliSaleTotal') === 110000.0 && $fresh->get('eliAvailableSf') === 12000 &&
-        $fresh->get('eliAskingRent') === 13.0, 'Explicit approval applies all changes.');
-    $dueNow = static function (string $id) use ($pdo) {
-        $pdo->prepare('UPDATE eli_loop_net_proposal SET refresh_due_at = NULL WHERE id = ?')->execute([$id]);
-    };
-    $dueNow($brokerRow);
-    $check($send(array_replace($observation, ['market' => 'sold']))['pending'] &&
-        $entities->getEntityById('RealEstateProperty', $watch->getId())->get('status') === 'Available', 'Sold only stages.');
-    $rejectResult = $call($joseph, 'refresh-reject', ['id' => $brokerRow], true);
-    $check($rejectResult['status'] === 'Rejected' && substr($rejectResult['nextCheck'], 0, 10) === gmdate('Y-m-d', strtotime('+30 days')) &&
-        !$send(array_replace($observation, ['market' => 'sold']))['pending'], 'Rejection snoozes the watch and prevents early restaging.');
-    $dueNow($brokerRow);
-    $check($send(array_replace($observation, ['market' => 'leased']))['pending'], 'Leased only stages.');
-    $call($joseph, 'refresh-approve', ['id' => $brokerRow], true);
-    $check($entities->getEntityById('RealEstateProperty', $watch->getId())->get('status') === 'Leased', 'Leased applies after approval.');
-    $dueNow($brokerRow);
-    $check($send(array_replace($observation, ['market' => 'off-market']))['pending'], 'Off-market only stages.');
-    $call($joseph, 'refresh-approve', ['id' => $brokerRow], true);
-    $check($entities->getEntityById('RealEstateProperty', $watch->getId())->get('status') === 'Off Market', 'Off-market applies after approval.');
-    $call($joseph, 'refresh-unpair', [], true);
-    $reject(Forbidden::class, fn () => $deviceCall($token));
+    putenv('ELI_ENRICH_RUN_LIMIT');
+    $ids = [$watch->getId()];
+    for ($i = 60; $i < 80; $i++) $ids[] = $make((string) $i)->getId();
+    $start = fn (array $batch) => $call($joseph, 'lookup-start', ['ids' => $batch], true);
+    $reject(BadRequest::class, fn () => $start(array_slice($ids, 0, 6)));
+    $job = $start(array_slice($ids, 0, 5))['jobs'][$watch->getId()];
+    $outcomes = [
+        ['url' => $broker['source'], 'status' => 'found', 'reason' => 'Exact address'],
+        ['url' => 'https://www.jll.com/search/?q=fake', 'status' => 'blocked', 'reason' => 'Access denied'],
+    ];
+    $call($joseph, 'lookup-log', ['job' => $job, 'outcomes' => [...$outcomes,
+        ['url' => 'https://example.invalid/', 'status' => 'found', 'reason' => 'Unsupported']]], true);
+    $record = $entities->getEntityById('EliListingLookup', $job);
+    $check(json_decode($record->get('outcomes'), true) === $outcomes, 'URL outcomes persist; unsupported domains are excluded.');
+    $check(count($call($joseph, 'lookup-report')['rows']) >= 5, 'Admin can read the report.');
+    putenv('ELI_ENRICH_RUN_LIMIT=100');
+    $reject(BadRequest::class, fn () => $start(array_slice($ids, 5, 11)));
+    $check(count($start(array_slice($ids, 5, 10))['jobs']) === 10, 'Admin override clamps at ten.');
+    $start(array_slice($ids, 15, 5));
+    $reject(BadRequest::class, fn () => $start([$ids[20]]));
+    $pdo->exec("UPDATE eli_listing_lookup SET checked_at = '2001-01-01 05:00:00'");
+    $check(count($start([$ids[20]])['jobs']) === 1, 'Lookup rows before local midnight no longer count.');
+    $reject(\Espo\Core\Exceptions\NotFound::class, fn () => $call($joseph, 'refresh-pair', [], true));
+    $reject(\Espo\Core\Exceptions\NotFound::class, fn () => $call($joseph, 'refresh-approve', [], true));
     $final = $counts();
     $check((int) $final['email'] === 0 && (int) $final['sent'] === 0 && $final['jobs'] === $baseline['jobs'], 'Zero Email/Sent and no job changes.');
 } finally {

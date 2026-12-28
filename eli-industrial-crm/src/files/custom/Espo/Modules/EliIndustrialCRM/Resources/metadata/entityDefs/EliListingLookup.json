@@ -12,7 +12,8 @@
             "type": "datetime"
         },
         "outcomes": {
-            "type": "text"
+            "type": "text",
+            "dbType": "longtext"
         },
         "name": {
             "type": "varchar",

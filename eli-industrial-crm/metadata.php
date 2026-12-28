@@ -57,6 +57,7 @@ $existing = [
         'eliAvailability' => $enum('Available', 'Under offer', 'Unavailable', 'Verify'),
         'eliOffering' => $dealType('Sale', 'Lease', 'Both'),
         'eliAvailableSf' => $number(),
+        'eliInteriorDocks' => $number(),
         'eliBuildingSf' => array_replace($number(), ['view' => 'eli-industrial-crm:views/fields/building-sf']),
         'officeSf' => $number() + ['max' => 2147483647],
         'warehouseSf' => $number() + ['max' => 2147483647],
@@ -227,7 +228,7 @@ $internal = [
         'deviceKey' => $string, 'tokenDigest' => $string, 'owner' => $link('User'), 'expiresAt' => $dateTime,
     ],
     'EliListingLookup' => [
-        'property' => $link('RealEstateProperty'), 'checkedBy' => $link('User'), 'checkedAt' => $dateTime, 'outcomes' => $text,
+        'property' => $link('RealEstateProperty'), 'checkedBy' => $link('User'), 'checkedAt' => $dateTime, 'outcomes' => $text + ['dbType' => 'longtext'],
     ],
     'EliIntakeAllowlist' => [
         'stateKey' => $string, 'senders' => ['type' => 'jsonArray'],
@@ -485,7 +486,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
                 'Overview' => ['name', 'address', 'type', 'eliOffering', 'status', 'eliMatchCount'],
                 'People' => ['account', 'contacts'],
                 'Industrial specifications' => ['eliAvailableSf', 'eliBuildingSf', 'officeSf', 'warehouseSf', 'eliDivisibility', 'eliDivisibleMin',
-                    'eliDivisibleMax', ...array_keys($specs), 'eliLoopNetEvidence'],
+                    'eliDivisibleMax', ...array_keys($specs), 'eliInteriorDocks', 'eliLoopNetEvidence'],
                 'Pricing and terms' => ['eliAskingRent', 'eliRentBasis', 'eliSaleTotal', 'eliSalePerSf', 'eliSaleQuote',
                     'eliSaleBasis', 'eliTaxCam', 'eliTaxCamBasis', 'eliListingExpires', 'eliAvailableOn', 'eliLeaseTerms', 'eliCallBroker'],
                 'Geocoding' => ['eliGeocodeStatus', 'eliGeocodeSource', 'eliGeocodedAt'],

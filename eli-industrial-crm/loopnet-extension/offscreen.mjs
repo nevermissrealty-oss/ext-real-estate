@@ -1,6 +1,7 @@
-import {lookupAll, observe} from './lookup.mjs';
+import {lookupAll} from './lookup.mjs';
 
 let active;
+let completed;
 chrome.runtime.onMessage.addListener((message, sender, send) => {
     if (sender.id !== chrome.runtime.id || message?.target !== 'lookup') return;
     if (message.type === 'cancel') {
@@ -8,16 +9,23 @@ chrome.runtime.onMessage.addListener((message, sender, send) => {
         send({status: 'cancelled'});
         return;
     }
-    if (!['lookup', 'observe'].includes(message.type)) return;
+    if (message.type === 'result') {
+        send(active?.id === message.job ? {status: 'pending'} :
+            completed?.id === message.job ? completed.result : {status: 'error'});
+        return;
+    }
+    if (message.type !== 'lookup') return;
     if (active) {
-        send({status: 'error'});
+        send({status: 'error', outcomes: [{status: 'skipped', reason: 'Another property lookup is already running.'}]});
         return;
     }
     const controller = new AbortController();
-    active = {id: message.job, controller};
-    const result = message.type === 'observe' ? observe(message.source, message.address, controller.signal) :
-        lookupAll(message.address, controller.signal);
-    result.then(send, () => send({status: controller.signal.aborted ? 'cancelled' : 'error'}))
-        .finally(() => { active = undefined; });
-    return true;
+    const id = message.job;
+    active = {id, controller};
+    void lookupAll(message.address, controller.signal).then(
+        result => { completed = {id, result}; },
+        () => { completed = {id, result: {status: controller.signal.aborted ? 'cancelled' : 'error'}}; },
+    ).finally(() => { active = undefined; });
+    // Keep the work in the offscreen document. The service worker only relays short messages.
+    send({status: 'pending'});
 });

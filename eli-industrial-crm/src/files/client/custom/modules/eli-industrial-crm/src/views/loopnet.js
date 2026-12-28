@@ -14,7 +14,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
     }
 
     const statuses = {ambiguous: 'Multiple exact sources; review manually.', stale: 'Off-market date missing or too old.',
-        'no-match': 'No exact source found in the checked pages.', blocked: 'LoopNet blocked the lookup. Batch paused.',
+        'no-match': 'No exact source found in the checked pages.', blocked: 'A provider blocked the lookup. Batch paused.',
         error: 'The browser could not complete this lookup. Batch paused.'};
     const address = item => [item.address.street, item.address.town, item.address.state, item.address.zip].filter(Boolean).join(', ');
     const value = field => typeof field === 'number' ? field.toLocaleString() : field || 'Blank';
@@ -42,13 +42,14 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 const [data, refresh] = await Promise.all([client.get('list'), client.get('refresh-list')]);
                 if (!this.content.isConnected) return;
                 this.rows = data.eligible;
+                this.limit = data.limit;
                 this.pending = data.pending;
                 this.refreshPending = refresh.pending;
                 this.draw();
                 if (this.options.openRefresh) this.content.querySelector('[data-role=refresh-queue]')?.scrollIntoView({block: 'nearest'});
             } catch (error) {
-                this.notice.textContent = error?.status === 403 ? 'LoopNet enrichment is not available for your CRM role.' :
-                    'Could not load LoopNet enrichment.';
+                this.notice.textContent = error?.status === 403 ? 'Property Enrichment is not available for your CRM role.' :
+                    'Could not load Property Enrichment.';
             }
         }
 
@@ -68,8 +69,12 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
             };
             const all = action('Select all', () => set(true));
             const none = action('Select none', () => set(false));
-            const start = action('Enrich selected', () => {
+            const start = action('Fill missing info', () => {
                 const ids = this.rows.filter(row => this.selected.has(row.id)).map(row => row.id);
+                if (ids.length > this.limit) {
+                    this.notice.textContent = `Select at most ${this.limit} properties per run.`;
+                    return;
+                }
                 this.queue = ids;
                 this.store();
                 this.run();
@@ -131,6 +136,28 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 listing.append(line);
             }
             this.content.replaceChildren(...(this.options.openRefresh ? [listing, queue, reviews] : [queue, reviews, listing]));
+            if (this.getUser().get('type') === 'admin') {
+                this.content.append(action('Lookup debug report', async () => {
+                    try {
+                        const {rows} = await client.get('lookup-report');
+                        const report = node('section', undefined, 'ec-card ln-card');
+                        report.append(action('Back to queue', () => this.draw()), node('h2', 'Lookup debug report', 'h4'));
+                        for (const row of rows) {
+                            const details = node('details');
+                            details.append(node('summary', `${row.at} UTC · Property ${row.propertyId}`));
+                            for (const [key, outcome] of Object.entries(row.outcomes)) {
+                                details.append(node('p', typeof outcome === 'string' ? `${key} · ${outcome}` :
+                                    `${outcome.status} · ${outcome.url || 'No URL'} · ${outcome.reason}`));
+                            }
+                            if (!Object.keys(row.outcomes).length) details.append(node('p', 'Reserved. No report returned.'));
+                            report.append(details);
+                        }
+                        this.content.replaceChildren(report);
+                    } catch {
+                        this.notice.textContent = 'Could not load the lookup debug report.';
+                    }
+                }));
+            }
             update();
         }
 
@@ -155,30 +182,48 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
             this.running = true;
             this.stopped = false;
             this.draw();
-            const size = Math.min(this.queue.length, 20);
+            const size = this.queue.length;
             const resultNotes = [];
             try {
+                const {jobs} = await client.post('lookup-start', {ids: this.queue});
                 for (let index = 0; index < size && !this.stopped; index++) {
                     const id = this.queue[0];
                     const item = this.rows.find(row => row.id === id);
                     if (item) {
                         this.notice.textContent = `Looking up ${index + 1} of ${size}: ${address(item)}`;
                         this.lookup = crypto.randomUUID();
-                        const reply = await client.call(this.extensionId, {type: 'lookup', job: this.lookup, address: item.address});
-                        this.lookup = null;
-                        if (this.stopped) break;
-                        if (reply.outcomes?.length) {
-                            await client.post('lookup-log', {id, outcomes: reply.outcomes});
-                            const blocked = reply.outcomes.filter(row => row.status === 'blocked').map(row => row.domain);
-                            if (blocked.length) resultNotes.push(`Skipped blocked sources: ${[...new Set(blocked)].join(', ')}.`);
+                        let reply;
+                        try {
+                            reply = await client.call(this.extensionId, {type: 'lookup', job: this.lookup, address: item.address});
+                            while (reply.status === 'pending') {
+                                await new Promise(resolve => setTimeout(resolve, 1500));
+                                reply = await client.call(this.extensionId, {type: 'result', job: this.lookup});
+                            }
+                        } catch (error) {
+                            reply = {status: 'error', outcomes: [{status: 'skipped', reason: error.message}]};
                         }
+                        this.lookup = null;
+                        await client.post('lookup-log', {job: jobs[id], outcomes: reply.outcomes ||
+                            [{status: 'skipped', reason: 'Extension returned no lookup report.'}]});
+                        if (this.stopped) break;
                         if (reply.status === 'blocked' || reply.status === 'error') {
                             resultNotes.push(statuses[reply.status]);
                             break;
                         }
                         if (reply.status === 'match') {
-                            await client.post('stage', {id, candidate: reply.candidate});
-                            resultNotes.push(`${address(item)} staged.`);
+                            if (Object.keys(reply.candidate.specs).length || reply.candidate.photos.length || reply.candidate.notes.length) {
+                                try {
+                                    await client.post('stage', {id, candidate: reply.candidate});
+                                    resultNotes.push(`${address(item)} staged for review.`);
+                                } catch (error) {
+                                    const reason = error?.getResponseHeader?.('X-Status-Reason') || 'CRM declined to stage the source.';
+                                    await client.post('lookup-log', {job: jobs[id], outcomes: [...reply.outcomes,
+                                        {url: reply.candidate.source, status: 'rejected', reason}]});
+                                    resultNotes.push(`${address(item)}: ${reason}`);
+                                }
+                            } else {
+                                resultNotes.push(`${address(item)}: Exact source found, with no proposed facts.`);
+                            }
                         } else {
                             resultNotes.push(`${address(item)}: ${statuses[reply.status] || 'No proposal.'}`);
                         }
@@ -217,18 +262,35 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 const proposed = node('section', undefined, 'ln-column');
                 current.append(node('h3', 'Current CRM record', 'h5'));
                 proposed.append(node('h3', 'Source proposal', 'h5'));
+                const selected = new Set();
+                const checkbox = (key, text, enabled) => {
+                    const label = node('label');
+                    const input = node('input');
+                    input.type = 'checkbox';
+                    input.disabled = !enabled || proposal.status !== 'Pending';
+                    input.onchange = () => input.checked ? selected.add(key) : selected.delete(key);
+                    label.append(input, ' ', text);
+                    return label;
+                };
                 for (const field of proposal.fields) {
                     current.append(node('p', `${field.label}: ${value(field.current)}`));
-                    proposed.append(node('p', `${field.label}${historical ? '*' : ''}: ${value(field.proposed)} · ${field.willFill ? 'Fill blank' : 'Keep current'}`));
+                    const unit = field.key === 'eliAskingRent' ? ' USD/SF/year' : '';
+                    proposed.append(node('p'));
+                    proposed.lastChild.append(checkbox(field.key,
+                        `${field.label}${historical ? '*' : ''}: ${value(field.proposed)}${unit}${field.warning ? ' · ' + field.warning : ''}`,
+                        field.willFill));
                 }
-                current.append(node('p', `Photos: ${proposal.existingPhotos}`));
-                proposed.append(node('p', `Photos${historical ? '*' : ''}: ${proposal.photos.length} · ${proposal.willAddPhotos ? 'Fill blank' : 'Keep current'}`));
+                for (const note of proposal.notes || []) proposed.append(node('p', note));
+                if (proposal.photos.length) {
+                    current.append(node('p', `Photos: ${proposal.existingPhotos}`));
+                    proposed.append(checkbox('images', `Photos${historical ? '*' : ''}: ${proposal.photos.length}`, proposal.willAddPhotos));
+                }
                 const photos = node('div', undefined, 'ln-photos');
                 for (const photo of proposal.photos) {
                     if (!photo.data) continue;
                     const image = node('img');
                     image.src = `data:${photo.mime};base64,${photo.data}`;
-                    image.alt = 'Staged LoopNet property photo';
+                    image.alt = 'Staged property photo';
                     photos.append(image);
                 }
                 proposed.append(photos);
@@ -236,9 +298,13 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 section.append(comparison);
                 const actions = node('div', undefined, 'ln-actions');
                 const decide = async operation => {
+                    if (operation === 'approve' && !selected.size) {
+                        this.notice.textContent = 'Check the fields to approve.';
+                        return;
+                    }
                     for (const button of actions.children) button.disabled = true;
                     try {
-                        const result = await client.post(operation, {id});
+                        const result = await client.post(operation, {id, fields: [...selected]});
                         this.notice.textContent = `${result.status}. ${result.applied.length ? `Filled: ${result.applied.join(', ')}.` : 'No property fields changed.'}`;
                         await this.refresh();
                     } catch (error) {
@@ -248,7 +314,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 };
                 actions.append(action('Back to queue', () => this.draw()));
                 if (proposal.status === 'Pending') {
-                    actions.append(action('Reject', () => decide('reject')), action('Approve blanks only', () => decide('approve'), true));
+                    actions.append(action('Reject', () => decide('reject')), action('Approve checked fields', () => decide('approve'), true));
                 }
                 section.append(actions);
                 this.content.replaceChildren(section);
@@ -282,19 +348,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 comparison.append(current, proposed);
                 card.append(comparison);
                 const actions = node('div', undefined, 'ln-actions');
-                const decide = async decision => {
-                    for (const element of actions.children) element.disabled = true;
-                    try {
-                        const result = await client.post(`refresh-${decision}`, {id});
-                        this.notice.textContent = result.status === 'Approved' ? 'Listing changes applied.' : 'Rejected. This listing is snoozed for 30 days.';
-                        await this.refresh();
-                    } catch (error) {
-                        this.notice.textContent = error?.getResponseHeader?.('X-Status-Reason') || 'Could not save the refresh decision.';
-                        for (const element of actions.children) element.disabled = false;
-                    }
-                };
-                actions.append(action('Back to queue', () => this.draw()), action('Reject and snooze 30 days', () => decide('reject')),
-                    action('Approve changes', () => decide('approve'), true));
+                actions.append(action('Back to queue', () => this.draw()));
                 card.append(actions);
                 this.content.replaceChildren(card);
             } catch {

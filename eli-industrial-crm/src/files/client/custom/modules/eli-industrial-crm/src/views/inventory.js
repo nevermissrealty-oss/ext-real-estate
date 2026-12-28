@@ -211,7 +211,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 });
                 toolbar.append(retry);
             }
-            const enrich = node('a', 'Enrich from LoopNet', 'ei-button');
+            const enrich = node('a', 'Fill missing info', 'ei-button');
             enrich.href = '#EliConnectors/loopnet';
             enrich.hidden = true;
             toolbar.append(enrich);

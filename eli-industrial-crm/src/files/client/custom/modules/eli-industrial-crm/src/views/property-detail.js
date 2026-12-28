@@ -70,7 +70,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                     const link = document.createElement('a');
                     link.className = 'btn btn-default';
                     link.href = '#EliConnectors/loopnet/id=' + encodeURIComponent(this.model.id);
-                    link.textContent = 'Enrich from LoopNet';
+                    link.textContent = 'Fill missing info';
                     nav.append(link);
                 });
                 metrics.after(nav);
