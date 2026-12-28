@@ -673,3 +673,37 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
 }
+
+/* Keep both Contact columns inside the native Espo gutters. */
+.eli-contact-detail .record-grid:not(.record-grid-wide) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.eli-contact-detail .record-grid > .side {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.eli-contact-detail .eli-connected-records .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.eli-contact-detail .eli-contact-property-link span,
+.eli-contact-detail .eli-connected-records li small { display: block; }
+.eli-contact-detail .eli-connected-records li + li { margin-top: 8px; }
+.eli-contact-detail .middle .cell[data-name='eliContactCompleteness'] { display: none; }
+.eli-contact-detail:has(.bottom > .panel-eliWorkingNotes:not(.hidden, .tab-hidden)) .eli-linked-stream-notes > div {
+    display: none;
+}
+.eli-contact-detail :is(.panel-opportunities, .panel-requestsPrimary, .panel-eliWorkingNotes) table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 0 !important;
+}
+.eli-contact-detail .side :is(.panel-opportunities, .panel-requestsPrimary) td[data-name='name'] a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.eli-contact-detail .eli-contact-completeness ul { margin-bottom: 0; }
+@media (max-width: 991px) {
+    .eli-contact-detail .record-grid:not(.record-grid-wide) { grid-template-columns: minmax(0, 1fr); }
+}
