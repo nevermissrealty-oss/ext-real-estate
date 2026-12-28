@@ -37,6 +37,7 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                 }
                 const pendingAlerts = [...result.tasks, ...result.teamTasks].filter(row => !row.acknowledgement).length;
                 const badge = element(pendingAlerts ? 'a' : 'span', `${pendingAlerts} new task alert${pendingAlerts === 1 ? '' : 's'}`, 'btn btn-default eli-home-alert-badge');
+                badge.classList.toggle('eli-home-alert-badge--pending', pendingAlerts > 0);
                 badge.setAttribute('aria-label', `${pendingAlerts} unacknowledged task alerts`);
                 if (pendingAlerts) badge.href = '#eli-home-task-alerts';
                 badge.onclick = event => {
@@ -73,6 +74,7 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                         const count = route === '#EliWorkspace/match/id=' ?
                             records.reduce((sum, record) => sum + record.total, 0) : records.length;
                         const shortLabel = ['My tasks due', 'Drafts to review', 'New matches', 'Showings today', 'Team overdue'][index];
+                        metric.dataset.status = count ? ['attention', 'review', 'matches', 'showings', 'attention'][index] : 'empty';
                         metric.setAttribute('aria-label', `${label}: ${count}`);
                         metric.append(element('span', shortLabel), element('strong', String(count)));
                         metrics.append(metric);
@@ -98,7 +100,8 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                         }
                         if (record.assignee) row.append(' · ' + record.assignee);
                         if (record.due) {
-                            row.append(` · ${record.overdue ? 'Overdue' : 'Due today'} · ${record.due}`);
+                            row.append(' · ', element('span', record.overdue ? 'Overdue' : 'Due today',
+                                record.overdue ? 'eli-home-due eli-home-due--overdue' : 'eli-home-due'), ` · ${record.due}`);
                             if (record.acknowledgement) {
                                 row.append(element('span', ` · Acknowledged by ${record.acknowledgement.who} · ${record.acknowledgement.when} UTC`));
                             } else {

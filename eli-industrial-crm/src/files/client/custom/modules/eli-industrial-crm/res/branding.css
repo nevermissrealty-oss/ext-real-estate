@@ -217,10 +217,40 @@ body[data-navbar="side"] #navbar .nav-link .short-label {
 #main:has([data-scope="Opportunity"]) .view-mode-switcher-buttons-group [data-name="kanban"]::after { content: " Board"; }
 
 .eli-today-queue { display: grid; gap: 16px; overflow-wrap: anywhere; }
-.eli-today-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.eli-today-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--eli-line);
+    border-radius: var(--eli-radius);
+    background: var(--eli-white);
+}
+.eli-today-heading > div { flex: 1 1 280px; min-width: 0; }
 .eli-today-heading h2 { margin: 2px 0; font-size: 32px; font-weight: 730; letter-spacing: -.035em; }
 .eli-today-heading p { margin: 0; color: var(--eli-slate); }
 .eli-today-heading .eli-eyebrow { color: var(--eli-accent); }
+.eli-today-metrics { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+.eli-today-metrics > a { border-top: 3px solid var(--eli-metric-border, var(--eli-line)); }
+.eli-today-metrics span, .eli-today-metrics strong { color: var(--eli-metric-ink, var(--eli-slate)); }
+.eli-today-metrics strong { font-variant-numeric: tabular-nums; }
+.eli-today-metrics [data-status="attention"] {
+    --eli-metric-border: var(--state-danger-border);
+    --eli-metric-ink: var(--state-danger-text-10);
+}
+.eli-today-metrics [data-status="review"] {
+    --eli-metric-border: var(--state-warning-border);
+    --eli-metric-ink: var(--state-warning-text-10);
+}
+.eli-today-metrics [data-status="matches"] {
+    --eli-metric-border: var(--state-success-border);
+    --eli-metric-ink: var(--state-success-text-10);
+}
+.eli-today-metrics [data-status="showings"] {
+    --eli-metric-border: var(--state-info-border);
+    --eli-metric-ink: var(--state-info-text-10);
+}
 .eli-today-metrics > a:hover { border-color: var(--eli-accent); text-decoration: none; }
 .eli-today-sections { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
 .eli-today-section { min-width: 0; padding: 16px; }
@@ -229,6 +259,17 @@ body[data-navbar="side"] #navbar .nav-link .short-label {
 .eli-today-section p + p { border-top: 1px solid var(--eli-line); }
 .eli-today-section a { font-weight: 600; color: var(--eli-accent); }
 .eli-today-section .btn { margin: 4px 0 0 4px; }
+.eli-home-due, .eli-home-alert-badge--pending {
+    background-color: var(--state-warning-bg);
+    color: var(--state-warning-text-10);
+    font-weight: 650;
+}
+.eli-home-alert-badge--pending { border-color: var(--state-warning-border); }
+.eli-home-due { border-radius: 5px; padding: 2px 6px; }
+.eli-home-due--overdue {
+    background-color: var(--state-danger-bg);
+    color: var(--state-danger-text-10);
+}
 
 @media (max-width: 640px) {
     .eli-record-metrics, .eli-today-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -674,13 +715,20 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
     }
 }
 
-/* Keep both Contact columns inside the native Espo gutters. */
-.eli-contact-detail .record-grid:not(.record-grid-wide) {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+/* Keep the native panel order; give the related-record rail its own track. */
+.eli-contact-detail .record-grid:has(> .left + .side > *) {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 30%);
+    align-items: start;
+    gap: var(--container-padding);
 }
-.eli-contact-detail .record-grid > .side {
+.eli-contact-detail .record-grid > :is(.left, .side) {
     min-width: 0;
     overflow-wrap: anywhere;
+}
+.eli-contact-detail .record-grid > .side > .panel {
+    border-color: var(--eli-line);
+    border-radius: var(--eli-radius);
+    box-shadow: var(--eli-shadow);
 }
 .eli-contact-detail .eli-connected-records .panel-heading {
     display: flex;
@@ -705,5 +753,26 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
 }
 .eli-contact-detail .eli-contact-completeness ul { margin-bottom: 0; }
 @media (max-width: 991px) {
-    .eli-contact-detail .record-grid:not(.record-grid-wide) { grid-template-columns: minmax(0, 1fr); }
+    .eli-contact-detail .record-grid:has(> .left + .side > *) { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 992px) {
+    /* Fractional tracks reserve the modal gutter before sizing the form and assignment rail. */
+    .modal-body .record .edit[data-scope="RealEstateProperty"] > .record-grid:not(.record-grid-wide) {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+}
+
+.eli-opportunity-stages > .btn {
+    min-height: 32px;
+    border-radius: 999px;
+}
+.eli-opportunity-stages > .btn[aria-pressed="true"] {
+    opacity: 1;
+    font-weight: 700;
+    box-shadow: 0 0 0 2px var(--eli-white), 0 0 0 3px var(--eli-accent);
+}
+.eli-opportunity-stages > .btn[aria-pressed="true"]::before {
+    content: "✓" / "";
+    margin-inline-end: 6px;
 }

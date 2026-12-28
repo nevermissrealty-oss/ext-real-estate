@@ -382,10 +382,10 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
                 if (row.name && row.name !== locationLabel) title.append(node('small', locationLabel, 'ei-row-address'));
                 const pricing = node('div', null, 'ei-price');
                 const amount = price(row);
-                pricing.append(node('span', amount, amount === 'Missing Price' ? 'ei-missing' : ''),
+                pricing.append(node('span', amount, amount === 'Missing Price' ? 'ei-amount ei-missing' : 'ei-amount'),
                     node('span', (row.eliOffering === 'Sale' ? 'Sale' :
                         row.eliOffering === 'Lease' ? 'Lease' : row.eliOffering || 'Deal type missing') +
-                        ' — ' + (row.status || 'Status missing')));
+                        ' — ' + (row.status || 'Status missing'), 'ei-deal'));
                 const details = node('a', 'View details', 'ei-row-details');
                 details.href = '#RealEstateProperty/view/' + row.id;
                 pricing.append(details);
