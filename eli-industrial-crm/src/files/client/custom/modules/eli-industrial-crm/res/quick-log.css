@@ -208,6 +208,11 @@
 }
 
 .eli-quick-log .ql-language-link { min-width: 0; }
+.eli-quick-log .ql-link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; }
+.eli-quick-log .ql-link-actions small { font-weight: 600; }
+.eli-quick-log .ql-inline-create { margin-block: .75rem; padding: .75rem; border: 1px solid #cbd5e1; }
+.eli-quick-log .ql-inline-create legend { width: auto; margin: 0; font-size: 1rem; }
+.eli-quick-log .ql-inline-create[hidden] { display: none; }
 
 .eli-quick-log .ql-language-grid:not([hidden]) {
     display: grid;
@@ -237,6 +242,7 @@
     .eli-quick-log .ql-language-grid:not([hidden]) {
         grid-template-columns: minmax(0, 1fr);
     }
+    .eli-quick-log .ql-link-actions small { flex-basis: 100%; }
 }
 
 .eli-quick-log .ql-language-preview > details > .ql-language-grid {

@@ -1,4 +1,5 @@
-define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-related'], SelectRelated => {
+define('eli-industrial-crm:views/connected-properties',
+    ['helpers/record/select-related', 'eli-industrial-crm:views/record-link-actions'], (SelectRelated, linkActions) => {
     const number = new Intl.NumberFormat('en-US');
     const dollars = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
     const rates = {'USD/SF/year': '/SF/yr', 'USD/month': '/mo', 'USD/year': '/yr'};
@@ -94,6 +95,7 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
                 }
                 if (!canEdit || !acl.checkField(scope, propertyLink, 'edit') ||
                     (scope === 'Account' && !acl.checkField('RealEstateProperty', 'account', 'edit'))) return;
+                linkActions(view, body, propertyLink, 'RealEstateProperty', !opportunity);
                 // Opportunity retains its single native Property field and editor.
                 if (opportunity) {
                     if (!model.get('propertyId')) {
@@ -117,12 +119,14 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
             acl.checkField('Opportunity', 'request', 'read') && acl.checkField('RealEstateRequest', 'name', 'read')) {
             const body = document.createElement('div');
             top.append(section('Requirements', body));
+            const summary = document.createElement('div');
+            body.append(summary);
             const id = model.get('requestId');
-            body.textContent = id ? 'Loading requirement…' : 'No requirements connected yet.';
+            summary.textContent = id ? 'Loading requirement…' : 'No requirements connected yet.';
             if (id) {
                 Espo.Ajax.getRequest(`RealEstateRequest/${encodeURIComponent(id)}`, {}, options).then(row => {
-                    body.replaceChildren(openRecord('RealEstateRequest', row.id, row.name));
-                }).catch(() => { body.textContent = 'Requirement is unavailable.'; });
+                    summary.replaceChildren(openRecord('RealEstateRequest', row.id, row.name));
+                }).catch(() => { summary.textContent = 'Requirement is unavailable.'; });
             } else if (canEdit && acl.checkField('Opportunity', 'request', 'edit')) {
                 const connect = document.createElement('a');
                 connect.href = editUrl;
@@ -130,6 +134,7 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
                 connect.textContent = 'Connect a requirement';
                 body.append(' ', connect);
             }
+            linkActions(view, body, 'request', 'RealEstateRequest');
         }
     };
 });

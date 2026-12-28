@@ -55,9 +55,15 @@ final class QuickLog
                 $companies[$company->getId()] = $company->get('name');
             }
         }
-        $matches = [];
+        $matches = $exact = [];
+        $normalized = implode(' ', $terms);
+        $civic = $wholeTokens && $scope === 'RealEstateProperty' ? QuickLogEvidence::civicStreet($query) : null;
         foreach ($this->records->visible($scope, $attributes) as $record) {
             $item = $this->choice($record, $companies[$record->get('accountId') ?? ''] ?? null);
+            $exactMatch = $wholeTokens && ($civic !== null ?
+                $civic === QuickLogEvidence::civicStreet($item['street']) :
+                $normalized === QuickLogEvidence::normalize($item['name'], $scope === 'RealEstateProperty'));
+            if ($civic !== null && !$exactMatch) continue;
             $haystack = $scope === 'RealEstateProperty' ?
                 QuickLogEvidence::normalize($item['name'], true) . ' ' .
                     QuickLogEvidence::normalize($item['street'], true) . ' ' .
@@ -66,7 +72,7 @@ final class QuickLog
             foreach ($terms as $term) {
                 $matchesTerm = $wholeTokens ? preg_match('/(?<![\pL\pN])' . preg_quote($term, '/') . '(?![\pL\pN])/u', $haystack) :
                     str_contains($haystack, $term);
-                if (!$matchesTerm) {
+                if (!$exactMatch && !$matchesTerm) {
                     continue 2;
                 }
             }
@@ -74,11 +80,11 @@ final class QuickLog
                 $area = PropertyArea::summary(array_intersect_key((array) $record->getValueMap(), $areaFields));
                 if ($area !== null) $item['buildingArea'] = $area;
             }
-            $matches[] = $item;
-            if (count($matches) === 20) {
-                break;
-            }
+            if ($exactMatch && count($exact) < 20) $exact[] = $item;
+            if (!$exactMatch && count($matches) < 20) $matches[] = $item;
+            if (!$wholeTokens && count($matches) === 20) break;
         }
+        $matches = array_slice([...$exact, ...$matches], 0, 20);
         if ($scope === 'Contact' && $matches && $this->acl->checkScope('EliQuickActivity', 'read') &&
             $this->acl->checkField('EliQuickActivity', 'loggedOn') && $this->acl->checkField('EliQuickActivity', 'contact')) {
             $items = $this->entities->getRDBRepository('EliQuickActivity')->where(['contactId' => array_column($matches, 'id')])
