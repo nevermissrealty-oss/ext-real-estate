@@ -167,10 +167,12 @@ try {
         const heading = '[title="Click to refresh"]';
         await go(`#${scope}/view/${row.id}`, `${exists(heading)} && document.querySelector(${q(heading)}).innerText.includes(${q(row.name)})`);
         const marker = requests.length;
+        const fetchedRecord = () => requests.slice(marker).some(item =>
+            new URL(item.url).pathname.endsWith(`/${scope}/${row.id}`) && item.status === 200);
         await click(heading);
+        for (let attempt = 0; attempt < 200 && !fetchedRecord(); attempt++) await delay(150);
+        assert.ok(fetchedRecord(), JSON.stringify(requests.slice(marker)));
         await wait(exists('.record-grid'));
-        await delay(1200);
-        assert.ok(requests.slice(marker).some(item => item.url.endsWith(`/${scope}/${row.id}`) && item.status === 200));
         assert.ok(!requests.slice(marker).some(item => item.status >= 400), JSON.stringify(requests.slice(marker)));
         await screenshot(`${scope.toLowerCase()}-heading-refresh-1440`);
     }
