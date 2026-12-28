@@ -9,6 +9,10 @@
             "entity": "RealEstateProperty",
             "required": true
         },
+        "opportunity": {
+            "type": "link",
+            "entity": "Opportunity"
+        },
         "body": {
             "type": "text",
             "required": true
@@ -42,6 +46,11 @@
         "property": {
             "type": "belongsTo",
             "entity": "RealEstateProperty",
+            "foreign": "eliWorkingNotes"
+        },
+        "opportunity": {
+            "type": "belongsTo",
+            "entity": "Opportunity",
             "foreign": "eliWorkingNotes"
         },
         "assignedUser": {

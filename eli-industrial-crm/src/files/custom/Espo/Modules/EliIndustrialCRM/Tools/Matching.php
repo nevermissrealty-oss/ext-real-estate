@@ -33,6 +33,7 @@ final class Matching
         $criteria = (array) $requirement->getValueMap();
         $missing = $this->missingCriteria($criteria);
         $result = ['matches' => [], 'rejected' => [], 'missingCriteria' => $missing,
+            'locationNote' => MatchLocation::parse($criteria['eliTowns'] ?? null)['review'],
             'requirementName' => $this->acl->checkField('RealEstateRequest', 'name') ? $requirement->get('name') : null];
         if ($missing) {
             return $result;
@@ -45,12 +46,40 @@ final class Matching
             if ($area !== null) $match['buildingArea'] = $area;
             $result[$match['eligible'] ? 'matches' : 'rejected'][] = $match;
         }
+        return $this->rank($result);
+    }
+
+    public function findRequirements(string $id): array
+    {
+        $property = $this->records->read('RealEstateProperty', $id);
+        $this->checkFields();
+        $this->records->requireFields('RealEstateRequest', ['name', 'status']);
+        $values = $this->propertyValues($property);
+        $result = ['matches' => [], 'rejected' => [], 'missingCriteria' => [],
+            'propertyName' => $this->acl->checkField('RealEstateProperty', 'name') ? $property->get('name') : null];
+        $today = gmdate('Y-m-d');
+        foreach ($this->records->visible('RealEstateRequest') as $requirement) {
+            // Only terminal requirements are excluded; blank status is still open (Hark item 11).
+            if (in_array($requirement->get('status'), ['Completed', 'Canceled', 'Lost'], true)) continue;
+            $match = $this->matcher->evaluate((array) $requirement->getValueMap(), $values, $today);
+            $match['id'] = $requirement->getId();
+            $match['name'] = $requirement->get('name');
+            $result[$match['eligible'] ? 'matches' : 'rejected'][] = $match;
+        }
+        return $this->rank($result);
+    }
+
+    private function rank(array $result): array
+    {
         usort($result['matches'], $this->matcher->compare(...));
         foreach ($result['matches'] as $index => &$match) {
             $match['rank'] = $index + 1;
         }
         unset($match);
-
+        foreach ($result['rejected'] as &$row) {
+            $row['nearMiss'] = !$row['failed'] && (bool) $row['missing'];
+        }
+        unset($row);
         return $result;
     }
 
@@ -80,7 +109,8 @@ final class Matching
             throw new BadRequest('This property no longer satisfies the requirement.');
         }
         $values = $this->context->opportunity($request, $property);
-        $values['eliStage'] = DealStage::MATCHING;
+        $values['eliStage'] = $values['eliPipeline'] === DealStage::LANDLORD ?
+            DealStage::LANDLORD_NEW : DealStage::MATCHING;
         foreach (['name', 'request', 'property', 'eliPipeline', 'eliStage', 'assignedUser', 'teams',
             ...(isset($values['accountId']) ? ['account'] : []), ...(isset($values['contactId']) ? ['contacts'] : [])] as $field) {
             if (!$this->acl->checkField('Opportunity', $field, 'edit')) throw new Forbidden();

@@ -114,10 +114,25 @@ expect($hasReason($evaluate($countyList, array_replace($edison, ['addressState' 
     'County fallback requires a verified state');
 expect(!$evaluate($countyList, array_replace($edison, ['addressState' => 'NY']))['eligible'], 'Other states cannot use NJ county fallback');
 
-foreach (['', 'Northern NJ area', 'Central Jersey', 'Edison / TBD', 'Edison except Newark', 'Middlesex', 'Somerset',
+foreach (['', 'All'] as $text) {
+    $all = $evaluate(array_replace($cityList, ['eliTowns' => $text]), $bayonne);
+    expect($all['eligible'] && !$hasReason($all, 'warnings', 'Searching all towns'), 'All runs without a location warning');
+}
+foreach (['Northern NJ area', 'Central Jersey', 'Edison / TBD', 'Edison except Newark', 'Middlesex', 'Somerset',
     'Washington Township', 'Monroe Township', 'Edison / Unknown County', 'near Edison'] as $text) {
     $review = $evaluate(array_replace($cityList, ['eliTowns' => $text]), $edison);
-    expect(!$review['eligible'] && $review['missing'], "Blank, regional or ambiguous location needs review: $text");
+    expect($review['eligible'] && $hasReason($review, 'warnings', 'Searching all towns'), "Unparseable location falls back to All: $text");
+}
+foreach ([
+    'Bergen, Passaic, Essex, Morris counties NJ' => ['Bergen', 'Passaic', 'Essex', 'Morris'],
+    'Bergen, Passaic, Essex, Morris, Hudson, Union counties, New Jersey' => ['Bergen', 'Passaic', 'Essex', 'Morris', 'Hudson', 'Union'],
+] as $text => $counties) {
+    $parsed = \Espo\Modules\EliIndustrialCRM\Tools\MatchLocation::parse($text);
+    expect($parsed['counties'] === $counties && $parsed['review'] === null, "Parse every county: $text");
+    foreach ($counties as $county) {
+        expect($evaluate(array_replace($cityList, ['eliTowns' => $text]),
+            array_replace($edison, ['eliCounty' => $county]))['eligible'], "Find properties in $county");
+    }
 }
 
 $leased = array_replace($edison, ['status' => 'Leased']);
@@ -129,3 +144,19 @@ foreach ([$leased, $cheap, $low, $big] as $candidate) {
     expect(!$excluded['eligible'] && $excluded['comparablePrice'] === null, 'Matching county cannot override physical gates or rank cheap rejects');
 }
 echo "Industrial matcher cases passed.\n";
+
+// Every allowed stage pair agrees with the metadata for its own pipeline.
+require_once __DIR__ . '/../src/files/custom/Espo/Modules/EliIndustrialCRM/Tools/DealStage.php';
+$stageClass = \Espo\Modules\EliIndustrialCRM\Tools\DealStage::class;
+foreach ($stageClass::PIPELINES as $pipeline => $stages) {
+    foreach ($stageClass::opportunityStages() as $from) {
+        foreach ($stageClass::opportunityStages() as $to) {
+            $expected = in_array($from, $stages, true) && in_array($to, $stages, true) &&
+                $from !== $to && $from !== $stageClass::WON;
+            expect($stageClass::canMoveOpportunity($pipeline, $from, $to) === $expected,
+                "$pipeline move $from -> $to");
+            expect(in_array($to, $stageClass::opportunityTransitions()[$pipeline][$from] ?? [], true) === $expected,
+                "$pipeline metadata move $from -> $to");
+        }
+    }
+}

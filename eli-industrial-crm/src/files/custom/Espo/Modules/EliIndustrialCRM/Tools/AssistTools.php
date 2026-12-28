@@ -65,7 +65,7 @@ final class AssistTools
         };
         foreach ($tools as $name => [$description, $fields]) {
             if ($name === 'search') {
-                $description .= ' For leads and opportunities, use an exact status: ' . implode(', ', DealStage::STAGES) . '.';
+                $description .= ' For leads and opportunities, use an exact status: ' . implode(', ', DealStage::opportunityStages()) . '.';
             }
             $properties = [];
             foreach ($fields as $field) {
@@ -324,6 +324,23 @@ final class AssistTools
     {
         $question = trim((string) ($input['question'] ?? ''));
         $selected = $input['requirementId'] ?? '';
+        // Hark item 6: natural count phrasings. A named requirement routes to the
+        // matcher (shared nearMiss definition); a town/county routes to a plain
+        // status count filtered on the same town/county fields the matcher reads.
+        if (preg_match('/^how many (?:properties|warehouses|buildings|spaces) are available\s+for\s+(.+?)[?.!]*$/iu', $question, $parts)) {
+            return $this->rankedMatches($parts[1], $selected, 0);
+        }
+        $countPatterns = [
+            '/^how many (?:properties|warehouses|buildings|spaces)(?:\s+do we have)?\s+(?:in|near|around)\s+(.+?)\s+(?:are\s+)?available[?.!]*$/iu',
+            '/^how many available (?:properties|warehouses|buildings|spaces) (?:are there\s+)?(?:in|near|around)\s+(.+?)[?.!]*$/iu',
+            '/^(?:how many|what(?:\'s| is) the (?:count|number) of|count(?: of)?|give me the (?:count|number) of)\s+(?:available\s+)?(?:properties|warehouses|buildings|spaces)(?:\s+(?:are\s+)?available)?(?:\s+(?:in|near|around)\s+(.+?))?[?.!]*$/iu',
+        ];
+        foreach ($countPatterns as $pattern) {
+            if (preg_match($pattern, $question, $parts)) {
+                if ($selected && empty($parts[1])) return $this->rankedMatches('', $selected, 0);
+                return $this->availableCount(trim($parts[1] ?? ''));
+            }
+        }
         if (preg_match('/^how many (?:eligible )?matches (?:does|did) (.+?) (?:have|get)[?.!]*$/iu', $question, $parts) ||
             preg_match('/^how many (?:(?:eligible )?(?:properties|warehouses) (?:match|fit)|(?:eligible )?matches(?: are there)?)(?:\s+(?:for|against))?\s*(.*?)[?.!]*$/iu',
             $question, $parts)) {
@@ -356,6 +373,27 @@ final class AssistTools
         return $this->match(['property' => $parts[1], 'query' => $query], $input, true);
     }
 
+    private function availableCount(string $location): array
+    {
+        $this->records->requireFields('RealEstateProperty', ['status', 'addressCity', 'eliCounty']);
+        $needle = strtolower(trim(preg_replace('/\s+(county|nj|new jersey)$/iu', '', $location)));
+        $count = 0;
+        foreach ($this->records->visible('RealEstateProperty', ['status', 'addressCity', 'eliCounty']) as $property) {
+            if ($property->get('status') !== 'Available') continue;
+            if ($needle !== '') {
+                $town = strtolower(trim((string) $property->get('addressCity')));
+                $county = strtolower(trim(preg_replace('/\s+county$/iu', '', (string) $property->get('eliCounty'))));
+                if ($town !== $needle && $county !== $needle) continue;
+            }
+            ++$count;
+        }
+        $where = $location === '' ? '' : " in $location";
+        return ['kind' => 'availablePropertyCount', 'total' => $count,
+            'message' => "$count properties are available$where. This counts properties you can see with CRM status Available"
+                . ($location === '' ? '; no requirement or location filter was applied.'
+                    : ", filtered to town/county matching \"$location\"; no requirement filter was applied.")];
+    }
+
     private function rankedMatches(string $query, mixed $selected, int $limit): array
     {
         $answer = $this->match(['query' => $query], ['requirementId' => $selected], false);
@@ -369,8 +407,7 @@ final class AssistTools
         $answer['countOnly'] = $limit === 0;
         $answer['matches'] = array_slice($answer['matches'], 0, $limit);
         $answer['missingSpecCount'] = count(array_filter($answer['rejected'], static fn (array $row) => $row['missing']));
-        $near = array_values(array_filter($answer['rejected'], static fn (array $row) =>
-            count($row['missing']) + count($row['failed']) === 1 && $row['passed']));
+        $near = array_filter($answer['rejected'], static fn (array $row) => $row['nearMiss']);
         $answer['nearMissCount'] = count($near);
         if (!$answer['total'] && !$answer['missingCriteria'] && $answer['rejected']) {
             $rejected = $answer['rejected'];
@@ -433,7 +470,8 @@ final class AssistTools
         $result = [];
         foreach (isset($args['scope']) ? [$args['scope']] : array_keys(self::SCOPES) as $scope) {
             $statusField = in_array($scope, ['lead', 'opportunity'], true) ? 'eliStage' : 'status';
-            if ($statusField === 'eliStage' && isset($args['status']) && !in_array($args['status'], DealStage::STAGES, true)) continue;
+            $stages = $scope === 'opportunity' ? DealStage::opportunityStages() : DealStage::STAGES;
+            if ($statusField === 'eliStage' && isset($args['status']) && !in_array($args['status'], $stages, true)) continue;
             foreach ($this->find($scope, $query) as $row) {
                 foreach (['status' => $statusField, 'dealType' => 'eliOffering', 'propertyType' => 'type',
                     'minDocks' => 'eliDocks', 'minSf' => 'eliAvailableSf', 'minHeight' => 'eliClearHeight',

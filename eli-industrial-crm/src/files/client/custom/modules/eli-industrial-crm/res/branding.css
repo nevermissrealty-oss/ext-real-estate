@@ -659,3 +659,17 @@ body[data-navbar="side"] #navbar.eli-sidebar .navbar ul.tabs li.tab-divider::bef
     overflow-wrap: normal;
     text-overflow: ellipsis;
 }
+.eli-connected-records {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+    margin-bottom: 1rem;
+    overflow-wrap: anywhere;
+}
+.eli-connected-records > .panel { margin: 0; min-width: 0; }
+.eli-connected-records ul { padding-inline-start: 1.25rem; }
+@media (min-width: 768px) {
+    .eli-connected-records:has(> .panel + .panel) {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+}

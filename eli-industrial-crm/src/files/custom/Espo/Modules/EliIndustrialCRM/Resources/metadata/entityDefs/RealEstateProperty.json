@@ -47,10 +47,11 @@
                 "",
                 "Sale",
                 "Lease",
-                "Both"
+                "Both",
+                "Unknown"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views/fields/nullable-enum"
+            "view": "eli-industrial-crm:views/fields/deal-type"
         },
         "eliAvailableSf": {
             "type": "int",

@@ -21,14 +21,15 @@ foreach (['Account' => 'emailAddress', 'RealEstateRequest' => 'eliTowns'] as $sc
     $test(in_array($field, array_column($read("layouts/$scope/listSmall"), 'name'), true), "$scope mobile list");
     $test($read('metadata/app/layouts')[$scope]['listSmall']['module'] === 'EliIndustrialCRM', "$scope mobile layout source");
 }
-foreach (['detail', 'detailSmall'] as $layout) {
-    $panels = $read("layouts/Opportunity/$layout");
-    foreach ($panels as $panel) {
+foreach (['detail' => [], 'detailSmall' => ['assignedUser']] as $layout => $expected) {
+    $assignment = [];
+    foreach ($read("layouts/Opportunity/$layout") as $panel) {
         foreach ($panel['rows'] as $row) {
             foreach ($row as $cell) {
-                $test(!in_array($cell['name'] ?? null, ['assignedUser', 'teams'], true), "Opportunity $layout duplicates assignment");
+                if (in_array($cell['name'] ?? null, ['assignedUser', 'teams'], true)) $assignment[] = $cell['name'];
             }
         }
     }
+    $test($assignment === $expected, "Opportunity $layout has the expected assignment controls");
 }
 echo "PASS: terminology, mobile lists and Opportunity assignment layouts.\n";

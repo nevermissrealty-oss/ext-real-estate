@@ -14,8 +14,8 @@ final class RequireCreateFields implements CreateHook
     public function process(Entity $entity, CreateParams $params): void
     {
         [$name, $dealType, $allowed] = match ($entity->getEntityType()) {
-            'RealEstateProperty' => ['name', 'eliOffering', ['Sale', 'Lease', 'Both']],
-            'RealEstateRequest' => ['name', 'eliTransaction', ['Buy', 'Lease']],
+            'RealEstateProperty' => ['name', 'eliOffering', ['Sale', 'Lease', 'Both', 'Unknown']],
+            'RealEstateRequest' => ['name', 'eliTransaction', ['Buy', 'Lease', 'Unknown']],
             'Account' => ['name', null, []],
             'Contact' => ['lastName', null, []],
         };
@@ -25,9 +25,12 @@ final class RequireCreateFields implements CreateHook
         if ($dealType && !in_array($entity->get($dealType), $allowed, true)) {
             throw new BadRequest('Choose a deal type.');
         }
-        if ($entity->getEntityType() === 'RealEstateRequest' && !$entity->get('type')) {
-            // Native forms use the companion Deal Type field. Supply the stock enum for its validator.
-            $entity->set('type', $entity->get('eliTransaction') === 'Buy' ? 'Sale' : 'Rent');
+        if ($entity->getEntityType() === 'RealEstateRequest') {
+            $entity->set('type', match ($entity->get('eliTransaction')) {
+                'Buy' => 'Sale',
+                'Lease' => 'Rent',
+                default => 'Unknown',
+            });
         }
     }
 }

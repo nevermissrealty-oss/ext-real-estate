@@ -1,4 +1,7 @@
 {
+    "recordViews": {
+        "detail": "eli-industrial-crm:views\/company-detail"
+    },
     "relationshipPanels": {
         "opportunities": {
             "createHandler": "eli-industrial-crm:handlers\/create-context"

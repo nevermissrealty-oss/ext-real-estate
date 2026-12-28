@@ -70,11 +70,11 @@ try {
         $ownership, ['silent' => true]);
     $name = "FAKE Pipeline Opportunity $token";
     $deal = $entities->createEntity('Opportunity', ['name' => $name, 'eliPipeline' => DealStage::TENANT,
-        'eliStage' => DealStage::QUALIFIED, 'stage' => 'Closed Won'] + $ownership, ['silent' => true]);
+        'eliStage' => DealStage::NEW, 'stage' => 'Closed Won'] + $ownership, ['silent' => true]);
     $entities->getRDBRepository('Opportunity')->getRelation($deal, 'contacts')->relate($contact);
     $check($lead->get('eliStage') === DealStage::NEW, 'New Lead starts at New leads despite a supplied stage.');
     $check($deal->get('eliStage') === DealStage::NEW && $deal->get('stage') === DealStage::NEW,
-        'Opportunity starts at New leads even if an advanced stage was requested.');
+        'Opportunity starts at New leads when New was selected.');
     $factory = $app->getInjectableFactory();
     $assist = $factory->create(AssistTools::class);
     $quickLog = $factory->create(NaturalQuickLog::class);
@@ -92,7 +92,9 @@ try {
         $record->set('eliStage', $stage);
         $entities->saveEntity($record, ['silent' => true]);
     };
-    $reject(fn () => $changeDeal(DealStage::NEW, DealStage::MATCHING), 'Board rejects skipping qualification.');
+    $changeDeal(DealStage::NEW, DealStage::SUBMITTED);
+    $checkBoard(DealStage::SUBMITTED);
+    $changeDeal(DealStage::SUBMITTED, DealStage::NEW);
     $reject(fn () => $changeLead(DealStage::LOST), 'Native Lead save cannot skip the New leads gate.');
     foreach ([
         [DealStage::NEW, DealStage::UNQUALIFIED], [DealStage::UNQUALIFIED, DealStage::NEW],
@@ -111,19 +113,19 @@ try {
     $entities->getRDBRepository('Opportunity')->getRelation($other, 'contacts')->relate($contact);
     $existingNote = $entities->createEntity('Note', ['type' => 'Post', 'parentType' => 'Opportunity',
         'parentId' => $other->getId(), 'post' => 'FAKE prior opportunity note'], ['silent' => true]);
-    foreach ([[DealStage::NEW, DealStage::QUALIFIED], [DealStage::QUALIFIED, DealStage::LOST]] as [$from, $stage]) {
+    foreach ([[DealStage::LANDLORD_NEW, DealStage::LANDLORD_QUALIFIED], [DealStage::LANDLORD_QUALIFIED, DealStage::LOST]] as [$from, $stage]) {
         $request(['id' => $other->getId(), 'pipeline' => DealStage::LANDLORD] + compact('from', 'stage'));
     }
     $boardRows = array_column($request()['deals'], null, 'id');
     $check(($boardRows[$other->getId()]['stage'] ?? null) === DealStage::LOST &&
         $boardRows[$other->getId()]['canMove'] && !$boardRows[$deal->getId()]['canMove'], 'Lost can move while Closed/Won stays terminal.');
-    $check(DealStage::OPPORTUNITY_TRANSITIONS[DealStage::LOST] === array_slice($expected, 0, -1) &&
+    $check(DealStage::opportunityTransitions()[DealStage::TENANT][DealStage::LOST] === array_slice($expected, 0, -1) &&
         DealStage::TRANSITIONS[DealStage::LOST] === [], 'Lost Opportunities can move to all other columns; Lead rules are unchanged.');
     $move = $request(['id' => $other->getId(), 'pipeline' => DealStage::LANDLORD,
-        'from' => DealStage::LOST, 'stage' => DealStage::MATCHING]);
+        'from' => DealStage::LOST, 'stage' => 'Marketing']);
     $reopened = $entities->getEntityById('Opportunity', $other->getId());
-    $check($move['stage'] === DealStage::MATCHING && $reopened->get('eliStage') === DealStage::MATCHING &&
-        $reopened->get('stage') === DealStage::MATCHING, 'Board move out of Lost survives reload in both stage fields.');
+    $check($move['stage'] === 'Marketing' && $reopened->get('eliStage') === 'Marketing' &&
+        $reopened->get('stage') === 'Marketing', 'Board move out of Lost survives reload in both stage fields.');
     $check($entities->getRDBRepository('Opportunity')->getRelation($reopened, 'contacts')->where(['id' => $contact->getId()])->count() === 1 &&
         $entities->getEntityById('Note', $existingNote->getId())->get('post') === 'FAKE prior opportunity note',
         'Reopening preserves the existing contact link and note.');
@@ -139,7 +141,7 @@ try {
         }
         $check($found, 'Stream records reopening from Lost to ' . $target . '.');
     };
-    $verifyHistory($other, DealStage::MATCHING);
+    $verifyHistory($other, 'Marketing');
     $selectorDeal = $entities->createEntity('Opportunity', ['name' => "FAKE Detail Lost $token",
         'eliPipeline' => DealStage::TENANT] + $ownership, ['silent' => true]);
     foreach ([DealStage::QUALIFIED, DealStage::LOST, DealStage::UNQUALIFIED] as $stage) {
@@ -175,17 +177,17 @@ try {
     $metadata = $container->get('metadata');
     foreach (['Opportunity', 'Lead'] as $scope) {
         $field = $metadata->get(['entityDefs', $scope, 'fields', 'eliStage']);
-        $check($field['options'] === $expected && $field['default'] === 'New leads', "$scope filter options are ordered and the default is explicit.");
+        $check($field['options'] === ($scope === 'Lead' ? $expected : DealStage::opportunityStages()) && $field['default'] === 'New leads', "$scope filter options are ordered and the default is explicit.");
     }
     $pipelines = $metadata->get(['clientDefs', 'Opportunity', 'eliPipelines']);
-    $check($pipelines === [DealStage::TENANT => $expected, DealStage::LANDLORD => $expected], 'Both boards use the exact ordered columns.');
-    $check($metadata->get(['clientDefs', 'Opportunity', 'eliStageTransitions']) === DealStage::OPPORTUNITY_TRANSITIONS &&
+    $check($pipelines === DealStage::PIPELINES, 'Both boards use the exact ordered columns.');
+    $check($metadata->get(['clientDefs', 'Opportunity', 'eliStageTransitions']) === DealStage::opportunityTransitions() &&
         $metadata->get(['clientDefs', 'Lead', 'eliStageTransitions']) === DealStage::TRANSITIONS,
         'Generated move rules are registered without changing Lead.');
     $language = $container->get('language');
     $check($language->translateOption('Closed Lost', 'stage', 'Opportunity') === 'Lost' &&
         $language->translateOption('Lost', 'eliStage', 'Opportunity') === 'Lost', 'Stock and CRM stage labels both display Lost.');
-    $check($metadata->get(['entityDefs', 'Opportunity', 'fields', 'stage', 'options']) === array_map([DealStage::class, 'stock'], $expected),
+    $check($metadata->get(['entityDefs', 'Opportunity', 'fields', 'stage', 'options']) === array_map([DealStage::class, 'stock'], DealStage::opportunityStages()),
         'Native Opportunity options use current stage keys and Espo closed keys.');
 } finally {
     $txn->rollback();

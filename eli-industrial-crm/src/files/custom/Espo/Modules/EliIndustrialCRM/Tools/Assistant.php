@@ -69,6 +69,7 @@ final class Assistant
             };
         }
         return ['kind' => $kind, 'verdict' => $verdict, 'total' => count($result['matches']),
+            'locationNote' => $result['locationNote'] ?? null,
             'matches' => $result['matches'],
             'rejected' => $result['rejected'], 'missingCriteria' => $result['missingCriteria']];
     }

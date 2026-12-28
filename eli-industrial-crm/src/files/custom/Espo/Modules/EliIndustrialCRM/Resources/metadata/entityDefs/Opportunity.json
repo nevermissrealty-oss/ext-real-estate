@@ -21,19 +21,19 @@
                 "Properties submitted",
                 "Property tour completed",
                 "Listing agreement",
-                "Closed/Won",
-                "Lost"
+                "Closed\/Won",
+                "Lost",
+                "New lead",
+                "Qualified",
+                "Listing pitch",
+                "Marketing",
+                "Offers",
+                "Negotiation"
             ],
-            "required": true,
-            "view": "eli-industrial-crm:views/fields/pipeline-stage",
+            "default": "New leads",
+            "view": "eli-industrial-crm:views\/fields\/pipeline-stage",
             "inlineEditDisabled": true,
-            "default": "New leads"
-        },
-        "eliStagePipeline": {
-            "type": "varchar",
-            "maxLength": 255,
-            "notStorable": true,
-            "utility": true
+            "audited": true
         },
         "eliListing": {
             "type": "link",
@@ -43,13 +43,13 @@
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views/fields/nullable-float"
+            "view": "eli-industrial-crm:views\/fields\/nullable-float"
         },
         "eliCommissionRate": {
             "type": "float",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views/fields/nullable-float"
+            "view": "eli-industrial-crm:views\/fields\/nullable-float"
         },
         "eliCommissionBasis": {
             "type": "varchar",
@@ -66,13 +66,13 @@
         "eliNextStep": {
             "type": "varchar",
             "maxLength": 255,
-            "view": "eli-industrial-crm:views/fields/deal-next-step"
+            "view": "eli-industrial-crm:views\/fields\/deal-next-step"
         },
         "name": {
             "required": true
         },
         "amount": {
-            "view": "eli-industrial-crm:views/fields/opportunity-amount",
+            "view": "eli-industrial-crm:views\/fields\/opportunity-amount",
             "required": false
         },
         "stage": {
@@ -85,7 +85,13 @@
                 "Property tour completed",
                 "Listing agreement",
                 "Closed Won",
-                "Closed Lost"
+                "Closed Lost",
+                "New lead",
+                "Qualified",
+                "Listing pitch",
+                "Marketing",
+                "Offers",
+                "Negotiation"
             ],
             "default": "New leads",
             "layoutFiltersDisabled": true,
@@ -115,6 +121,11 @@
         "eliQuickActivities": {
             "type": "hasMany",
             "entity": "EliQuickActivity",
+            "foreign": "opportunity"
+        },
+        "eliWorkingNotes": {
+            "type": "hasMany",
+            "entity": "EliNote",
             "foreign": "opportunity"
         }
     }

@@ -59,6 +59,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                         const panel = this.el.querySelector(`[data-eli-section="${name}"]`);
                         if (!panel) { Espo.Ui.error(`${name} is not available for this record.`); return; }
                         panel.dataset.eliUserToggled = '1';
+                        (this.propertySectionState ??= new Map()).set(name, true);
                         this.setSectionOpen(panel, true);
                         panel.scrollIntoView({behavior: 'smooth', block: 'start'});
                     });
@@ -97,13 +98,17 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                 toggle.type = 'button'; toggle.className = 'eli-section-toggle';
                 toggle.addEventListener('click', () => {
                     panel.dataset.eliUserToggled = '1';
+                    (this.propertySectionState ??= new Map()).set(name, body.hidden);
                     this.setSectionOpen(panel, body.hidden);
                 });
                 heading.prepend(toggle);
-                this.setSectionOpen(panel, !folded.has(name));
+                if (this.propertySectionState?.has(name)) panel.dataset.eliUserToggled = '1';
+                this.setSectionOpen(panel, this.propertySectionState?.get(name) ?? !folded.has(name));
                 if (['Overview', 'People', 'Specs', 'Pricing', 'Map', 'Record Info'].includes(name)) {
                     const blank = [...body.querySelectorAll('.cell[data-name]')].filter(cell => {
                         if (['eliBuildingSf', 'officeSf', 'warehouseSf'].includes(cell.dataset.name)) return false;
+                        if (cell.dataset.name === 'address' && ['addressStreet', 'addressCity', 'addressState', 'addressPostalCode', 'addressCountry']
+                            .some(part => this.model.get(part))) return false;
                         const value = this.model.get(cell.dataset.name);
                         return value == null || value === '' || (Array.isArray(value) && !value.length);
                     });
@@ -127,10 +132,19 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
             area.textContent = 'Loading linked people…';
             body.prepend(area);
             try {
-                const result = await Espo.Ajax.getRequest(`RealEstateProperty/${this.model.id}/contacts`,
-                    {select: 'name,title,phoneNumber', maxSize: 200});
+                if (!this.getAcl().checkScope('Contact', 'read') || !this.getAcl().checkField('Contact', 'name')) {
+                    area.textContent = 'Contacts are not available.';
+                    return;
+                }
+                const [direct, related] = await Promise.all([
+                    this.getAcl().checkField('RealEstateProperty', 'contacts') ?
+                        Espo.Ajax.getRequest(`RealEstateProperty/${this.model.id}/contacts`, {select: 'name,title,phoneNumber', maxSize: 200}) :
+                        {list: []},
+                    Espo.Ajax.getRequest('EliWorkspace/property-people', {id: this.model.id}),
+                ]);
+                const contacts = new Map([...related, ...direct.list].map(contact => [contact.id, contact]));
                 area.replaceChildren();
-                if (!result.list.length) {
+                if (!contacts.size) {
                     area.append(document.createTextNode('No contacts linked. '));
                     if (this.getAcl().checkModel(this.model, 'edit')) {
                         const link = document.createElement('a');
@@ -138,7 +152,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                         link.textContent = 'Link a contact'; area.append(link);
                     }
                 }
-                for (const contact of result.list) {
+                for (const contact of contacts.values()) {
                     const row = document.createElement('p');
                     const link = document.createElement('a'); link.href = `#Contact/view/${contact.id}`;
                     link.textContent = contact.name || 'Unnamed contact';

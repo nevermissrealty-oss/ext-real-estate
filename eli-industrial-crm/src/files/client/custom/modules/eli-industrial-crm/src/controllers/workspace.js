@@ -20,6 +20,10 @@ define('eli-industrial-crm:controllers/workspace', ['controller'], Controller =>
             this.showWorkspace('matcher', options.id);
         }
 
+        actionMatchProperty(options) {
+            this.showWorkspace('propertyMatcher', options.id);
+        }
+
         actionShowing(options) {
             this.showWorkspace('showing', options.id, options.start, options.source);
         }

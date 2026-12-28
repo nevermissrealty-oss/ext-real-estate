@@ -13,10 +13,11 @@
             "options": [
                 "",
                 "Buy",
-                "Lease"
+                "Lease",
+                "Unknown"
             ],
             "default": null,
-            "view": "eli-industrial-crm:views\/fields\/nullable-enum"
+            "view": "eli-industrial-crm:views\/fields\/deal-type"
         },
         "eliCompany": {
             "type": "link",
@@ -37,7 +38,8 @@
         },
         "eliTowns": {
             "type": "varchar",
-            "maxLength": 255
+            "maxLength": 255,
+            "default": "All"
         },
         "eliClearHeight": {
             "type": "float",
@@ -165,7 +167,12 @@
             "view": "eli-industrial-crm:views\/fields\/requirement-contact"
         },
         "type": {
-            "default": null
+            "default": null,
+            "options": [
+                "Rent",
+                "Sale",
+                "Unknown"
+            ]
         },
         "propertyType": {
             "default": "Warehouse"
@@ -180,6 +187,11 @@
             "type": "belongsTo",
             "entity": "Account",
             "foreign": "eliRequirements"
+        },
+        "eliShowings": {
+            "type": "hasMany",
+            "entity": "Meeting",
+            "foreign": "eliRequirement"
         },
         "eliQuickActivities": {
             "type": "hasMany",

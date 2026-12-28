@@ -265,7 +265,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             let statusLabel, statusChoice;
             if (!saved) {
                 if (facts.change === 'status') {
-                    const change = effect('Change Property status', true);
+                    const change = effect('Change Property status', false);
                     statusLabel = el('p', 'Select a Property to check its current status.');
                     change.fields.append(statusLabel);
                     statusChoice = field(change.fields, 'New status', '', options(['Leased', 'Off Market'], 'Choose a status'));

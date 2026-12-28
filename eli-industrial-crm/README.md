@@ -257,15 +257,17 @@ been verified.
 ### Opportunity pipelines
 
 Open **Opportunities** for the Tenant & Buyer Representation and Landlord & Seller
-Representation boards. Every new Opportunity and Lead starts at **New leads**.
-From New leads, move back to **Unqualified Leads** or forward to **Qualified Leads**.
-Unqualified Leads can return to New leads. From Qualified Leads, the forward path
-is **Property matching → Properties submitted → Property tour completed → Listing
-agreement → Closed/Won**. Qualified and later open stages can also move to
-**Lost**. Lead record status still tracks the native conversion lifecycle.
+Representation boards. New opportunities offer every stage for their selected
+pipeline. Any opportunity can move between stages in its pipeline until it
+reaches **Closed/Won**. **Lost** can be reopened. Leads retain their sequential
+stage rules and native conversion lifecycle.
 
-Install and upgrade leave existing Opportunity stages unchanged. Only records
-outside the current board configuration appear in **Needs review**.
+The landlord board runs **New lead → Qualified → Listing pitch → Listing agreement
+→ Marketing → Offers → Negotiation → Closed/Won → Lost**. Tenant stages retain
+their existing keys and order. A separate journaled SQL migration under
+`tools/migrations` maps historical landlord stages. Run it under a write freeze
+after verifying the backup. Review any rows reported after the forward migration
+and preserve the journal for exact rollback.
 
 Run `php tests/saturday-stages-fixture.php /path/to/disposable/fixture` with
 `ELI_PRIVATE_FIXTURE=1` to verify stage moves and preservation of existing

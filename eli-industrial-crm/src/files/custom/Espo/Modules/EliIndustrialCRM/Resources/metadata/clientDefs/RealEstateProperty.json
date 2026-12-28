@@ -60,14 +60,26 @@
     },
     "streamPanelView": "eli-industrial-crm:views\/linked-note-stream",
     "dynamicHandler": null,
+    "bottomPanels": {
+        "detail": []
+    },
     "dynamicLogic": {
-        "panels": {
-            "matchingRequests": {
-                "visible": {
+        "fields": {
+            "eliOffering": {
+                "required": {
                     "conditionGroup": [
                         {
-                            "type": "isTrue",
-                            "attribute": "eliShowLegacyMatches"
+                            "type": "or",
+                            "value": [
+                                {
+                                    "type": "isEmpty",
+                                    "attribute": "createdAt"
+                                },
+                                {
+                                    "type": "isNotEmpty",
+                                    "attribute": "eliOffering"
+                                }
+                            ]
                         }
                     ]
                 }
