@@ -122,13 +122,17 @@ function facts(page) {
 
 export function parseCandidate(page, source, expected) {
     const items = structured(page);
-    const structuredMatches = items.map(item => ({item, address: {street: item.address.streetAddress,
+    const entries = items.map(item => ({item, address: {street: item.address.streetAddress,
         town: item.address.addressLocality, state: item.address.addressRegion, zip: String(item.address.postalCode ?? '').slice(0, 5)}}))
-        .filter(entry => sameAddress(entry.address, expected));
+        .filter(entry => typeof entry.address.street === 'string' && /^\d/.test(entry.address.street.trim()));
+    const structuredMatches = entries.filter(entry => sameAddress(entry.address, expected));
     const headings = [page.querySelector('meta[property="og:title"]')?.content, page.querySelector('title')?.textContent,
         ...[...page.querySelectorAll('h1, h2, [itemprop=address]')].slice(0, 18).map(node => node.textContent)];
-    const exact = structuredMatches[0]?.address || headings.map(text => addressText((text || '').split('|')[0].trim()))
-        .find(item => item && sameAddress(item, expected));
+    const headingAddresses = headings.map(text => addressText((text || '').split('|')[0].trim())).filter(Boolean);
+    // Page-level specs cannot safely be assigned when the page identifies multiple properties.
+    if (entries.some(entry => !sameAddress(entry.address, expected)) ||
+        headingAddresses.some(address => !sameAddress(address, expected))) return null;
+    const exact = structuredMatches[0]?.address || headingAddresses[0];
     if (!exact) return null;
     const provider = new URL(source).hostname.replace(/^www\./, '');
     const read = facts(page);
@@ -220,6 +224,22 @@ function publicLink(href, base) {
     }
 }
 
+function advertisedSearches(page, base, address) {
+    const query = [address.street, address.town, address.state, address.zip].filter(Boolean).join(' ');
+    const urls = [];
+    for (const form of page.querySelectorAll('form[role="search"], form[action*="search"]')) {
+        if ((form.getAttribute('method') || 'get').toLowerCase() !== 'get') continue;
+        const action = form.getAttribute('action') || base;
+        const url = publicLink(action, base);
+        const input = form.querySelector('input[type="search"][name], input[name="address"], input[name="q"], input[name="s"]');
+        const name = input?.getAttribute('name');
+        if (!url || !name || !/^[\w-]+$/.test(name)) continue;
+        url.searchParams.set(name, query);
+        urls.push(url.href);
+    }
+    return urls;
+}
+
 const wait = (ms, signal) => new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
     const cancel = () => { clearTimeout(timer); reject(signal.reason); };
@@ -292,7 +312,7 @@ export async function lookupAll(address, signal, {load = documentAt, pause = wai
                     }
                     return {status: signal.aborted ? 'cancelled' : 'match', candidate: {...facts, photos}, outcomes};
                 }
-                const discovered = [];
+                const discovered = advertisedSearches(page, url, address).filter(target => !seen.has(target));
                 for (const link of page.querySelectorAll('a[href]')) {
                     const target = publicLink(link.getAttribute('href'), url);
                     if (!target || seen.has(target.href) || queue.includes(target.href)) continue;
