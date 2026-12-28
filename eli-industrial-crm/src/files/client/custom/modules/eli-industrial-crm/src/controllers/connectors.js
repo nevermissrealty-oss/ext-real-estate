@@ -11,6 +11,10 @@ define('eli-industrial-crm:controllers/connectors', ['controller'], Controller =
             this.main('eli-industrial-crm:views/intake-settings', {}, view => view.render());
         }
 
+        actionEmail(options) {
+            this.main('eli-industrial-crm:views/record-email', {scope: options?.scope, id: options?.id}, view => view.render());
+        }
+
         actionLoopnet(options) {
             this.main('eli-industrial-crm:views/loopnet', {propertyId: options?.id, openRefresh: options?.refresh === '1'}, view => view.render());
         }

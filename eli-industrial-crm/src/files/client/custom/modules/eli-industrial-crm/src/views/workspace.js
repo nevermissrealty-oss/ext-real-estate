@@ -1730,16 +1730,25 @@ define('eli-industrial-crm:views/workspace', ['view', 'moment', 'eli-industrial-
                 card.prepend(meta);
                 if (draft.recipient) card.append(element('p', `To: ${draft.recipient}`));
                 card.append(element('p', `${draft.sourceLabel || 'Inquiry'}: ${draft.inquiry}`));
+                if (draft.recordMail) {
+                    const files = draft.recordMail.attachments;
+                    if (files.length) card.append(element('p', 'Attachments: ' + files.join(', ')));
+                    const timeline = element('a', 'Open record email timeline', 'btn btn-default');
+                    timeline.href = '#EliConnectors/email/scope=' + encodeURIComponent(draft.recordMail.scope) +
+                        '&id=' + encodeURIComponent(draft.recordMail.id);
+                    card.append(timeline);
+                    if (draft.recordMail.simulated) card.append(element('p', 'Simulated delivery only. No email was sent.'));
+                }
                 const subject = this.field(card, 'Subject');
                 subject.value = draft.subject;
-                subject.readOnly = !summary.approver;
+                subject.readOnly = !summary.approver || !!draft.recordMail?.simulated;
                 const body = this.field(card, 'Draft', 'textarea');
                 body.value = draft.body;
                 body.rows = 5;
-                body.readOnly = !summary.approver;
+                body.readOnly = !summary.approver || !!draft.recordMail?.simulated;
                 const actions = element('div', null, 'eli-actions');
                 for (const [label, decision] of [['Save edit', 'Edit'], ['Reject', 'Reject'], ['Approve dry run', 'Approve']]) {
-                    if (!summary.approver) break;
+                    if (!summary.approver || draft.recordMail?.simulated) break;
                     if (decision !== 'Edit' && draft.status !== 'Pending review') continue;
                     actions.append(this.button(label, async () => {
                         if (decision !== 'Edit' && (subject.value !== draft.subject || body.value !== draft.body)) {

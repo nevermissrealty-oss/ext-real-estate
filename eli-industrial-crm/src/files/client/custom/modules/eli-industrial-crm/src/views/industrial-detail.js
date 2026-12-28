@@ -1,5 +1,5 @@
 define('eli-industrial-crm:views/industrial-detail',
-    ['views/record/detail', 'eli-industrial-crm:views/record-showings'], (Detail, showings) => {
+    ['views/record/detail', 'eli-industrial-crm:views/record-showings', 'eli-industrial-crm:views/record-email-link'], (Detail, showings, emailLink) => {
     const numbers = new Intl.NumberFormat('en-US');
     const dollars = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
 
@@ -28,6 +28,7 @@ define('eli-industrial-crm:views/industrial-detail',
                 }).catch(() => {});
             }
             this.renderMetrics();
+            if (this.model.entityType === 'RealEstateProperty') emailLink(this);
             this.missingObserver?.disconnect();
             if (this.model.entityType === 'RealEstateProperty') {
                 const grid = this.el?.querySelector('.record-grid');
