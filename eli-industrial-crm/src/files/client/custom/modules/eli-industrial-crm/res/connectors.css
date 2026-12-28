@@ -153,3 +153,15 @@
     .eli-automations .automation-row { grid-template-columns: minmax(0, 1fr); }
     .eli-automations .automation-row > button { justify-self: start; }
 }
+.eli-record-email-shortcut { margin: 0 0 14px; }
+.eli-record-email [role='status']:empty { display: none; }
+.eli-record-email .eli-mail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.eli-record-email .eli-mail-grid > section { min-width: 0; }
+.eli-record-email label { display: block; margin: 0 0 12px; }
+.eli-record-email .btn { min-height: 44px; margin: 4px 6px 4px 0; white-space: normal; }
+.eli-mail-entry { padding: 10px 0; border-top: 1px solid var(--panel-default-border, #d8dee5); overflow-wrap: anywhere; }
+.eli-mail-thread { margin-top: 12px; }
+.eli-mail-body { white-space: pre-wrap; }
+@media (max-width: 900px) {
+    .eli-record-email .eli-mail-grid { grid-template-columns: minmax(0, 1fr); }
+}

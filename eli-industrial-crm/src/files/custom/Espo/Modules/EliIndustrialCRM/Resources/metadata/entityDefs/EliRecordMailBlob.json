@@ -1,0 +1,53 @@
+{
+    "fields": {
+        "draft": {
+            "type": "link",
+            "entity": "EliApprovalDraft"
+        },
+        "fileKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "content": {
+            "type": "text",
+            "dbType": "mediumtext"
+        },
+        "name": {
+            "type": "varchar",
+            "required": true
+        },
+        "assignedUser": {
+            "type": "link",
+            "entity": "User",
+            "required": true
+        },
+        "teams": {
+            "type": "linkMultiple",
+            "required": true
+        }
+    },
+    "links": {
+        "teams": {
+            "type": "hasMany",
+            "entity": "Team",
+            "relationName": "entityTeam",
+            "layoutRelationshipsDisabled": true
+        },
+        "draft": {
+            "type": "belongsTo",
+            "entity": "EliApprovalDraft"
+        },
+        "assignedUser": {
+            "type": "belongsTo",
+            "entity": "User"
+        }
+    },
+    "indexes": {
+        "eliUnique": {
+            "columns": [
+                "fileKey"
+            ],
+            "unique": true
+        }
+    }
+}

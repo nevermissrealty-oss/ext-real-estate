@@ -19,6 +19,13 @@
         "connectorReference": {
             "type": "text"
         },
+        "connectorMailKey": {
+            "type": "varchar",
+            "maxLength": 255
+        },
+        "connectorMailAt": {
+            "type": "datetime"
+        },
         "run": {
             "type": "link",
             "entity": "EliWorkflowRun"
@@ -57,7 +64,7 @@
             "type": "int",
             "min": 0,
             "notNull": false,
-            "view": "eli-industrial-crm:views\/fields\/nullable-int"
+            "view": "eli-industrial-crm:views/fields/nullable-int"
         },
         "decisionBy": {
             "type": "link",
@@ -126,6 +133,12 @@
         "eliLeaseUnique": {
             "columns": [
                 "leaseId"
+            ],
+            "unique": true
+        },
+        "eliRecordMailKey": {
+            "columns": [
+                "connectorMailKey"
             ],
             "unique": true
         }

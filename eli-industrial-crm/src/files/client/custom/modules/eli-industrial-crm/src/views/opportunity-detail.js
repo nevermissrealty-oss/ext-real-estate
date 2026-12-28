@@ -1,9 +1,10 @@
 define('eli-industrial-crm:views/opportunity-detail',
-    ['views/record/detail', 'eli-industrial-crm:views/connected-properties'], (Detail, properties) => class extends Detail {
+    ['views/record/detail', 'eli-industrial-crm:views/connected-properties', 'eli-industrial-crm:views/record-email-link'], (Detail, properties, emailLink) => class extends Detail {
     afterRender() {
         super.afterRender();
         this.renderStages();
         properties(this);
+        emailLink(this);
     }
 
     renderStages() {
