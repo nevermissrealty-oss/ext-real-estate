@@ -186,6 +186,8 @@ try {
     $check(count($start(array_slice($ids, 5, 10))['jobs']) === 10, 'Admin override clamps at ten.');
     $start(array_slice($ids, 15, 5));
     $reject(BadRequest::class, fn () => $start([$ids[20]]));
+    $pdo->exec("UPDATE eli_listing_lookup SET checked_at = '2001-01-01 05:00:00'");
+    $check(count($start([$ids[20]])['jobs']) === 1, 'Lookup rows before local midnight no longer count.');
     $reject(\Espo\Core\Exceptions\NotFound::class, fn () => $call($joseph, 'refresh-pair', [], true));
     $reject(\Espo\Core\Exceptions\NotFound::class, fn () => $call($joseph, 'refresh-approve', [], true));
     $final = $counts();

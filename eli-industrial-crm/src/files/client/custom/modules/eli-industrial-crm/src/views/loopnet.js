@@ -195,6 +195,10 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                         let reply;
                         try {
                             reply = await client.call(this.extensionId, {type: 'lookup', job: this.lookup, address: item.address});
+                            while (reply.status === 'pending') {
+                                await new Promise(resolve => setTimeout(resolve, 1500));
+                                reply = await client.call(this.extensionId, {type: 'result', job: this.lookup});
+                            }
                         } catch (error) {
                             reply = {status: 'error', outcomes: [{status: 'skipped', reason: error.message}]};
                         }

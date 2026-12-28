@@ -18,7 +18,7 @@ chrome.runtime.onMessageExternal.addListener((request, sender, send) => {
         send({status: 'ready'});
         return;
     }
-    if (!['lookup', 'cancel'].includes(request.type) || !/^[a-f0-9-]{36}$/.test(request.job ?? '')) return;
+    if (!['lookup', 'result', 'cancel'].includes(request.type) || !/^[a-f0-9-]{36}$/.test(request.job ?? '')) return;
     (async () => {
         await ensureDocument();
         send(await chrome.runtime.sendMessage({target: 'lookup', type: request.type, address: request.address, job: request.job}));

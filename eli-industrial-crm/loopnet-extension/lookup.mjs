@@ -135,7 +135,12 @@ export function parseCandidate(page, source, expected) {
     const market = marketState(page, headings, read, provider === 'loopnet.com' && new URL(source).pathname.startsWith('/property/'));
     if (!market) return null;
     const kind = market === 'active' ? 'listing' : 'off-market';
-    const {specs, notes} = parseSpecs(read, kind === 'listing');
+    const sourceType = (...labels) => {
+        const values = read(...labels);
+        return labels.includes('property type') && headings.some(text => /\bretail\b/i.test(text || '')) ?
+            [...values, 'Retail'] : values;
+    };
+    const {specs, notes} = parseSpecs(sourceType, kind === 'listing');
     const updates = new Set([...read('last updated', 'date updated', 'record updated'),
         ...structuredMatches.map(entry => entry.item.dateModified)].map(dateOnly).filter(Boolean));
     const images = [...new Set([page.querySelector('meta[property="og:image"]')?.content,
