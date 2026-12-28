@@ -11,7 +11,7 @@ For a private unpacked test with Chrome 116 or newer:
 3. Click **Allow**. The handshake checks the installed extension without visiting a listing site. The extension accepts messages only from its configured CRM origin. **Disconnect** clears pairing for the signed-in browser user.
 4. Open **Fill missing info**, choose properties and run the lookup. Review the pending proposal and click **Approve checked fields** when ready.
 
-Joseph remains the default enrichment operator. To authorize Eli, the CRM administrator must explicitly set `ELI_LOOPNET_ALLOW_REGULAR=1` and grant the necessary property and field permissions. That setting affects regular users with those permissions. The lookup debug report is admin-only.
+Joseph remains the default enrichment operator. To authorize Eli, the CRM administrator sets `ELI_LOOPNET_ALLOW_REGULAR=1` and `ELI_ENRICH_APPROVER_USERNAME` to Eli’s exact CRM username, and grants Eli the necessary property and field permissions. The lookup debug report is admin-only.
 
 ## Lookup and review
 

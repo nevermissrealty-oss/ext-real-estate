@@ -92,7 +92,10 @@ try {
         }
     }
     putenv('ELI_LOOPNET_ALLOW_REGULAR=1');
-    $check($call($eli, 'access')['allowed'] === true, 'Explicit flag allows regular users subject to ACL.');
+    putenv('ELI_ENRICH_APPROVER_USERNAME=eli.fixture');
+    $check($call($eli, 'access')['allowed'] === true, 'Explicit username allows Eli subject to ACL.');
+    $reject(Forbidden::class, fn () => $call($ai, 'access'));
+    $reject(Forbidden::class, fn () => $call($eli, 'lookup-report'));
     putenv('ELI_LOOPNET_ALLOW_REGULAR');
     $make = static fn (string $number, array $fields = []) => $entities->createEntity('RealEstateProperty', $fields + [
         'name' => "FAKE LoopNet $number", 'addressStreet' => "$number FAKE Test Court", 'addressCity' => 'Edison',

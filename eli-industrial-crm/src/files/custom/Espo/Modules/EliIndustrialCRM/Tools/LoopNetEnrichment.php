@@ -34,8 +34,10 @@ final class LoopNetEnrichment
     public function requireAccess(): void
     {
         $joseph = trim((string) getenv('ELI_GOOGLE_JOSEPH_USERNAME'));
+        $approver = trim((string) getenv('ELI_ENRICH_APPROVER_USERNAME'));
         if (!(($this->user->isAdmin() && $joseph !== '' && $this->user->get('userName') === $joseph) ||
-            ($this->user->isRegular() && getenv('ELI_LOOPNET_ALLOW_REGULAR') === '1')) ||
+            ($this->user->isRegular() && getenv('ELI_LOOPNET_ALLOW_REGULAR') === '1' &&
+                $approver !== '' && $this->user->get('userName') === $approver)) ||
             !$this->acl->checkScope(self::PROPERTY, 'edit')) {
             throw new Forbidden();
         }
