@@ -53,7 +53,7 @@ define('eli-industrial-crm:views/record-email', ['view'], View => {
                     this.content.append(node('h1', 'Compose email'),
                         node('p', 'Open a record to compose an email with its timeline attached.'),
                         ...Object.entries(scopes).map(([scope, name]) => link(name + ' records', '#' + scope)),
-                        link('Approval Queue', '#EliWorkspace/queue'), link('Email intake', '#EliConnectors/intake'));
+                        link('Approval Queue', '#EliWorkspace/queue'), link('Pending intake', '#EliWorkspace/intake'));
                 } else await this.load();
                 this.status.textContent = '';
             } catch (error) {
@@ -78,7 +78,7 @@ define('eli-industrial-crm:views/record-email', ['view'], View => {
             const timeline = node('section', null, 'ec-card');
             timeline.append(node('h2', 'Email timeline', 'h4'),
                 node('p', 'Drafts, simulated deliveries, and approved mail from the allowlisted intake tray.'),
-                link('Approval Queue', '#EliWorkspace/queue'), link('Email intake', '#EliConnectors/intake'));
+                link('Approval Queue', '#EliWorkspace/queue'), link('Pending intake', '#EliWorkspace/intake'));
             const entries = [...page.timeline, ...page.received.map(row => ({...row, status: 'Received · approved intake'}))]
                 .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
             if (!entries.length) timeline.append(node('p', 'No email activity for this record yet.'));
