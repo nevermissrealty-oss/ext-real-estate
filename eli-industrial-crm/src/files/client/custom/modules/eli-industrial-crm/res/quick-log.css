@@ -238,3 +238,34 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.eli-quick-log .ql-language-preview > details > .ql-language-grid {
+    margin: 12px 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ql-border);
+}
+
+.eli-quick-log .ql-link-search > summary {
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.eli-quick-log .ql-review-destinations {
+    padding-inline-start: 22px;
+    overflow-wrap: anywhere;
+}
+
+.eli-quick-log .ql-language-preview input[type='number'] {
+    width: 100%;
+}
+
+.eli-quick-log .ql-proposed-property-changes:not(:empty) {
+    margin: 14px 0;
+    padding: 0 12px 8px;
+    border: 1px solid var(--ql-border);
+    border-radius: 8px;
+    background: #f7f9fc;
+}
+
+.eli-quick-log .ql-proposed-property-changes .ql-effect { border: 0; }
+.eli-quick-log .ql-proposed-value { margin-bottom: 6px; }

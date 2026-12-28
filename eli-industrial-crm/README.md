@@ -397,6 +397,19 @@ Home task alerts and leases inside the existing eight-month window can be acknow
 
 Native list and global search queries hide registered fixtures and explicit example, test and fixture labels from regular users. Admins can still inspect the records. The private fixture mode keeps test records visible for synthetic workflows. To verify the production query policy, run the same disposable fixture through a second loopback test router which validates the private-fixture guard before unsetting fixture mode for the request. Only run read requests through that second router.
 
+Quick Log opens with **Dictate or type** and **Here’s what I’ll do**. Review the
+activity, choose the person contacted and the client separately, and check any
+property updates you want to apply. Search, create, or explicitly leave an
+unresolved reference unlinked. The review shows where the saved activity will
+appear. Pros and cons become separate dated sections of the saved note.
+Follow-up tasks can be removed or edited before saving. Changing the source
+text invalidates the review. Cancel preserves the source and saves no activity.
+
+Common broker calls with an explicit address and client can be reviewed locally.
+Other wording uses the existing metered AI fallback. The client link adds a
+nullable field to Logged Activity. Install the updated metadata and rebuild the
+schema before using this branch.
+
 Quick Log reports why a dictated review could not start or finish. If the status points to configuration, check the server-side `ELI_AI_ENABLED=1`, `ELI_AI_PROVIDER=gemini`, HTTPS site URL, model configuration, and presence of the existing `GEMINI_API_KEY` in the CRM server process. Never print the key. If the status points to a cap, wait for the reported daily or monthly window to reset. Provider timeout, credential rejection and rate limiting are reported separately when the provider supplies those signals. Search the Espo server log for `Quick Log review failed`; the log records the reason category without logging the activity text, key, or provider response.
 
 The default Calendar combines the personal activity feed with meetings assigned to the signed-in user's teams that the user can read. Explicit calendars for another user or team and the Meeting visibility toggle still control what appears. Review past meetings by navigating to the relevant date in Month, Week or Day.

@@ -28,20 +28,23 @@ final class QuickLog
     public function search(string $kind, string $query, bool $wholeTokens = false): array
     {
         $scope = match ($kind) {
-            'contact' => 'Contact', 'property' => 'RealEstateProperty', 'company' => 'Account',
+            'contact', 'client' => 'Contact', 'property' => 'RealEstateProperty', 'company' => 'Account',
             'requirement' => 'RealEstateRequest',
             default => throw new BadRequest('Choose a valid search.'),
         };
         $fields = $scope === 'RealEstateProperty' ? ['name', 'address'] : ['name'];
         $this->requireAccess($scope, 'read', $fields);
-        $terms = preg_split('/\s+/u', mb_strtolower(trim(mb_substr($query, 0, 120))), flags: PREG_SPLIT_NO_EMPTY);
+        $query = mb_substr($query, 0, 120);
+        if ($scope === 'Contact') $query = QuickLogEvidence::person($query);
+        $terms = preg_split('/\s+/u', QuickLogEvidence::normalize($query, $scope === 'RealEstateProperty'),
+            flags: PREG_SPLIT_NO_EMPTY);
         if (!$terms) {
             return [];
         }
 
         $areaFields = $scope === 'RealEstateProperty' ? array_flip(PropertyArea::readableFields($this->acl)) : [];
         $attributes = match ($scope) {
-            'RealEstateProperty' => ['addressStreet', 'addressCity', ...array_keys($areaFields)],
+            'RealEstateProperty' => ['addressStreet', 'addressCity', 'addressState', 'addressPostalCode', ...array_keys($areaFields)],
             'Contact' => ['firstName', 'lastName', 'accountId'],
             default => [],
         };
@@ -55,7 +58,11 @@ final class QuickLog
         $matches = [];
         foreach ($this->records->visible($scope, $attributes) as $record) {
             $item = $this->choice($record, $companies[$record->get('accountId') ?? ''] ?? null);
-            $haystack = mb_strtolower($item['name'] . ' ' . ($item['company'] ?? '') . ' ' . ($item['address'] ?? ''));
+            $haystack = $scope === 'RealEstateProperty' ?
+                QuickLogEvidence::normalize($item['name'], true) . ' ' .
+                    QuickLogEvidence::normalize($item['street'], true) . ' ' .
+                    QuickLogEvidence::normalize($item['town'] . ' ' . $item['state'] . ' ' . $item['zip']) :
+                QuickLogEvidence::normalize($item['name'] . ' ' . ($item['company'] ?? ''));
             foreach ($terms as $term) {
                 $matchesTerm = $wholeTokens ? preg_match('/(?<![\pL\pN])' . preg_quote($term, '/') . '(?![\pL\pN])/u', $haystack) :
                     str_contains($haystack, $term);
@@ -71,6 +78,17 @@ final class QuickLog
             if (count($matches) === 20) {
                 break;
             }
+        }
+        if ($scope === 'Contact' && $matches && $this->acl->checkScope('EliQuickActivity', 'read') &&
+            $this->acl->checkField('EliQuickActivity', 'loggedOn') && $this->acl->checkField('EliQuickActivity', 'contact')) {
+            $items = $this->entities->getRDBRepository('EliQuickActivity')->where(['contactId' => array_column($matches, 'id')])
+                ->order('loggedOn', 'DESC')->limit(0, 200)->find();
+            $last = [];
+            foreach ($items as $item) {
+                if ($this->acl->checkEntityRead($item)) $last[$item->get('contactId')] ??= $item->get('loggedOn');
+            }
+            foreach ($matches as &$item) $item['lastContact'] = $last[$item['id']] ?? null;
+            unset($item);
         }
         return $matches;
     }
@@ -131,7 +149,9 @@ final class QuickLog
             $result['company'] = $company;
         }
         if ($record->getEntityType() === 'RealEstateProperty') {
-            $result['address'] = implode(', ', array_filter([$record->get('addressStreet'), $record->get('addressCity')]));
+            $result += ['street' => $record->get('addressStreet') ?? '', 'town' => $record->get('addressCity') ?? '',
+                'state' => $record->get('addressState') ?? '', 'zip' => $record->get('addressPostalCode') ?? ''];
+            $result['address'] = implode(', ', array_filter([$result['street'], $result['town'], $result['state'], $result['zip']]));
         }
         return $result;
     }
