@@ -42,15 +42,23 @@ define('eli-industrial-crm:views/opportunity-detail',
             }
             control.disabled = !canMove(stage);
             control.onclick = async () => {
-                for (const button of group.querySelectorAll('button')) button.disabled = true;
+                for (const button of group.querySelectorAll('button')) {
+                    button.disabled = true;
+                    const active = button.dataset.stage === stage;
+                    button.className = 'btn ' + (active ? 'btn-primary' : 'btn-default');
+                    button.setAttribute('aria-pressed', String(active));
+                }
                 status.textContent = 'Saving stage…';
                 try {
                     await this.model.save({eliStage: stage}, {patch: true, wait: true});
+                    this.model.set('eliStage', stage);
                     this.renderStages();
                     const message = this.el.querySelector('.eli-opportunity-stage-status');
                     if (message) message.textContent = 'Stage saved: ' + control.textContent + '.';
                 } catch {
-                    status.textContent = 'Stage could not be saved. Refresh the record and try again.';
+                    this.renderStages();
+                    const fail = this.el.querySelector('.eli-opportunity-stage-status');
+                    if (fail) fail.textContent = 'Stage could not be saved. Refresh the record and try again.';
                     for (const button of group.querySelectorAll('button')) button.disabled = !canMove(button.dataset.stage);
                 }
             };
