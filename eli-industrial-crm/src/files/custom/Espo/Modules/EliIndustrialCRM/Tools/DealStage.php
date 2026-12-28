@@ -90,6 +90,30 @@ final class DealStage
         return is_string($pipeline) && isset(self::PIPELINES[$pipeline]) ? $pipeline : null;
     }
 
+    public static function legacy(mixed $pipeline, mixed $stage): ?array
+    {
+        $pipeline = match ($pipeline) {
+            'Tenant & Buyer' => self::TENANT,
+            'Landlord & Seller' => self::LANDLORD,
+            default => $pipeline,
+        };
+        if ($pipeline === self::LANDLORD) {
+            $stage = match ($stage) {
+                self::UNQUALIFIED, self::NEW => self::LANDLORD_NEW,
+                self::QUALIFIED => self::LANDLORD_QUALIFIED,
+                self::MATCHING, self::SUBMITTED => 'Marketing',
+                self::TOUR_COMPLETED => 'Offers',
+                default => $stage,
+            };
+        }
+        $stage = match ($stage) {
+            'Won', 'Closed Won' => self::WON,
+            'Closed Lost' => self::LOST,
+            default => $stage,
+        };
+        return self::valid($pipeline, $stage) ? [$pipeline, $stage] : null;
+    }
+
     public static function stock(string $stage): string
     {
         // Espo uses its own closed values for reporting and forecast logic.
