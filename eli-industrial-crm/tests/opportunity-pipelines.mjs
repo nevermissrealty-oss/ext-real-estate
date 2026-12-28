@@ -38,7 +38,7 @@ try {
         ['Opportunity', {name: `FAKE Saturday Opportunity ${token}`, eliPipeline: tenant, closeDate: '2027-01-12'}],
         ['Lead', {lastName: `FAKE Saturday Lead ${token}`}],
     ]) {
-        const record = await api(scope, {...fields, ...ownership, eliStage: 'Closed/Won'});
+        const record = await api(scope, {...fields, ...ownership, eliStage: scope === 'Lead' ? 'Closed/Won' : 'New leads'});
         const path = `${scope}/${record.id}`;
         created.push(path);
         assert.equal(record.eliStage, 'New leads');
@@ -62,9 +62,17 @@ try {
         }
         if (scope === 'Opportunity') {
             await api('EliOpportunityPipelines',
-                {id: record.id, pipeline: landlord, from: 'New leads', stage: 'Qualified Leads'}, 'POST', 409);
+                {id: record.id, pipeline: landlord, from: 'New lead', stage: 'Qualified'}, 'POST', 409);
             checks++;
         }
+    }
+    for (const stage of ['New lead', 'Qualified', 'Listing pitch', 'Listing agreement', 'Marketing',
+        'Offers', 'Negotiation', 'Closed/Won', 'Lost']) {
+        const row = await api('Opportunity', {name: `FAKE Landlord ${stage} ${token}`, eliPipeline: landlord, eliStage: stage,
+            closeDate: '2027-01-12', ...ownership});
+        created.push(`Opportunity/${row.id}`);
+        assert.equal(row.eliStage, stage);
+        checks++;
     }
 } finally {
     for (const path of created.reverse()) await api(path, null, 'DELETE');
@@ -74,4 +82,4 @@ try {
         checks++;
     }
 }
-console.log(`PASS: ${checks} HTTP checks for forced defaults, pipeline moves, board validation and cleanup.`);
+console.log(`PASS: ${checks} HTTP checks for create stages, pipeline moves, board validation and cleanup.`);
