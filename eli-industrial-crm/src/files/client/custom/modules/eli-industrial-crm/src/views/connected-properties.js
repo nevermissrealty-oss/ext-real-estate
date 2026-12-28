@@ -22,7 +22,7 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
         return link;
     };
 
-    return view => {
+    return (view, anchor = null) => {
         if (view.mode !== view.MODE_DETAIL || view.model.isNew()) return;
         const grid = view.el.querySelector('.record-grid');
         if (!grid) return;
@@ -35,7 +35,7 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
         const editUrl = `#${scope}/edit/${encodeURIComponent(model.id)}`;
         const top = document.createElement('div');
         top.className = 'eli-connected-records';
-        (view.el.querySelector('.eli-opportunity-stage-container') || grid).before(top);
+        (anchor || view.el.querySelector('.eli-opportunity-stage-container') || grid).before(top);
         const options = {error: xhr => { xhr.errorIsHandled = true; }};
         const propertyLink = opportunity ? 'property' : 'properties';
         if (acl.checkScope('RealEstateProperty', 'read') && acl.checkField('RealEstateProperty', 'name', 'read') &&
@@ -48,6 +48,13 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
             Espo.Ajax.getRequest('EliWorkspace/connected-properties', {scope, id: model.id}, options).then(rows => {
                 if (!panel.isConnected) return;
                 body.replaceChildren();
+                if (anchor && scope === 'Contact') {
+                    const count = document.createElement('span');
+                    count.className = 'badge eli-contact-property-count';
+                    count.textContent = rows.length;
+                    count.setAttribute('aria-label', rows.length === 1 ? '1 property' : rows.length + ' properties');
+                    panel.querySelector('.panel-heading').append(count);
+                }
                 if (rows.length) {
                     const list = document.createElement('ul');
                     for (const row of rows) {
@@ -59,9 +66,26 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
                             row.eliAskingRent != null ?
                                 `Rent ${dollars.format(row.eliAskingRent)}${rates[row.eliRentBasis] || ' (basis not entered)'}` : '',
                         ].filter(Boolean);
-                        item.append(openRecord('RealEstateProperty', row.id, row.name));
-                        if (specs.length) item.append(` · ${specs.join(' · ')}`);
-                        if (row.links?.length) item.append(` · Connected via: ${row.links.join(', ')}`);
+                        const link = openRecord('RealEstateProperty', row.id, row.name);
+                        if (anchor && scope === 'Contact') {
+                            link.className = 'eli-contact-property-link';
+                            if (specs.length) {
+                                const detail = document.createElement('span');
+                                detail.textContent = specs.join(' · ');
+                                link.append(detail);
+                            }
+                            item.append(link);
+                            if (row.links?.length) {
+                                const via = document.createElement('small');
+                                via.className = 'text-muted';
+                                via.textContent = 'Connected via: ' + row.links.join(', ');
+                                item.append(via);
+                            }
+                        } else {
+                            item.append(link);
+                            if (specs.length) item.append(` · ${specs.join(' · ')}`);
+                            if (row.links?.length) item.append(` · Connected via: ${row.links.join(', ')}`);
+                        }
                         list.append(item);
                     }
                     body.append(list);

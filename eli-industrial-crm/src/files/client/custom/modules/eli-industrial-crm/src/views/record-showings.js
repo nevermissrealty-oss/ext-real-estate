@@ -1,6 +1,6 @@
-define('eli-industrial-crm:views/record-showings', [], () => view => {
-    const grid = view.el.querySelector('.record-grid');
-    if (!grid || view.el.querySelector('[data-name=eliRecordShowings]') || !view.getAcl().checkScope('Meeting', 'read')) return;
+define('eli-industrial-crm:views/record-showings', [], () => (view, target = null) => {
+    const grid = view.el?.querySelector('.record-grid');
+    if ((!grid && !target) || (target || view.el).querySelector('[data-name=eliRecordShowings]') || !view.getAcl().checkScope('Meeting', 'read')) return;
     const scope = view.model.entityType;
     const id = view.model.id;
     const panel = document.createElement('section');
@@ -26,7 +26,8 @@ define('eli-industrial-crm:views/record-showings', [], () => view => {
     output.textContent = 'Loading showings…';
     body.append(output);
     panel.append(heading, body);
-    grid.after(panel);
+    if (target) target.prepend(panel);
+    else grid.after(panel);
     Espo.Ajax.getRequest('EliWorkspace/record-showings', {scope, id}, {
         error: xhr => { xhr.errorIsHandled = true; },
     }).then(rows => {
