@@ -224,7 +224,7 @@ $internal = [
         'deviceKey' => $string, 'tokenDigest' => $string, 'owner' => $link('User'), 'expiresAt' => $dateTime,
     ],
     'EliListingLookup' => [
-        'property' => $link('RealEstateProperty'), 'checkedBy' => $link('User'), 'checkedAt' => $dateTime, 'outcomes' => $text,
+        'property' => $link('RealEstateProperty'), 'checkedBy' => $link('User'), 'checkedAt' => $dateTime, 'outcomes' => $text + ['dbType' => 'longtext'],
     ],
     'EliIntakeAllowlist' => [
         'stateKey' => $string, 'senders' => ['type' => 'jsonArray'],

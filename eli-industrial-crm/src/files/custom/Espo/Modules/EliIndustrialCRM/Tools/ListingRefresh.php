@@ -87,12 +87,73 @@ final class ListingRefresh
             ['silent' => true]);
     }
 
-    public function manualLog(string $property, array $outcomes): array
+    public function startLookup(array $ids): array
     {
-        $record = $this->entities->getEntityById(self::PROPERTY, $property);
-        if (!$record || !$this->acl->checkEntityEdit($record)) throw new NotFound();
-        $this->record($property, $outcomes, $this->user);
+        $limit = self::runLimit(getenv('ELI_ENRICH_RUN_LIMIT'));
+        if (!$ids || count($ids) > $limit) throw new BadRequest("Select between 1 and $limit properties per run.");
+        if (count(array_unique($ids)) !== count($ids)) throw new BadRequest('Select each property once.');
+        $actor = $this->user->getId();
+        return $this->entities->getTransactionManager()->run(function () use ($ids, $actor): array {
+            $this->entities->getRDBRepository('User')->forUpdate()->where(['id' => $actor])->findOne();
+            $now = new \DateTimeImmutable('now', new \DateTimeZone('America/New_York'));
+            $cutoff = $now->setTime(0, 0)->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+            $used = $this->entities->getRDBRepository('EliListingLookup')
+                ->where(['checkedById' => $actor, 'checkedAt>=' => $cutoff])->count();
+            if ($used + count($ids) > 20) {
+                throw new BadRequest('Daily limit is 20 properties. Choose fewer or try after midnight Eastern time.');
+            }
+            $jobs = [];
+            foreach ($ids as $id) {
+                $property = $this->entities->getEntityById(self::PROPERTY, $id);
+                if (!$property || !$this->acl->checkEntityRead($property) || !$this->acl->checkEntityEdit($property)) {
+                    throw new NotFound();
+                }
+                $row = $this->entities->createEntity('EliListingLookup', [
+                    'name' => 'Property lookup', 'propertyId' => $id, 'checkedById' => $actor,
+                    'checkedAt' => gmdate('Y-m-d H:i:s'), 'outcomes' => '[]',
+                ], ['silent' => true]);
+                $jobs[$id] = $row->getId();
+            }
+            return ['jobs' => $jobs];
+        });
+    }
+
+    public static function runLimit(string|false $configured): int
+    {
+        return ctype_digit((string) $configured) ? max(1, min(10, (int) $configured)) : 5;
+    }
+
+    public function manualLog(string $job, array $outcomes): array
+    {
+        $row = $this->entities->getEntityById('EliListingLookup', $job);
+        if (!$row || $row->get('checkedById') !== $this->user->getId()) throw new NotFound();
+        $clean = [];
+        foreach (array_slice($outcomes, 0, 10000) as $outcome) {
+            $outcome = (array) $outcome;
+            $status = $outcome['status'] ?? null;
+            if (!in_array($status, ['found', 'blocked', 'rejected', 'skipped'], true)) continue;
+            $url = is_string($outcome['url'] ?? null) ? substr($outcome['url'], 0, 1000) : '';
+            $host = preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST));
+            if ($url !== '' && (parse_url($url, PHP_URL_SCHEME) !== 'https' ||
+                !in_array($host, ['loopnet.com', ...LoopNetData::BROKERS], true))) continue;
+            $clean[] = ['url' => $url, 'status' => $status,
+                'reason' => is_string($outcome['reason'] ?? null) ? mb_substr($outcome['reason'], 0, 800) : ''];
+        }
+        $row->set('outcomes', json_encode($clean, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+        $this->entities->saveEntity($row, ['silent' => true]);
         return ['recorded' => true];
+    }
+
+    public function lookupReport(): array
+    {
+        if (!$this->user->isAdmin()) throw new Forbidden();
+        $rows = $this->entities->getRDBRepository('EliListingLookup')->order('checkedAt', 'DESC')->limit(0, 30)->find();
+        $result = [];
+        foreach ($rows as $row) {
+            $result[] = ['propertyId' => $row->get('propertyId'), 'at' => $row->get('checkedAt'),
+                'outcomes' => json_decode($row->get('outcomes') ?? '[]', true) ?: []];
+        }
+        return ['rows' => $result];
     }
 
     public function observe(string $id, array $report, User $actor): array

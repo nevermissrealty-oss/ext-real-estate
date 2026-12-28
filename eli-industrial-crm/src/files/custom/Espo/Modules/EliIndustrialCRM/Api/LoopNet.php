@@ -24,7 +24,8 @@ final class LoopNet implements Action
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
                 'access' => ['allowed' => true],
-                'list' => $this->enrichment->list(),
+                'list' => $this->enrichment->list() + ['limit' => ListingRefresh::runLimit(getenv('ELI_ENRICH_RUN_LIMIT'))],
+                'lookup-report' => $this->refresh->lookupReport(),
                 'review' => $this->enrichment->review($this->id($request->getQueryParam('id'))),
                 'refresh-list' => ['pending' => $this->refresh->pending()],
                 'refresh-review' => $this->refresh->review($this->id($request->getQueryParam('id'))),
@@ -35,7 +36,8 @@ final class LoopNet implements Action
             $data = match ($operation) {
                 'stage' => $this->enrichment->stage($this->id($input['id'] ?? null), (array) ($input['candidate'] ?? [])),
                 'approve', 'reject' => $this->enrichment->decide($this->id($input['id'] ?? null), $operation === 'approve'),
-                'lookup-log' => $this->refresh->manualLog($this->id($input['id'] ?? null), (array) ($input['outcomes'] ?? [])),
+                'lookup-start' => $this->refresh->startLookup(array_map($this->id(...), (array) ($input['ids'] ?? []))),
+                'lookup-log' => $this->refresh->manualLog($this->id($input['job'] ?? null), (array) ($input['outcomes'] ?? [])),
                 default => throw new NotFound(),
             };
         }
