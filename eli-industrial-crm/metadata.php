@@ -246,7 +246,8 @@ $internal = [
     ],
     'EliApprovalDraft' => [
         'connectorAction' => $string, 'connectorRequester' => $link('User'),
-        'connectorRecordType' => $string, 'connectorRecordId' => $string, 'connectorReference' => $text,
+        'connectorRecordType' => $string, 'connectorRecordId' => $string,
+        'connectorReference' => $text + ['dbType' => 'mediumtext'], 'connectorMailKey' => $string,
         'run' => $link('EliWorkflowRun'), 'inquiry' => $link('EliInquiry'),
         'requirement' => $link('RealEstateRequest'),
         'lease' => $link('EliLease'),
@@ -375,6 +376,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'EliApprovalDraft') {
         $definition['indexes']['eliLeaseUnique'] = ['columns' => ['leaseId'], 'unique' => true];
+        $definition['indexes']['eliRecordMailKey'] = ['columns' => ['connectorMailKey'], 'unique' => true];
     }
     if ($scope === 'RealEstateProperty') {
         $definition['fields']['eliIntakeListingId'] = $string + [

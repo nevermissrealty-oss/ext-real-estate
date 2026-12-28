@@ -1,5 +1,15 @@
 [
     {
+        "route": "EliRecordMail/:operation",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\RecordMailAction"
+    },
+    {
+        "route": "EliRecordMail/:operation",
+        "method": "post",
+        "actionClassName": "Espo\\Modules\\EliIndustrialCRM\\Api\\RecordMailAction"
+    },
+    {
         "route": "EliAccountRequest",
         "method": "get",
         "noAuth": true,

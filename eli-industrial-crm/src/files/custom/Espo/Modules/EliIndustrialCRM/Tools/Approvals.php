@@ -124,6 +124,13 @@ final class Approvals
         foreach ($records as $draft) {
             if ($draft->get('connectorAction')) {
                 if ($draft->get('assignedUserId') === $this->user->getId() && $this->canApprove()) {
+                    if ($draft->get('connectorAction') === RecordMail::ACTION) {
+                        try {
+                            RecordMail::readRecord($this->records, $draft->get('connectorRecordType'), $draft->get('connectorRecordId'));
+                        } catch (Forbidden | NotFound) {
+                            continue;
+                        }
+                    }
                     $result[] = $this->connectorDraft($draft);
                 }
                 continue;
@@ -194,6 +201,15 @@ final class Approvals
 
     private function connectorDraft(Entity $draft): array
     {
+        if ($draft->get('connectorAction') === RecordMail::ACTION) {
+            $mail = RecordMail::envelope($draft);
+            return $this->present($draft) + [
+                'property' => 'Record email', 'sourceLabel' => strtoupper($mail['provider']) . ' draft',
+                'inquiry' => 'From: ' . ($mail['from'] ?? 'Eli mailbox pending configuration'),
+                'recordMail' => ['scope' => $draft->get('connectorRecordType'), 'id' => $draft->get('connectorRecordId'),
+                    'attachments' => RecordMail::fileNames($mail), 'simulated' => isset($mail['simulation'])],
+            ];
+        }
         return $this->present($draft) + [
             'property' => $draft->get('name'), 'sourceLabel' => 'Connector draft',
             'inquiry' => 'Proposed action for review only.',
@@ -244,6 +260,40 @@ final class Approvals
         });
     }
 
+    public function prepareRecordEmail(Entity $record, string $recipient, string $subject, string $body,
+        array $envelope, string $key): array
+    {
+        $this->assertApprover();
+        $owner = $this->user->getId();
+        $team = $this->records->team();
+        return $this->entities->getTransactionManager()->run(function () use ($record, $recipient, $subject, $body,
+            $envelope, $key, $owner, $team): array {
+            $this->entities->getRDBRepository('User')->forUpdate()->where(['id' => $owner])->findOne();
+            $repo = $this->entities->getRDBRepository('EliApprovalDraft');
+            $prior = $repo->where(['connectorMailKey' => $key, 'assignedUserId' => $owner,
+                'connectorAction' => RecordMail::ACTION])->findOne();
+            if ($prior) {
+                if ($prior->get('connectorRecordType') !== $record->getEntityType() ||
+                    $prior->get('connectorRecordId') !== $record->getId() || $prior->get('recipient') !== $recipient ||
+                    $prior->get('subject') !== $subject || $prior->get('body') !== $body ||
+                    RecordMail::envelope($prior) !== $envelope) {
+                    throw new Conflict('This composer already saved a different draft. Open a fresh composer.');
+                }
+                return $this->present($prior);
+            }
+            $draft = $this->records->save('EliApprovalDraft', [
+                'name' => 'Record email', 'connectorAction' => RecordMail::ACTION, 'connectorMailKey' => $key,
+                'connectorRecordType' => $record->getEntityType(), 'connectorRecordId' => $record->getId(),
+                'connectorReference' => json_encode($envelope, JSON_THROW_ON_ERROR),
+                'recipient' => $recipient, 'subject' => $subject, 'body' => $body,
+                'status' => 'Pending review', 'revision' => 1,
+            ], $owner, $team, ['silent' => true]);
+            if ($team === $this->config->get('eliFixtureTeamId')) $this->fixtures->register($draft);
+            $this->audit($draft, 'Created', $team);
+            return $this->present($draft);
+        });
+    }
+
     public function approverName(): ?string
     {
         $id = $this->config->get('eliApproverId');
@@ -266,7 +316,15 @@ final class Approvals
             if (!$draft) {
                 throw new NotFound();
             }
-            if ($draft->get('leaseId')) {
+            if ($draft->get('connectorAction') === RecordMail::ACTION) {
+                RecordMail::readRecord($this->records, $draft->get('connectorRecordType'), $draft->get('connectorRecordId'));
+                if (isset(RecordMail::envelope($draft)['simulation'])) {
+                    throw new Conflict('This draft is locked after simulated delivery.');
+                }
+                if ($action === 'Edit' && preg_match('/[\x00-\x1F\x7F]/', $this->text($input, 'subject', 255))) {
+                    throw new BadRequest('Enter a single-line subject.');
+                }
+            } elseif ($draft->get('leaseId')) {
                 $this->leaseProperty($draft->get('leaseId'));
             } elseif ($draft->get('requirementId')) {
                 $this->shortlistSource($draft->get('requirementId'));

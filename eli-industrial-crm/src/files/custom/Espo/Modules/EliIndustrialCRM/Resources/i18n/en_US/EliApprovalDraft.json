@@ -5,6 +5,7 @@
         "connectorRecordType": "Connector Record Type",
         "connectorRecordId": "Connector Record Id",
         "connectorReference": "Connector Reference",
+        "connectorMailKey": "Connector Mail Key",
         "run": "Run",
         "inquiry": "Inquiry",
         "requirement": "Requirement",

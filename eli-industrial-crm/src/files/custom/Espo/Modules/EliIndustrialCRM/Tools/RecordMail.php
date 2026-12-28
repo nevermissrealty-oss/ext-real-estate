@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Espo\Modules\EliIndustrialCRM\Tools;
+
+use Espo\Core\Exceptions\BadRequest;
+use Espo\Core\Exceptions\Conflict;
+use Espo\Core\Exceptions\Forbidden;
+use Espo\Core\Exceptions\NotFound;
+use Espo\Core\Utils\Config;
+use Espo\Entities\User;
+use Espo\ORM\Entity;
+use Espo\ORM\EntityManager;
+
+final class RecordMail
+{
+    public const ACTION = 'crm-mail:record-draft';
+    public const SCOPES = ['Contact', 'Opportunity', 'RealEstateProperty'];
+    private const DRAFT = 'EliApprovalDraft';
+    private const TEMPLATES = [
+        ['name' => 'Property information', 'subject' => 'Property information', 'body' => "Hello,\n\nHere is the property information we discussed. Let me know if you would like to review it together.\n\nThank you,"],
+        ['name' => 'Follow-up', 'subject' => 'Following up', 'body' => "Hello,\n\nI’m following up on our recent conversation. Please let me know if you have any questions or would like to discuss next steps.\n\nThank you,"],
+    ];
+
+    public function __construct(private User $user, private Records $records, private EntityManager $entities,
+        private Approvals $approvals, private ComposioMailStub $stub, private Config $config,
+        private EmailIntakeAllowlist $allowlist) {}
+
+    public function access(): void
+    {
+        if (!$this->user->isRegular() || !$this->user->isActive() || !$this->approvals->canApprove()) {
+            throw new Forbidden('Only Eli can use record email.');
+        }
+    }
+
+    public static function readRecord(Records $records, mixed $scope, mixed $id): Entity
+    {
+        if (!in_array($scope, self::SCOPES, true) || !is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id)) {
+            throw new BadRequest('Choose a Contact, Opportunity, or Property.');
+        }
+        $records->requireFields($scope, ['name']);
+        return $records->read($scope, $id);
+    }
+
+    public static function envelope(Entity $draft): array
+    {
+        return json_decode((string) $draft->get('connectorReference'), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function page(mixed $scope, mixed $id): array
+    {
+        $record = self::readRecord($this->records, $scope, $id);
+        $rows = [];
+        foreach ($this->entities->getRDBRepository(self::DRAFT)->where([
+            'connectorAction' => self::ACTION, 'connectorRecordType' => $scope,
+            'connectorRecordId' => $id, 'assignedUserId' => $this->user->getId(),
+        ])->order('createdAt', 'DESC')->limit(0, 50)->find() as $draft) {
+            $envelope = self::envelope($draft);
+            $rows[] = [
+                'id' => $draft->getId(), 'mailbox' => $envelope['provider'], 'from' => $envelope['from'],
+                'to' => $draft->get('recipient'), 'subject' => $draft->get('subject'), 'body' => $draft->get('body'),
+                'status' => isset($envelope['simulation']) ? 'Simulated delivery · no email sent' : $draft->get('status'),
+                'at' => $envelope['simulation']['at'] ?? $draft->get('createdAt'), 'thread' => $envelope['thread'],
+                'replyTo' => $envelope['replyTo'], 'revision' => $draft->get('revision'),
+                'canSimulate' => !isset($envelope['simulation']) && $draft->get('status') === 'Approved (dry run)' &&
+                    $this->stub->available(),
+                'attachments' => self::fileNames($envelope),
+            ];
+        }
+        $received = [];
+        $key = (string) $this->config->get('cryptKey');
+        if ($key !== '' && in_array($scope, ['Contact', 'RealEstateProperty'], true)) {
+            $field = $scope === 'Contact' ? 'approvedContactId' : 'approvedPropertyId';
+            $senders = $this->allowlist->senders();
+            $seen = [];
+            foreach ($this->entities->getRDBRepository('EliIntakeItem')->where([
+                'status' => 'Approved', $field => $id,
+            ])->order('decidedAt', 'DESC')->limit(0, 50)->find() as $item) {
+                $source = $item->get('sourceId');
+                if (!$source || isset($seen[$source])) continue;
+                $message = $this->entities->getEntityById('EliIntakeMessage', $source);
+                if (!$message || $message->get('inboxKey') !== 'outlook:' . EmailIntakeFetch::owner($this->user, $key) ||
+                    !in_array($message->get('sender'), $senders, true)) continue;
+                $seen[$source] = true;
+                [, $body] = EmailIntakeExtraction::prepare($message->get('subject'), $message->get('body'));
+                $received[] = ['subject' => $message->get('subject'), 'from' => $message->get('sender'),
+                    'at' => $message->get('fetchedAt'), 'body' => mb_substr($body, 0, 8000)];
+            }
+        }
+        $recipient = '';
+        if ($scope === 'Contact') {
+            try {
+                $this->records->requireFields('Contact', ['emailAddress']);
+                $value = (string) $record->get('emailAddress');
+                if (filter_var($value, FILTER_VALIDATE_EMAIL)) $recipient = $value;
+            } catch (Forbidden) {
+                // A hidden contact address is never prefilled.
+            }
+        }
+        return ['name' => $record->get('name'), 'scope' => $scope, 'id' => $id, 'recipient' => $recipient,
+            'templates' => self::TEMPLATES, 'from' => $this->fromAddress(), 'timeline' => $rows, 'received' => $received,
+            'engine' => $this->stub->available() ? 'Fixture simulation · no send transport' : 'Disconnected · drafts only'];
+    }
+
+    public function stage(array $input): array
+    {
+        $scope = $input['scope'] ?? null;
+        $record = self::readRecord($this->records, $scope, $input['id'] ?? null);
+        $provider = $input['provider'] ?? null;
+        if (!in_array($provider, ['gmail', 'outlook'], true)) throw new BadRequest('Choose Gmail or Outlook.');
+        $recipient = EmailIntakeAllowlist::address($input['recipient'] ?? null);
+        $subject = $this->text($input['subject'] ?? null, 255);
+        if (preg_match('/[\x00-\x1F\x7F]/', $subject)) throw new BadRequest('Enter a single-line subject.');
+        $body = $this->text($input['body'] ?? null, 8000);
+        $requestKey = $input['requestKey'] ?? null;
+        if (!is_string($requestKey) || !preg_match('/^[a-zA-Z0-9-]{20,40}$/D', $requestKey)) {
+            throw new BadRequest('Open a fresh Email composer.');
+        }
+        $key = hash('sha256', $this->user->getId() . ':' . $requestKey);
+        $reply = $input['replyTo'] ?? '';
+        $from = $this->fromAddress();
+        $thread = $key;
+        if ($reply !== '') {
+            $prior = $this->ownedDraft($reply);
+            $priorEnvelope = self::envelope($prior);
+            if ($prior->get('connectorRecordType') !== $scope || $prior->get('connectorRecordId') !== $record->getId() ||
+                $prior->get('status') !== 'Approved (dry run)' || $prior->get('recipient') !== $recipient ||
+                $priorEnvelope['provider'] !== $provider || $priorEnvelope['from'] !== $from) {
+                throw new BadRequest('A reply must keep the approved thread’s record, recipient, and mailbox.');
+            }
+            $thread = $priorEnvelope['thread'];
+        }
+        $envelope = ['provider' => $provider, 'from' => $from, 'thread' => $thread, 'replyTo' => $reply,
+            'attachments' => $this->files($input['attachments'] ?? [])];
+        return $this->approvals->prepareRecordEmail($record, $recipient, $subject, $body, $envelope, $key);
+    }
+
+    public function attachment(mixed $id, mixed $index): array
+    {
+        $draft = $this->ownedDraft($id);
+        if (!is_string($index) || !preg_match('/^[01]$/D', $index)) throw new NotFound();
+        return self::envelope($draft)['attachments'][(int) $index] ?? throw new NotFound();
+    }
+
+    public function simulate(array $input): array
+    {
+        if (!$this->stub->available()) throw new Forbidden('The mail transport is disconnected.');
+        $id = $input['id'] ?? null;
+        $this->ownedDraft($id);
+        return $this->entities->getTransactionManager()->run(function () use ($id, $input): array {
+            $draft = $this->ownedDraft($id, true);
+            if ($draft->get('status') !== 'Approved (dry run)' || $draft->get('revision') !== ($input['revision'] ?? null)) {
+                throw new Conflict('Approve this exact draft revision before simulating delivery.');
+            }
+            $envelope = self::envelope($draft);
+            if (!isset($envelope['simulation'])) {
+                $envelope['simulation'] = $this->stub->simulate($envelope, $draft->get('recipient'));
+                $draft->set('connectorReference', json_encode($envelope, JSON_THROW_ON_ERROR));
+                $this->entities->saveEntity($draft, ['silent' => true]);
+            }
+            return ['simulated' => true, 'receipt' => $envelope['simulation']];
+        });
+    }
+
+    public static function fileNames(array $envelope): array
+    {
+        return array_column($envelope['attachments'], 'name');
+    }
+
+    private function ownedDraft(mixed $id, bool $lock = false): Entity
+    {
+        if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id)) throw new NotFound();
+        $repo = $this->entities->getRDBRepository(self::DRAFT);
+        $query = $lock ? $repo->forUpdate() : $repo;
+        $draft = $query->where(['id' => $id, 'assignedUserId' => $this->user->getId(),
+            'connectorAction' => self::ACTION])->findOne() ?? throw new NotFound();
+        self::readRecord($this->records, $draft->get('connectorRecordType'), $draft->get('connectorRecordId'));
+        return $draft;
+    }
+
+    private function fromAddress(): ?string
+    {
+        $sender = trim((string) getenv('ELI_CRM_MAIL_FROM'));
+        return filter_var($sender, FILTER_VALIDATE_EMAIL) ? strtolower($sender) : null;
+    }
+
+    private function files(mixed $files): array
+    {
+        if (!is_array($files) || !array_is_list($files) || count($files) > 2) {
+            throw new BadRequest('Attach at most two PDF or text files.');
+        }
+        $result = [];
+        foreach ($files as $file) {
+            $file = (array) $file;
+            $name = $file['name'] ?? null;
+            $encoded = $file['content'] ?? null;
+            if (!is_string($name) || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9 _.-]{0,94}\.(pdf|txt)$/iD', $name, $matches) ||
+                !is_string($encoded) || strlen($encoded) > 699052) throw new BadRequest('Use PDF or text attachments up to 512 KiB each.');
+            $bytes = base64_decode($encoded, true);
+            $pdf = strtolower($matches[1]) === 'pdf';
+            if (!$bytes || strlen($bytes) > 524288 || ($pdf ? !str_starts_with($bytes, '%PDF-') :
+                !mb_check_encoding($bytes, 'UTF-8') || str_contains($bytes, "\0"))) {
+                throw new BadRequest('The attachment content does not match its file type or size limit.');
+            }
+            $result[] = ['name' => $name, 'mime' => $pdf ? 'application/pdf' : 'text/plain', 'content' => base64_encode($bytes)];
+        }
+        return $result;
+    }
+
+    private function text(mixed $text, int $limit): string
+    {
+        if (!is_string($text) || trim($text) === '' || !mb_check_encoding($text, 'UTF-8') || mb_strlen($text) > $limit) {
+            throw new BadRequest('Enter a subject and message within their length limits.');
+        }
+        return trim($text);
+    }
+}
