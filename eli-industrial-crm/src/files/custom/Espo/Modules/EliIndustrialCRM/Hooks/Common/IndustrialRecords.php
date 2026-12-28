@@ -38,6 +38,9 @@ final class IndustrialRecords
                 $entity->set('teamsIds', [$this->user->get('defaultTeamId')]);
             }
         }
+        if ($type === 'EliNote' && $entity->isNew() && trim((string) $entity->get('name')) === '') {
+            $entity->set('name', 'Working note');
+        }
         if ($type === 'RealEstateRequest') {
             $this->preventClearingDealType($entity, 'eliTransaction');
             if (!$entity->get('propertyType') || $entity->get('propertyType') === 'Apartment') {

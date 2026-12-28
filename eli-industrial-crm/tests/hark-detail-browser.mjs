@@ -150,7 +150,7 @@ try {
                 assert.ok(info.first && info.top >= 0 && info.bottom <= 844, JSON.stringify(info));
                 assert.equal(info.pageWidth, info.width, JSON.stringify(info));
                 assert.match(info.text, hasProperty ? /25,000 SF.*Edison.*Available.*\$12\.50\/SF\/yr/s : /No properties connected yet.*Connect a property/s);
-                if (scope === 'Contact' && hasProperty) assert.match(info.text, /Connected via: Opportunity/);
+                if (scope === 'Contact' && hasProperty) assert.doesNotMatch(info.text, /Connected via:/);
                 if (scope === 'Opportunity') {
                     await wait(`document.querySelector('.eli-connected-records').innerText.includes(${q(hasProperty ? requirement.name : 'No requirements connected yet')})`);
                 }

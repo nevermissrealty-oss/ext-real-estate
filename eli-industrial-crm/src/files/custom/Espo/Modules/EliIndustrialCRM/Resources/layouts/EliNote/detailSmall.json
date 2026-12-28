@@ -1,0 +1,28 @@
+[
+    {
+        "label": "Overview",
+        "rows": [
+            [
+                {
+                    "name": "body"
+                }
+            ],
+            [
+                {
+                    "name": "opportunity"
+                },
+                {
+                    "name": "property"
+                }
+            ],
+            [
+                {
+                    "name": "contact"
+                },
+                {
+                    "name": "name"
+                }
+            ]
+        ]
+    }
+]

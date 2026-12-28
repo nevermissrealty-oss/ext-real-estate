@@ -11,7 +11,7 @@ define('eli-industrial-crm:views/demo-activity-detail',
             const region = document.createElement('section');
             region.className = 'eli-meeting-properties panel panel-default panel-body';
             (this.el.querySelector('.record-grid') || this.el).append(region);
-            meetingProperties(region, this.model.id);
+            meetingProperties(region, this);
             const notes = document.createElement('section');
             notes.className = 'eli-meeting-notes panel panel-default panel-body';
             region.after(notes);

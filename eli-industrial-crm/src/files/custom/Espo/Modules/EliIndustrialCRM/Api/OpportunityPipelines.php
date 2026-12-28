@@ -15,6 +15,7 @@ use Espo\Core\Exceptions\Forbidden;
 use Espo\Core\Exceptions\NotFound;
 use Espo\Modules\EliIndustrialCRM\Tools\DealStage;
 use Espo\Modules\EliIndustrialCRM\Tools\Records;
+use Espo\ORM\Entity;
 use Espo\ORM\EntityManager;
 
 final class OpportunityPipelines implements Action
@@ -38,17 +39,43 @@ final class OpportunityPipelines implements Action
     private function board(): array
     {
         $deals = $review = [];
+        $related = [];
         $amount = $this->acl->checkField(self::SCOPE, 'amount');
         $nextStep = $this->acl->checkField(self::SCOPE, 'eliNextStep');
+        $closeDate = $this->acl->checkField(self::SCOPE, 'closeDate');
+        $propertyLink = $this->acl->checkField(self::SCOPE, 'property');
+        $contactLink = $this->acl->checkField(self::SCOPE, 'contact');
+        $contactList = $this->acl->checkField(self::SCOPE, 'contacts');
+        $propertyName = $this->acl->checkField('RealEstateProperty', 'name');
+        $contactName = $this->acl->checkField('Contact', 'name');
+        $available = $this->acl->checkField('RealEstateProperty', 'eliAvailableSf');
+        $building = $this->acl->checkField('RealEstateProperty', 'eliBuildingSf');
         $editStage = $this->acl->checkField(self::SCOPE, 'eliStage', 'edit');
         foreach ($this->records->visible(self::SCOPE) as $deal) {
             $pipeline = $deal->get('eliPipeline');
             $stage = $deal->get('eliStage');
             $valid = DealStage::valid($pipeline, $stage);
+            $property = $propertyLink ? $this->linkedForCard('RealEstateProperty', $deal->get('propertyId'), $related) : null;
+            $contact = $contactLink ? $this->linkedForCard('Contact', $deal->get('contactId'), $related) : null;
+            if (!$contact && $contactList && $contactName && $this->acl->checkScope('Contact', 'read')) {
+                $contacts = $this->entities->getRDBRepository(self::SCOPE)->getRelation($deal, 'contacts')->find();
+                $readable = [];
+                foreach ($contacts as $candidate) {
+                    if ($this->acl->checkEntityRead($candidate)) $readable[] = $candidate;
+                    if (count($readable) > 1) break;
+                }
+                if (count($readable) === 1) $contact = $readable[0];
+            }
+            $availableSf = $available ? $property?->get('eliAvailableSf') : null;
             $row = ['id' => $deal->getId(), 'name' => $deal->get('name'),
                 'pipeline' => $pipeline, 'stage' => $stage, 'amount' => $amount ? $deal->get('amount') : null,
                 'currency' => $amount ? $deal->get('amountCurrency') : null,
                 'nextStep' => $nextStep ? $deal->get('eliNextStep') : null,
+                'closeDate' => $closeDate ? $deal->get('closeDate') : null,
+                'property' => $propertyName ? $property?->get('name') : null,
+                'availableSf' => $availableSf,
+                'buildingSf' => $building && $availableSf === null ? $property?->get('eliBuildingSf') : null,
+                'contact' => $contactName ? $contact?->get('name') : null,
                 'canMove' => $valid && $stage !== DealStage::WON && $editStage &&
                     $this->acl->checkEntityEdit($deal)];
             if ($valid) $deals[] = $row; else $review[] = $row;
@@ -56,6 +83,16 @@ final class OpportunityPipelines implements Action
         return ['deals' => $deals, 'review' => $review,
             'canCreate' => $this->acl->checkScope(self::SCOPE, 'create') &&
                 $this->acl->checkField(self::SCOPE, 'eliPipeline', 'edit') && $editStage];
+    }
+
+    private function linkedForCard(string $scope, ?string $id, array &$cache): ?Entity
+    {
+        if (!$id || !$this->acl->checkScope($scope, 'read')) return null;
+        if (!array_key_exists($id, $cache[$scope] ?? [])) {
+            $record = $this->entities->getEntityById($scope, $id);
+            $cache[$scope][$id] = $record && $this->acl->checkEntityRead($record) ? $record : null;
+        }
+        return $cache[$scope][$id];
     }
 
     private function move(array $input): array

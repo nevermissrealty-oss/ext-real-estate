@@ -1,4 +1,5 @@
-define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-related'], SelectRelated => {
+define('eli-industrial-crm:views/connected-properties',
+    ['eli-industrial-crm:views/record-link-actions'], linkActions => {
     const number = new Intl.NumberFormat('en-US');
     const dollars = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
     const rates = {'USD/SF/year': '/SF/yr', 'USD/month': '/mo', 'USD/year': '/yr'};
@@ -32,7 +33,6 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
         const scope = model.entityType;
         const opportunity = scope === 'Opportunity';
         const canEdit = acl.checkModel(model, 'edit');
-        const editUrl = `#${scope}/edit/${encodeURIComponent(model.id)}`;
         const top = document.createElement('div');
         top.className = 'eli-connected-records';
         (anchor || view.el.querySelector('.eli-opportunity-stage-container') || grid).before(top);
@@ -75,16 +75,9 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
                                 link.append(detail);
                             }
                             item.append(link);
-                            if (row.links?.length) {
-                                const via = document.createElement('small');
-                                via.className = 'text-muted';
-                                via.textContent = 'Connected via: ' + row.links.join(', ');
-                                item.append(via);
-                            }
                         } else {
                             item.append(link);
                             if (specs.length) item.append(` · ${specs.join(' · ')}`);
-                            if (row.links?.length) item.append(` · Connected via: ${row.links.join(', ')}`);
                         }
                         list.append(item);
                     }
@@ -94,42 +87,23 @@ define('eli-industrial-crm:views/connected-properties', ['helpers/record/select-
                 }
                 if (!canEdit || !acl.checkField(scope, propertyLink, 'edit') ||
                     (scope === 'Account' && !acl.checkField('RealEstateProperty', 'account', 'edit'))) return;
-                // Opportunity retains its single native Property field and editor.
-                if (opportunity) {
-                    if (!model.get('propertyId')) {
-                        const connect = document.createElement('a');
-                        connect.href = editUrl;
-                        connect.className = 'btn btn-default btn-sm';
-                        connect.textContent = 'Connect a property';
-                        body.append(' ', connect);
-                    }
-                    return;
-                }
-                const connect = document.createElement('button');
-                connect.type = 'button';
-                connect.className = 'btn btn-default btn-sm';
-                connect.textContent = 'Connect a property';
-                connect.onclick = () => new SelectRelated(view).process(model, 'properties');
-                body.append(' ', connect);
+                linkActions(view, body, propertyLink, 'RealEstateProperty', !opportunity);
             }).catch(() => { if (panel.isConnected) body.textContent = 'Properties could not be loaded.'; });
         }
         if (opportunity && acl.checkScope('RealEstateRequest', 'read') &&
             acl.checkField('Opportunity', 'request', 'read') && acl.checkField('RealEstateRequest', 'name', 'read')) {
             const body = document.createElement('div');
             top.append(section('Requirements', body));
+            const summary = document.createElement('div');
+            body.append(summary);
             const id = model.get('requestId');
-            body.textContent = id ? 'Loading requirement…' : 'No requirements connected yet.';
+            summary.textContent = id ? 'Loading requirement…' : 'No requirements connected yet.';
             if (id) {
                 Espo.Ajax.getRequest(`RealEstateRequest/${encodeURIComponent(id)}`, {}, options).then(row => {
-                    body.replaceChildren(openRecord('RealEstateRequest', row.id, row.name));
-                }).catch(() => { body.textContent = 'Requirement is unavailable.'; });
-            } else if (canEdit && acl.checkField('Opportunity', 'request', 'edit')) {
-                const connect = document.createElement('a');
-                connect.href = editUrl;
-                connect.className = 'btn btn-default btn-sm';
-                connect.textContent = 'Connect a requirement';
-                body.append(' ', connect);
+                    summary.replaceChildren(openRecord('RealEstateRequest', row.id, row.name));
+                }).catch(() => { summary.textContent = 'Requirement is unavailable.'; });
             }
+            linkActions(view, body, 'request', 'RealEstateRequest');
         }
     };
 });

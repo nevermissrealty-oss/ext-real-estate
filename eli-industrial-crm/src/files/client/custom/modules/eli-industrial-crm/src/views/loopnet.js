@@ -48,7 +48,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 this.draw();
                 if (this.options.openRefresh) this.content.querySelector('[data-role=refresh-queue]')?.scrollIntoView({block: 'nearest'});
             } catch (error) {
-                this.notice.textContent = error?.status === 403 ? 'Property Enrichment is not available for your CRM role.' :
+                this.notice.textContent = error?.status === 403 ? 'Ask your CRM administrator to enable Property Enrichment for you.' :
                     'Could not load Property Enrichment.';
             }
         }

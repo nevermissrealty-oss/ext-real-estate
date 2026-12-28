@@ -1,4 +1,5 @@
-define('eli-industrial-crm:views/record-showings', [], () => (view, target = null) => {
+define('eli-industrial-crm:views/record-showings',
+    ['eli-industrial-crm:views/record-link-actions'], linkActions => (view, target = null) => {
     const grid = view.el?.querySelector('.record-grid');
     if ((!grid && !target) || (target || view.el).querySelector('[data-name=eliRecordShowings]') || !view.getAcl().checkScope('Meeting', 'read')) return;
     const scope = view.model.entityType;
@@ -14,12 +15,20 @@ define('eli-industrial-crm:views/record-showings', [], () => (view, target = nul
     heading.append(title);
     const body = document.createElement('div');
     body.className = 'panel-body';
-    if (scope !== 'RealEstateRequest' && view.getAcl().checkScope('Meeting', 'create')) {
+    if (view.getAcl().checkScope('Meeting', 'create')) {
         const add = document.createElement('a');
-        add.className = 'btn btn-default';
-        add.textContent = 'Record showing';
+        add.className = 'btn btn-primary btn-sm';
+        add.textContent = 'Add new';
+        add.setAttribute('aria-label', 'Add new showing');
         add.href = `#EliWorkspace/showing/id=${encodeURIComponent(id)}&source=${scope}`;
         body.append(add);
+    }
+    const relation = {Contact: 'meetings', RealEstateProperty: 'eliMeetings', RealEstateRequest: 'eliShowings'}[scope];
+    if (relation) {
+        linkActions(view, body, relation, 'Meeting', true, {create: false});
+        view.listenToOnce(view.model, 'after:relate:' + relation, () => {
+            if (panel.isConnected) view.reRender();
+        });
     }
     const output = document.createElement('div');
     output.setAttribute('role', 'status');

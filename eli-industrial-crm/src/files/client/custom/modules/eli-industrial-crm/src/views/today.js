@@ -58,7 +58,7 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                 }
                 const metrics = element('div', null, 'eli-today-metrics');
                 const sections = element('div', null, 'eli-today-sections');
-                queue.append(metrics, sections);
+                queue.append(sections, metrics);
                 for (const [index, [label, records, route, emptyText]] of groups.entries()) {
                     if (index < 4 || route === '#Task/view/') {
                         const metric = element('a');
@@ -79,14 +79,17 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                     }
 
                     const section = element('section', null, 'eli-surface eli-today-section');
+                    if (index === 0) section.classList.add('eli-today-priority');
                     section.append(element('h3', label));
                     if (route === '#Task/view/') section.id = index === 0 ? 'eli-home-task-alerts' : 'eli-home-team-alerts';
                     sections.append(section);
                     if (!records.length) {
                         section.append(element('p', emptyText, 'text-muted'));
                     }
-                    for (const record of records) {
+                    const ordered = route === '#Task/view/' ? [...records].sort((a, b) => Number(b.overdue) - Number(a.overdue)) : records;
+                    for (const record of ordered) {
                         const row = document.createElement('p');
+                        if (record.overdue) row.classList.add('eli-today-overdue');
                         const link = document.createElement('a');
                         link.href = route + record.id;
                         link.textContent = record.name;
@@ -104,6 +107,7 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                             } else {
                                 const acknowledge = element('button', 'Acknowledge', 'btn btn-default btn-xs');
                                 acknowledge.type = 'button';
+                                acknowledge.title = 'Mark the alert as seen. The task stays open.';
                                 acknowledge.onclick = async () => {
                                     acknowledge.disabled = true;
                                     try {
@@ -124,7 +128,8 @@ define('eli-industrial-crm:views/today', ['views/dashlets/abstract/base'], Dashl
                             for (const [text, payload] of [['Done', {status: 'Completed'}], ['Snooze to tomorrow', snooze]]) {
                                 const button = document.createElement('button');
                                 button.type = 'button';
-                                button.className = 'btn btn-default btn-xs';
+                                button.className = text === 'Done' ? 'btn btn-primary btn-xs' : 'btn btn-default btn-xs';
+                                if (text === 'Done') button.title = 'Complete this task.';
                                 button.textContent = text;
                                 button.onclick = async () => {
                                     for (const control of row.querySelectorAll('button')) control.disabled = true;

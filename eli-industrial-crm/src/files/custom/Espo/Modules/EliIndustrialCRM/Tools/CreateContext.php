@@ -24,7 +24,7 @@ final class CreateContext
         $sources = match ($target) {
             'Opportunity' => ['', 'Contact', 'Account', 'RealEstateRequest', 'RealEstateProperty'],
             'RealEstateRequest' => ['Contact', 'Account'],
-            'Meeting' => ['', 'RealEstateProperty', 'Opportunity', 'Contact'],
+            'Meeting' => ['', 'RealEstateProperty', 'Opportunity', 'Contact', 'RealEstateRequest'],
             default => [],
         };
         if (!in_array($scope, $sources, true) || ($scope !== '' && !preg_match('/^[a-zA-Z0-9_-]{1,36}$/D', $id))) {
@@ -160,7 +160,7 @@ final class CreateContext
             }
             if (count($visible) === 1) $deal = $visible[0];
         }
-        $requirement = $deal ? $this->linked($deal, 'request', 'RealEstateRequest') : null;
+        $requirement = $scope === 'RealEstateRequest' ? $source : ($deal ? $this->linked($deal, 'request', 'RealEstateRequest') : null);
         $contact = $scope === 'Contact' ? $source : null;
         if (!$contact && $deal) $contact = $this->linked($deal, 'contact', 'Contact') ?? $this->soleContact($deal);
         if (!$contact && $requirement) $contact = $this->linked($requirement, 'contact', 'Contact');

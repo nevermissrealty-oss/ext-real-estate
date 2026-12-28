@@ -193,11 +193,13 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             const pair = el('div', null, 'ql-language-grid');
             const confirmation = el('ul', '', 'ql-review-destinations');
             confirmation.setAttribute('aria-live', 'polite');
+            const summary = el('p', '', 'ql-not-found-summary');
+            summary.setAttribute('role', 'status');
             const details = el('details');
             details.open = true;
             details.append(el('summary', 'Edit activity and destinations'), pair);
             const propertyChanges = el('div', null, 'ql-proposed-property-changes');
-            form.append(confirmation, propertyChanges, details);
+            form.append(summary, confirmation, propertyChanges, details);
             const activityFields = el('div', null, 'ql-language-grid');
             details.append(activityFields);
             const date = field(activityFields, 'Date', saved?.loggedOn ?? facts.date, null, 'date');
@@ -207,6 +209,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 options(['Interested', 'Not Interested', 'Under Consideration']));
             const followUp = field(activityFields, 'Follow-up date', saved?.followUpOn ?? facts.followUp, null, 'date');
             const selectors = {};
+            const linkRows = {};
             const resetOptions = (select, choices, selected, blank = 'None') => {
                 select.replaceChildren(new Option(blank, ''), ...choices.map(row =>
                     new Option([row.name, row.company, row.address, row.buildingArea, row.stage,
@@ -217,6 +220,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 const link = preview?.links?.[kind];
                 const current = saved?.links?.[kind];
                 const box = el('div', null, 'ql-language-link');
+                box.dataset.linkKind = kind;
                 pair.append(box);
                 const unresolved = preview?.unresolved?.includes(kind);
                 const initial = unresolved ? 'Choose a record or leave unlinked' : 'No link';
@@ -225,13 +229,26 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 resetOptions(select, current ? [current] : link?.choices ?? [], current?.id ?? link?.selected, initial);
                 if (unresolved) select.add(new Option('Leave unlinked', '__none'));
                 const hint = el('small', link?.state === 'ambiguous' ? 'Which ' + link.query + '? Compare company and last contacted, then choose.' :
-                    link?.state === 'none' ? 'No matching record. You can search again or add it below.' :
+                    link?.state === 'none' ? ({contact: 'Person', client: 'Client', company: 'Company', property: 'Property'})[kind] + ' not found —' :
                         !current && link?.state === 'blank' ? 'No reference stated.' : '');
                 box.append(hint);
                 const searchOptions = el('details', null, 'ql-link-search');
                 searchOptions.append(el('summary', 'Search another record'));
                 box.append(searchOptions);
                 const search = field(searchOptions, 'Search ' + roles[kind].toLowerCase(), link?.query, null, 'search');
+                if (!saved && link?.state !== 'certain') {
+                    const actions = el('div', null, 'ql-link-actions');
+                    const existing = button('Link existing', () => {
+                        linkRows[kind]?.stopCreating?.();
+                        searchOptions.open = true;
+                        search.focus();
+                        if (search.value) search.dispatchEvent(new Event('input', {bubbles: true}));
+                    });
+                    box.insertBefore(actions, searchOptions);
+                    actions.append(hint, existing);
+                    searchOptions.querySelector('summary').hidden = true;
+                    linkRows[kind] = {box, actions, existing, searchOptions};
+                }
                 let generation = 0;
                 let timer;
                 search.oninput = () => {
@@ -284,6 +301,36 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 return {check, fields};
             };
             const changes = {};
+            const addNew = (kind, key, title, scope, definition) => {
+                const row = linkRows[kind];
+                if (!row || !this.acl.checkScope(scope, 'create')) return;
+                const draft = el('fieldset', null, 'ql-language-grid ql-inline-create');
+                draft.hidden = true;
+                draft.append(el('legend', title), el('p', 'This record is created only when you save the activity.'));
+                const inputs = Object.fromEntries(definition.map(([name, label, value, choices]) =>
+                    [name, field(draft, label, value, choices)]));
+                const add = button('Add new', () => {
+                    row.searchOptions.open = false;
+                    selectors[kind].value = '';
+                    draft.hidden = false;
+                    add.setAttribute('aria-expanded', 'true');
+                    selectors[kind].dispatchEvent(new Event('change', {bubbles: true}));
+                    Object.values(inputs)[0].focus();
+                    updateSave();
+                }, true);
+                add.setAttribute('aria-expanded', 'false');
+                const stop = row.stopCreating = () => {
+                    draft.hidden = true;
+                    add.setAttribute('aria-expanded', 'false');
+                    updateSave();
+                };
+                draft.append(button('Cancel add new', stop));
+                row.actions.insertBefore(add, row.existing);
+                row.box.append(draft);
+                selectors[kind].addEventListener('change', () => { if (selectors[kind].value) stop(); });
+                changes[key] = () => draft.hidden ? null : Object.fromEntries(
+                    Object.entries(inputs).map(([name, input]) => [name, input.value]));
+            };
             const make = (key, title, on, definition) => {
                 const item = effect(title, on);
                 const inputs = Object.fromEntries(definition.map(([name, label, value, choices]) =>
@@ -318,14 +365,16 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     const name = preview.links[kind]?.query || '';
                     const parts = name.trim().split(/\s+/);
                     const last = parts.pop();
-                    make(key, title, false, [
+                    addNew(kind, key, title, 'Contact', [
                         ['firstName', 'First name', parts.join(' ')], ['lastName', 'Last name', last],
                         ['role', 'Contact Type', role, options(['Prospect', 'Tenant', 'Landlord', 'Broker'], 'Choose a type')],
+                        ...(kind === 'client' && this.acl.checkField('Contact', 'account', 'edit') ?
+                            [['company', 'Client company', facts.clientCompany || '']] : []),
                         ...[['emailAddress', 'Email (optional)'], ['phoneNumber', 'Phone (optional)']]
                             .filter(([name]) => this.acl.checkField('Contact', name, 'edit')),
                     ]);
                 }
-                make('newCompany', 'Create a Company', false, [['name', 'Company name', preview.links.company.query]]);
+                addNew('company', 'newCompany', 'Create a Company', 'Account', [['name', 'Company name', preview.links.company.query]]);
                 const sizes = [
                     ['size', 'Square footage', quantity(facts.size)], ['docks', 'Loading docks', quantity(facts.docks)],
                     ['ceiling', 'Clear height', quantity(facts.ceiling)], ['driveIns', 'Drive-ins', quantity(facts.driveIns)],
@@ -337,10 +386,10 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     /(?:\/month|per month)/i.test(price) ? 'USD/month' :
                         /(?:\/year|per year)/i.test(price) ? 'USD/year' :
                             /(?:\/sf|per sf)/i.test(price) ? 'USD/SF' : /\btotal\b/i.test(price) ? 'USD total' : '';
-                make('newProperty', 'Create a Property', false, [
+                addNew('property', 'newProperty', 'Create a Property', 'RealEstateProperty', [
                     ['street', 'Street address', facts.street || facts.property], ['town', 'Town', facts.town],
                     ['state', 'State', facts.state], ['zip', 'ZIP', facts.zip], ['dealType', 'Deal type', deal, options(['Sale', 'Lease', 'Both'])],
-                    ['status', 'Status', '', options(['Available'])], ...sizes,
+                    ['status', 'Status', facts.propertyStatus || '', options(['Available', 'Leased', 'Sold', 'Off Market'])], ...sizes,
                     ['price', 'Asking price', quantity(price.replace(/^\$/, ''))],
                     ['priceBasis', 'Price basis', basis, options(['USD total', 'USD/SF', 'USD/SF/year', 'USD/month', 'USD/year'])],
                 ]);
@@ -362,6 +411,10 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 !selectors[kind].value && !changes[creates[kind]]?.());
             const updateSave = () => {
                 const unresolved = unresolvedKinds();
+                const missing = unresolved.filter(kind => preview?.links?.[kind]?.state === 'none')
+                    .map(kind => kind === 'contact' ? 'Person' : labels[kind]);
+                summary.hidden = !missing.length;
+                summary.textContent = missing.length ? `Not found: ${missing.join(', ')}. Add new or link an existing record below.` : '';
                 save.disabled = contextPending || unresolved.length > 0 || this.saving === true;
                 unlinked.disabled = save.disabled;
                 gate.textContent = unresolved.length ? 'Choose, create, or leave unlinked: ' +
@@ -372,6 +425,11 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     if (select.value && select.value !== '__none') lines.push(label + ': ' + select.selectedOptions[0].textContent);
                 }
                 if (lines.length) lines.unshift(type.value + ' and notes will appear under:');
+                for (const [kind, key] of Object.entries(creates)) {
+                    const draft = changes[key]?.();
+                    if (draft) lines.push('Create ' + roles[kind].toLowerCase() + ': ' +
+                        (draft.name || draft.street || [draft.firstName, draft.lastName].filter(Boolean).join(' ') || 'name not entered'));
+                }
                 if (changes.task?.() && followUp.value) lines.push('Follow-up task due ' + followUp.value);
                 confirmation.replaceChildren(...lines.map(text => el('li', text)));
             };
@@ -422,6 +480,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             };
             selectors.contact.onchange = () => refreshLinks();
             selectors.client.onchange = () => refreshLinks();
+            selectors.company.onchange = () => updateSave();
             selectors.property.onchange = () => {
                 if (areaChange) { areaChange.check.checked = false; areaChange.fields.hidden = true; }
                 refreshLinks();
@@ -462,6 +521,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 }
                 const linkValue = select => select.value === '__none' ? '' : select.value;
                 const data = {date: date.value, type: type.value, interest: interest.value, followUp: followUp.value,
+                    companyForClientOnly: Boolean(facts.clientCompany && !facts.company),
                     notes: notes.value, pros: pros?.value || '', cons: cons?.value || '', clientId: selected('client'), contactId: selected('contact'), companyId: selected('company'),
                     propertyId: selected('property'), opportunityId: linkValue(opportunity), requirementId: linkValue(requirement)};
                 if (!saved) {

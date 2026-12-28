@@ -14,19 +14,23 @@ final class QuickLogEvidence
             return null;
         }
         $afterAddress = substr($text, strpos($text, $address[0]) + strlen($address[0]));
-        preg_match('/^\s*,\s*([\pL .\'-]+?)\s*,\s*([A-Z]{2})\b/u', $afterAddress, $locality);
-        preg_match('/\b(?:for\s+(?:client\s+)?|client\s+)([\pL.\'-]+(?:\s+[\pL.\'-]+){0,4}?)(?=\s+(?:and\b|who\b|about\b|pros?\b|cons?\b|follow\s+up\b)|[,;:]|$)/iu', $afterAddress, $client);
+        preg_match('/^\s*,\s*([\pL .\'-]+?)\s*,\s*([A-Z]{2})\b(?:\s+(\d{5}(?:-\d{4})?))?/iu', $afterAddress, $locality);
+        preg_match('/\b(?:for\s+(?:client\s+)?|client\s+)([\pL.\'-]+(?:\s+[\pL.\'-]+){0,12}?)(?=\s+(?:and\b|who\b|about\b|pros?\b|cons?\b|follow\s+up\b)|[,;:]|$)/iu', $afterAddress, $client);
         if (!isset($client[1])) return null;
+        [$clientName, $clientCompany] = self::client($client[1]);
         preg_match('/\bfollow\s+up\s+(?:on\s+)?((?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|today|tomorrow|\d{4}-\d{2}-\d{2})\b/i', $text, $follow);
-        $parts = [];
+        preg_match('/\b(?:property\s+)?status\s*(?::|is)\s*(available|leased|sold|off[- ]market)\b/i', $text, $status);
+        $parts = ['propertyStatus' => self::propertyStatus($status[1] ?? '')];
         foreach (['pros', 'cons'] as $kind) {
             if (preg_match('/\b' . $kind . '\s*:\s*(.+?)(?=\s*\b(?:pros|cons)\s*:|\s*\bfollow\s+up\b|$)/isu', $text, $part)) {
                 $parts[$kind] = trim($part[1], " \t\n\r;");
             }
         }
         return $parts + [
-            'contact' => self::person($broker[1]), 'client' => self::person($client[1]), 'company' => '',
-            'property' => '', 'street' => trim($address[1]), 'town' => trim($locality[1] ?? ''), 'state' => $locality[2] ?? '',
+            'contact' => self::person($broker[1]), 'client' => $clientName, 'company' => '',
+            'clientCompany' => $clientCompany,
+            'property' => '', 'street' => trim($address[1]), 'town' => trim($locality[1] ?? ''),
+            'state' => strtoupper($locality[2] ?? ''), 'zip' => $locality[3] ?? '',
             'date' => preg_match('/\byesterday\b/i', $text) ? QuickLogLanguage::date('yesterday', $today) : $today,
             'followUp' => QuickLogLanguage::date($follow[1] ?? '', $today), 'type' => 'Call',
             'role' => 'Broker', 'change' => '', 'interest' => '',
@@ -38,6 +42,14 @@ final class QuickLogEvidence
         return trim(preg_replace('/^(?:(?:mr|mrs|ms|dr)\.?\s+)+/i', '', trim($name)));
     }
 
+    public static function propertyStatus(string $status): string
+    {
+        return match (strtolower(trim($status))) {
+            'available' => 'Available', 'leased' => 'Leased', 'sold' => 'Sold',
+            'off market', 'off-market' => 'Off Market', default => '',
+        };
+    }
+
     public static function normalize(string $value, bool $street = false): string
     {
         $value = trim(preg_replace('/[^\pL\pN]+/u', ' ', mb_strtolower($value)));
@@ -46,6 +58,23 @@ final class QuickLogEvidence
             ' boulevard ' => ' blvd ', ' court ' => ' ct ', ' lane ' => ' ln ', ' highway ' => ' hwy ',
             ' parkway ' => ' pkwy ', ' place ' => ' pl ', ' terrace ' => ' ter ',
         ])) : $value;
+    }
+
+    public static function client(string $name, string $company = ''): array
+    {
+        $parts = preg_split('/\s+(?:at|from|of)\s+/iu', trim($name), 2);
+        return [self::person($parts[0]), $company ?: ($parts[1] ?? '')];
+    }
+
+    public static function civicStreet(string $value): ?string
+    {
+        $street = self::normalize(explode(',', $value, 2)[0], true);
+        if (!preg_match('/^(\d+[a-z]?) (.+)$/D', $street, $parts)) return null;
+        $direction = '(?:n|s|e|w|ne|nw|se|sw|north|south|east|west|northeast|northwest|southeast|southwest)';
+        $name = preg_replace('/ ' . $direction . '$/D', '', $parts[2]);
+        $name = preg_replace('/ (?:ave|rd|st|dr|blvd|ct|ln|hwy|pkwy|pl|ter|way)$/D', '', $name);
+        $name = preg_replace('/^' . $direction . ' /D', '', $name);
+        return $name === '' ? null : $parts[1] . ' ' . $name;
     }
 
     public static function availableSf(string $text): ?int

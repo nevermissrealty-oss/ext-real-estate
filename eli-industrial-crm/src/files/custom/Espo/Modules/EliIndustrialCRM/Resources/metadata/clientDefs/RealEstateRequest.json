@@ -16,6 +16,10 @@
         "list": [
             "__APPEND__",
             "eli-industrial-crm:handlers\/lead-import"
+        ],
+        "record\/detail": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/record-link-actions"
         ]
     },
     "sidePanels": {
@@ -47,6 +51,9 @@
         },
         "opportunities": {
             "createHandler": "eli-industrial-crm:handlers\/create-context"
+        },
+        "eliShowings": {
+            "selectHandler": "eli-industrial-crm:handlers\/select-showings"
         }
     },
     "dynamicHandler": null,

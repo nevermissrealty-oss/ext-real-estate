@@ -1,5 +1,6 @@
 define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industrial-crm:views/inventory-map',
-    'eli-industrial-crm:views/loopnet-client', 'eli-industrial-crm:views/record-showings'], (Detail, InventoryMap, loopnet, showings) => {
+    'eli-industrial-crm:views/loopnet-client', 'eli-industrial-crm:views/record-showings',
+    'eli-industrial-crm:views/record-link-actions'], (Detail, InventoryMap, loopnet, showings, linkActions) => {
     const sections = [
         ['Overview', 'Overview'], ['People', 'People'], ['Specs', 'Industrial specifications'],
         ['Pricing', 'Pricing and terms'], ['Map', 'Geocoding'], ['Record Info', 'Record information'],
@@ -14,6 +15,13 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
         History: 'No activity history yet.', Tasks: 'No tasks yet.',
     };
     return class extends Detail {
+        setup() {
+            super.setup();
+            this.listenTo(this.model, 'after:relate:contacts', () => {
+                const body = this.el.querySelector('[data-eli-section="People"] > .panel-body');
+                if (body) this.showPeople(body);
+            });
+        }
         afterRender() {
             super.afterRender();
             this.detailMap?.map.remove();
@@ -65,15 +73,16 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                     });
                     nav.append(button);
                 }
-                const link = document.createElement('a');
-                link.className = 'btn btn-default eli-fill-missing';
-                link.textContent = 'Fill missing info';
-                link.title = 'Property Enrichment';
-                nav.append(link);
+                const actions = document.createElement('div');
+                actions.className = 'eli-enrichment-action';
+                metrics.before(actions);
                 loopnet.access().then(allowed => {
-                    if (!link.isConnected) return;
-                    if (allowed) link.href = '#EliConnectors/loopnet/id=' + encodeURIComponent(this.model.id);
-                    else { link.title = 'Property Enrichment - admin access required'; link.addEventListener('click', e => { e.preventDefault(); Espo.Ui.error('Property Enrichment requires admin access.'); }); }
+                    if (!actions.isConnected || !allowed) return;
+                    const link = document.createElement('a');
+                    link.className = 'btn btn-primary eli-fill-missing';
+                    link.textContent = 'Fill missing info';
+                    link.href = '#EliConnectors/loopnet/id=' + encodeURIComponent(this.model.id);
+                    actions.append(link);
                 });
                 metrics.after(nav);
                 this.updateJumpPosition();
@@ -114,7 +123,10 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                         const value = this.model.get(cell.dataset.name);
                         return value == null || value === '' || (Array.isArray(value) && !value.length);
                     });
-                    if (name === 'People') this.showPeople(body);
+                    if (name === 'People') {
+                        linkActions(this, body, 'contacts', 'Contact', true);
+                        this.showPeople(body);
+                    }
                     if (blank.length) {
                         blank.forEach(cell => cell.hidden = true);
                         const show = document.createElement('button'); show.type = 'button';
@@ -129,6 +141,7 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
             }
         }
         async showPeople(body) {
+            body.querySelector(':scope > .eli-property-people')?.remove();
             const area = document.createElement('div');
             area.className = 'eli-property-people';
             area.textContent = 'Loading linked people…';

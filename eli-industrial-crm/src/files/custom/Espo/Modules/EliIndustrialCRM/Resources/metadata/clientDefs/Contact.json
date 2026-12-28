@@ -28,6 +28,9 @@
             "link": "requestsPrimary",
             "createHandler": "eli-industrial-crm:handlers\/create-context",
             "select": false
+        },
+        "meetings": {
+            "selectHandler": "eli-industrial-crm:handlers\/select-showings"
         }
     },
     "sidePanels": {
@@ -56,6 +59,10 @@
         "list": [
             "__APPEND__",
             "eli-industrial-crm:handlers\/lead-import"
+        ],
+        "record\/detail": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/record-link-actions"
         ]
     }
 }

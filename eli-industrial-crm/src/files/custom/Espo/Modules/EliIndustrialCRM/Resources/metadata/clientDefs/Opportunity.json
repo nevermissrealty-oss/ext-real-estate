@@ -246,13 +246,18 @@
         "eliShowings": {
             "create": false,
             "select": false,
-            "rowActionsView": "views\/record\/row-actions\/empty"
+            "rowActionsView": "views\/record\/row-actions\/empty",
+            "selectHandler": "eli-industrial-crm:handlers\/select-showings"
         }
     },
     "viewSetupHandlers": {
         "list": [
             "__APPEND__",
             "eli-industrial-crm:handlers\/lead-import"
+        ],
+        "record\/detail": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/record-link-actions"
         ]
     }
 }

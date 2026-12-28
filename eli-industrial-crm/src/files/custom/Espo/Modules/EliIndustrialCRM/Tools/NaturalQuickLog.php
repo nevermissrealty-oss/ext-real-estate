@@ -56,13 +56,27 @@ final class NaturalQuickLog
         $links = [];
         foreach (self::SCOPES as $kind => $scope) {
             $query = $facts[$kind] ?? '';
-            if ($kind === 'contact' && $query === '') $query = $facts['company'] ?? '';
+            if ($kind === 'company' && $query === '') $query = $facts['clientCompany'] ?? '';
             if ($kind === 'property') $query = ($facts['street'] ?? '') ?: $query;
             if (in_array($kind, ['contact', 'client'], true)) $query = QuickLogEvidence::person($query);
-            $search = $kind === 'property' ? trim($query . ' ' . ($facts['town'] ?? '') . ' ' . ($facts['state'] ?? '')) : $query;
-            $choices = $query !== '' && $this->acl->checkScope($scope, 'read') ? $this->manual->search($kind, $search, wholeTokens: true) : [];
+            $canRead = $this->acl->checkScope($scope, 'read') && $this->acl->checkField($scope, 'name') &&
+                ($kind !== 'property' || $this->acl->checkField($scope, 'address'));
+            $choices = $query !== '' && $canRead ? $this->manual->search($kind, $query, wholeTokens: true) : [];
             $exact = array_values(array_filter($choices, fn (array $row) => $this->exact($kind, $query, $row)));
-            $certain = count($exact) === 1 && (count($choices) === 1 || $kind === 'property');
+            if ($kind === 'property' && count($exact) > 1 && count($choices) < 20 && !empty($facts['town'])) {
+                $street = QuickLogEvidence::normalize($query, true);
+                $full = array_values(array_filter($exact, static function (array $row) use ($facts, $street): bool {
+                    if (QuickLogEvidence::normalize($row['street'], true) !== $street) return false;
+                    foreach (['town', 'state', 'zip'] as $field) {
+                        if (!empty($facts[$field]) && QuickLogEvidence::normalize($facts[$field]) !==
+                            QuickLogEvidence::normalize($row[$field])) return false;
+                    }
+                    return true;
+                }));
+                if (count($full) === 1) $exact = $full;
+            }
+            $certain = count($exact) === 1 &&
+                (!in_array($kind, ['contact', 'client'], true) || str_contains($query, ' ') || count($choices) === 1);
             $links[$kind] = ['query' => $query, 'choices' => $choices,
                 'selected' => $certain ? $exact[0]['id'] : '',
                 'state' => $certain ? 'certain' : ($choices ? 'ambiguous' : ($query !== '' ? 'none' : 'blank'))];
@@ -247,8 +261,24 @@ final class NaturalQuickLog
             $company = $this->createdEffect('Account', ['name' => $name], $effects, $confirmed['Account'] ?? false);
         }
         if ($create) {
-            $contact = $this->createPerson($contact, $input['newContact'] ?? null, $company, $effects, $confirmed);
-            $client = $this->createPerson($client, $input['newClient'] ?? null, null, $effects, $confirmed);
+            $contactCompany = ($input['companyForClientOnly'] ?? false) === true ? null : $company;
+            $contact = $this->createPerson($contact, $input['newContact'] ?? null, $contactCompany, $effects, $confirmed);
+            $newClient = $input['newClient'] ?? null;
+            $clientCompany = null;
+            if (is_array($newClient) && ($name = trim($this->text($newClient, 'company', 150))) !== '') {
+                $normalized = QuickLogEvidence::normalize($name);
+                if ($company && QuickLogEvidence::normalize($company->get('name')) === $normalized) {
+                    $clientCompany = $company;
+                } else {
+                    $matches = array_values(array_filter($this->manual->search('company', $name, wholeTokens: true),
+                        static fn (array $row) => QuickLogEvidence::normalize($row['name']) === $normalized));
+                    if (count($matches) !== 1) {
+                        throw new BadRequest('Choose or add the client company in Box 2, or clear Client company.');
+                    }
+                    $clientCompany = $this->records->read('Account', $matches[0]['id']);
+                }
+            }
+            $client = $this->createPerson($client, $newClient, $clientCompany, $effects, $confirmed);
         }
         if ($contact && $client && $contact->getId() === $client->getId()) {
             throw new BadRequest('Choose separate records for the person contacted and the client, or leave one unlinked.');
@@ -265,7 +295,7 @@ final class NaturalQuickLog
             $values = ['name' => $street, 'addressStreet' => $street, 'addressCity' => $town,
                 'addressState' => $this->text($new, 'state', 50) ?: null,
                 'addressPostalCode' => $this->text($new, 'zip', 12) ?: null,
-                'status' => $this->option($new, 'status', ['', 'Available']) ?: null,
+                'status' => $this->option($new, 'status', ['', 'Available', 'Leased', 'Sold', 'Off Market']) ?: null,
                 'eliOffering' => $deal ?: null, 'type' => match ($deal) {'Sale' => 'Sale', 'Lease' => 'Rent', default => null},
                 'eliAvailableSf' => $this->number($new, 'size', true), 'eliDocks' => $this->number($new, 'docks', true),
                 'eliClearHeight' => $this->number($new, 'ceiling'), 'eliDriveIns' => $this->number($new, 'driveIns', true)];
@@ -553,14 +583,10 @@ final class NaturalQuickLog
     private function exact(string $kind, string $query, array $row): bool
     {
         $query = QuickLogEvidence::normalize($query, $kind === 'property');
-        if (in_array($kind, ['contact', 'client'], true) && !str_contains($query, ' ')) return false;
-        $candidate = $kind === 'property' && preg_match('/^\d/', $query) ? $row['street'] : $row['name'];
-        $candidate = QuickLogEvidence::normalize($candidate, $kind === 'property');
-        if ($kind === 'property' && preg_match('/^\d/', $query)) {
-            $suffix = '/ (?:ave|rd|st|dr|blvd|ct|ln|hwy|pkwy|pl|ter|way)$/D';
-            if (!preg_match($suffix, $query)) $candidate = preg_replace($suffix, '', $candidate);
+        if ($kind === 'property' && ($street = QuickLogEvidence::civicStreet($query)) !== null) {
+            return $street === QuickLogEvidence::civicStreet($row['street']);
         }
-        return $query !== '' && $query === $candidate;
+        return $query !== '' && $query === QuickLogEvidence::normalize($row['name'], $kind === 'property');
     }
 
     private function proof(string $key, string $original, array $unresolved): string
