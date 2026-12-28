@@ -74,6 +74,19 @@ define('eli-industrial-crm:views/record-email', ['view'], View => {
             title.append(node('h1', 'Record email'), node('p', scopes[page.scope] + ' · ' + page.name),
                 node('p', page.engine));
             heading.append(title, link('Back to record', '#' + page.scope + '/view/' + encodeURIComponent(page.id)));
+            for (const provider of ['gmail', 'outlook']) {
+                const sender = page.senders?.[provider];
+                const label = provider === 'gmail' ? 'Gmail' : 'Outlook';
+                heading.append(sender?.connected ? node('span', label + ' sender connected', 'btn ec-button disabled') :
+                    button('Connect ' + label + ' sender', async () => {
+                        await this.perform(async () => {
+                            const result = await Espo.Ajax.postRequest(route + 'connect-sender', {provider}, options);
+                            if (result.authorizationUrl) window.location.href = result.authorizationUrl;
+                            else { this.status.textContent = result.message || 'Refresh to check sender status.'; await this.load(); }
+                        });
+                    }));
+                if (sender?.message) heading.append(node('span', label + ': ' + sender.message));
+            }
             this.composer = node('section', null, 'ec-card');
             const timeline = node('section', null, 'ec-card');
             timeline.append(node('h2', 'Email timeline', 'h4'),
@@ -108,6 +121,14 @@ define('eli-industrial-crm:views/record-email', ['view'], View => {
                     if (entry.status.startsWith('Approved') || entry.status.startsWith('Simulated')) {
                         item.append(button('Continue thread', () => this.compose(entry)));
                     }
+                    if (entry.canSend) item.append(button('Send now', async () => {
+                        if (!window.confirm('Send this approved email now to ' + entry.to + '?')) return;
+                        await this.perform(async () => {
+                            await Espo.Ajax.postRequest(route + 'send', {id: entry.id, revision: entry.revision}, options);
+                            await this.load();
+                            this.status.textContent = 'Email sent and logged.';
+                        });
+                    }));
                     if (entry.canSimulate) item.append(button('Simulate delivery', async () => {
                         await this.perform(async () => {
                             await Espo.Ajax.postRequest(route + 'simulate', {id: entry.id, revision: entry.revision}, options);
@@ -131,7 +152,7 @@ define('eli-industrial-crm:views/record-email', ['view'], View => {
             const form = node('form');
             form.append(node('h2', reply ? 'Continue email thread' : 'Compose email', 'h4'),
                 node('p', 'From: ' + (page.from || 'Eli mailbox pending configuration')),
-                node('p', 'Submit to Approval Queue. Approval records a dry-run decision.'));
+                node('p', 'Submit to Approval Queue. After approval, use Send now on the timeline. Nothing sends automatically.'));
             const provider = field(form, 'Mailbox', 'select');
             provider.add(new Option('Gmail', 'gmail'));
             provider.add(new Option('Outlook', 'outlook'));

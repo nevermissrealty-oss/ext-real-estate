@@ -74,3 +74,18 @@ approved. This branch needs no Composio credentials or send scope.
 The branch establishes only local thread links, including replies to approved
 Outlook intake. It does not sync provider threads, import Gmail Inbox messages
 into intake, upload attachments externally, or prove a live OAuth grant.
+
+## Live sender wiring (Dec 27, 2026)
+
+Dedicated Composio-managed sender auth configs created: Gmail
+`eli-crm-gmail-send` (gmail.send + userinfo.email, tool-restricted to
+GMAIL_SEND_EMAIL) and Outlook `eli-crm-outlook-send` (Mail.Send + User.Read +
+offline_access, tool-restricted to OUTLOOK_SEND_EMAIL). IDs live only in
+server env `COMPOSIO_GMAIL_SEND_AUTH_CONFIG` /
+`COMPOSIO_OUTLOOK_SEND_AUTH_CONFIG`. Read-only configs unchanged.
+Eli connects each sender from Record email ("Connect Gmail/Outlook sender"),
+selecting his exact mailbox on the provider consent screen. Send requires:
+approved exact revision + explicit "Send now" + exactly one ACTIVE sender
+account + verified sender config scopes. Attachments block live send until
+provider encoding is proven. Receipt logged in the draft envelope; ambiguous
+provider result must be reconciled before retry.

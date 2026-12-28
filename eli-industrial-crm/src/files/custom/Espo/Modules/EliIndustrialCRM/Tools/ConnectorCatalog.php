@@ -32,6 +32,24 @@ final class ConnectorCatalog
             'Review envelope status. Proposed signature requests stay in Approval Queue.'],
     ];
 
+    // Dedicated sender configs, separate from read-only configs. Exact scopes only.
+    public const SENDERS = [
+        'gmail' => ['COMPOSIO_GMAIL_SEND_AUTH_CONFIG',
+            ['https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/userinfo.email'],
+            'GMAIL_SEND_EMAIL'],
+        'outlook' => ['COMPOSIO_OUTLOOK_SEND_AUTH_CONFIG',
+            ['Mail.Send', 'User.Read', 'offline_access'], 'OUTLOOK_SEND_EMAIL'],
+    ];
+
+    public static function verifiesSenderConfig(string $key, string $id, array $config): bool
+    {
+        if (!isset(self::SENDERS[$key]) || $id === '' || ($config['id'] ?? null) !== $id ||
+            ($config['toolkit']['slug'] ?? null) !== $key || ($config['auth_scheme'] ?? null) !== 'OAUTH2' ||
+            ($config['status'] ?? null) !== 'ENABLED') return false;
+        $required = self::SENDERS[$key][1]; sort($required, SORT_STRING);
+        return self::scopeList($config['credentials']['scopes'] ?? null) === $required;
+    }
+
     // Exact deployed bundles are pinned separately. This list limits which scopes a pin can authorize.
     private const MANAGED_READ_SCOPES = [
         'outlook' => ['Mail.Read', 'Calendars.Read', 'MailboxSettings.Read', 'User.Read', 'openid', 'profile', 'email', 'offline_access'],
