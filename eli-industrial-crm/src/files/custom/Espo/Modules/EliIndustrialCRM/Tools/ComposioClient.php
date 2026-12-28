@@ -158,6 +158,26 @@ final class ComposioClient
         return $url;
     }
 
+    /** Explicit post-approval send only. No attachments until provider encoding is proven. */
+    public function sendEmail(string $provider, string $owner, string $account, string $to,
+        string $subject, string $body): array
+    {
+        $tool = ConnectorCatalog::SENDERS[$provider][2] ?? throw new RuntimeException('Unsupported mailbox.');
+        $args = $provider === 'gmail'
+            ? ['recipient_email' => $to, 'subject' => $subject, 'body' => $body, 'is_html' => false, 'user_id' => 'me']
+            : ['to' => $to, 'subject' => $subject, 'body' => $body, 'is_html' => false, 'save_to_sent_items' => true];
+        $result = $this->request('POST', '/tools/execute/' . $tool, [
+            'connected_account_id' => $account, 'user_id' => $owner, 'arguments' => $args,
+        ]);
+        if (($result['successful'] ?? false) !== true) {
+            throw new RuntimeException('The provider did not confirm sending. Do not retry until reconciled.');
+        }
+        $data = is_array($result['data'] ?? null) ? $result['data'] : [];
+        $row = is_array($data['response_data'] ?? null) ? $data['response_data'] : $data;
+        return ['providerMessageId' => is_string($row['id'] ?? null) ? $row['id'] : null,
+            'providerThreadId' => is_string($row['threadId'] ?? null) ? $row['threadId'] : null];
+    }
+
     public function disconnect(string $id, string $status): void
     {
         if ($this->fixture()) {

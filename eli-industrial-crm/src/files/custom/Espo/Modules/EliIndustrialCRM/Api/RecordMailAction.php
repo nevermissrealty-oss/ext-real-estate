@@ -31,6 +31,8 @@ final class RecordMailAction implements Action
             $data = match ($operation) {
                 'stage' => $this->mail->stage($input),
                 'simulate' => $this->mail->simulate($input),
+                'connect-sender' => $this->mail->connectSender($input['provider'] ?? null),
+                'send' => $this->mail->send($input),
                 default => throw new NotFound(),
             };
         }

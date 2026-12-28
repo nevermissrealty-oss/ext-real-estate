@@ -25,7 +25,7 @@ final class RecordMail
 
     public function __construct(private User $user, private Records $records, private EntityManager $entities,
         private Approvals $approvals, private ComposioMailStub $stub, private Config $config,
-        private EmailIntakeAllowlist $allowlist) {}
+        private EmailIntakeAllowlist $allowlist, private ComposioClient $composio) {}
 
     public function access(): void
     {
@@ -60,11 +60,14 @@ final class RecordMail
             $rows[] = [
                 'id' => $draft->getId(), 'mailbox' => $envelope['provider'], 'from' => $envelope['from'],
                 'to' => $draft->get('recipient'), 'subject' => $draft->get('subject'), 'body' => $draft->get('body'),
-                'status' => isset($envelope['simulation']) ? 'Simulated delivery · no email sent' : $draft->get('status'),
+                'status' => isset($envelope['sent']) ? 'Sent' : (isset($envelope['simulation']) ? 'Simulated delivery · no email sent' : $draft->get('status')),
                 'at' => $envelope['simulation']['at'] ?? $draft->get('connectorMailAt'), 'thread' => $envelope['thread'],
                 'replyTo' => $envelope['replyTo'], 'revision' => $draft->get('revision'),
                 'canSimulate' => !isset($envelope['simulation']) && $draft->get('status') === 'Approved (dry run)' &&
                     $this->stub->available(),
+                'canSend' => !isset($envelope['sent']) && !isset($envelope['simulation']) &&
+                    $draft->get('status') === 'Approved (dry run)' && empty($envelope['attachments']),
+                'sent' => $envelope['sent'] ?? null,
                 'attachments' => self::fileNames($envelope),
             ];
         }
@@ -81,7 +84,9 @@ final class RecordMail
         }
         return ['name' => $record->get('name'), 'scope' => $scope, 'id' => $id, 'recipient' => $recipient,
             'templates' => self::TEMPLATES, 'from' => $this->fromAddress(), 'timeline' => $rows, 'received' => $received,
-            'engine' => $this->stub->available() ? 'Fixture simulation · no send transport' : 'Disconnected · drafts only'];
+            'senders' => $this->senderStatus(),
+            'engine' => $this->stub->available() ? 'Fixture simulation · no send transport' :
+                'Approval first, then explicit Send from the connected mailbox'];
     }
 
     private function received(Entity $record): array
@@ -165,6 +170,76 @@ final class RecordMail
         $envelope = ['provider' => $provider, 'from' => $from, 'thread' => $thread, 'replyTo' => $reply,
             'attachments' => $this->files($input['attachments'] ?? [])];
         return $this->approvals->prepareRecordEmail($record, $recipient, $subject, $body, $envelope, $key);
+    }
+
+    private function owner(): string
+    {
+        $key = (string) $this->config->get('cryptKey');
+        if ($key === '') throw new Forbidden('The server cannot verify connection ownership.');
+        return hash_hmac('sha256', 'eli-composio:' . $this->user->getId(), $key);
+    }
+
+    public function senderStatus(): array
+    {
+        $out = [];
+        foreach (ConnectorCatalog::SENDERS as $provider => [$variable]) {
+            $id = trim((string) getenv($variable));
+            $connected = false; $message = null;
+            try {
+                if ($id === '' || !$this->composio->configured()) $message = 'Sender not configured on server.';
+                elseif (!ConnectorCatalog::verifiesSenderConfig($provider, $id, $this->composio->authConfig($id)))
+                    $message = 'Sender authorization configuration could not be verified.';
+                else $connected = in_array('ACTIVE', $this->composio->accounts($this->owner(), $provider, $id), true);
+            } catch (\RuntimeException) { $message = 'Sender status temporarily unavailable.'; }
+            $out[$provider] = ['connected' => $connected, 'message' => $message];
+        }
+        return $out;
+    }
+
+    public function connectSender(mixed $provider): array
+    {
+        if (!is_string($provider) || !isset(ConnectorCatalog::SENDERS[$provider]))
+            throw new BadRequest('Choose Gmail or Outlook.');
+        $id = trim((string) getenv(ConnectorCatalog::SENDERS[$provider][0]));
+        if ($id === '' || !ConnectorCatalog::verifiesSenderConfig($provider, $id, $this->composio->authConfig($id)))
+            throw new Forbidden('Sender authorization configuration could not be verified.');
+        if ($this->composio->accounts($this->owner(), $provider, $id))
+            return ['message' => 'A sender connection already exists or is awaiting authorization. Refresh first.'];
+        $site = rtrim((string) $this->config->get('siteUrl'), '/');
+        $url = $this->composio->connect($this->owner(), $id, $site . '/#EliConnectors/email');
+        return $url ? ['authorizationUrl' => $url] : ['message' => 'Connected.'];
+    }
+
+    public function send(array $input): array
+    {
+        $id = $input['id'] ?? null;
+        $draft = $this->ownedDraft($id);
+        $envelope = self::envelope($draft);
+        if (isset($envelope['sent'])) return ['sent' => true, 'receipt' => $envelope['sent']];
+        if ($draft->get('status') !== 'Approved (dry run)' || $draft->get('revision') !== ($input['revision'] ?? null))
+            throw new Conflict('Approve this exact draft revision before sending.');
+        if (!empty($envelope['attachments']))
+            throw new Conflict('Attachments are not enabled for live send yet. Remove them via a replacement draft.');
+        $provider = $envelope['provider'];
+        $configId = trim((string) getenv(ConnectorCatalog::SENDERS[$provider][0]));
+        if (!ConnectorCatalog::verifiesSenderConfig($provider, $configId, $this->composio->authConfig($configId)))
+            throw new Forbidden('Sender authorization configuration could not be verified.');
+        $active = array_keys(array_filter($this->composio->accounts($this->owner(), $provider, $configId),
+            static fn ($status) => $status === 'ACTIVE'));
+        if (count($active) !== 1) throw new Conflict('Connect exactly one ' . ucfirst($provider) . ' sender mailbox first.');
+        $receipt = $this->composio->sendEmail($provider, $this->owner(), $active[0],
+            $draft->get('recipient'), $draft->get('subject'), $draft->get('body'));
+        $receipt += ['at' => gmdate('Y-m-d H:i:s'), 'provider' => $provider];
+        $this->entities->getTransactionManager()->run(function () use ($id, $envelope, $receipt): void {
+            $locked = $this->ownedDraft($id, true);
+            $current = self::envelope($locked);
+            if (!isset($current['sent'])) {
+                $current['sent'] = $receipt;
+                $locked->set('connectorReference', json_encode($current, JSON_THROW_ON_ERROR));
+                $this->entities->saveEntity($locked, ['silent' => true]);
+            }
+        });
+        return ['sent' => true, 'receipt' => $receipt];
     }
 
     public function attachment(mixed $id, mixed $index): array
