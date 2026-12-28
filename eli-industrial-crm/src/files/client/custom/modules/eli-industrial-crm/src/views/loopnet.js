@@ -207,8 +207,19 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                             break;
                         }
                         if (reply.status === 'match') {
-                            await client.post('stage', {id, candidate: reply.candidate});
-                            resultNotes.push(`${address(item)} staged.`);
+                            if (Object.keys(reply.candidate.specs).length || reply.candidate.photos.length || reply.candidate.notes.length) {
+                                try {
+                                    await client.post('stage', {id, candidate: reply.candidate});
+                                    resultNotes.push(`${address(item)} staged for review.`);
+                                } catch (error) {
+                                    const reason = error?.getResponseHeader?.('X-Status-Reason') || 'CRM declined to stage the source.';
+                                    await client.post('lookup-log', {job: jobs[id], outcomes: [...reply.outcomes,
+                                        {url: reply.candidate.source, status: 'rejected', reason}]});
+                                    resultNotes.push(`${address(item)}: ${reason}`);
+                                }
+                            } else {
+                                resultNotes.push(`${address(item)}: Exact source found, with no proposed facts.`);
+                            }
                         } else {
                             resultNotes.push(`${address(item)}: ${statuses[reply.status] || 'No proposal.'}`);
                         }
@@ -247,12 +258,29 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 const proposed = node('section', undefined, 'ln-column');
                 current.append(node('h3', 'Current CRM record', 'h5'));
                 proposed.append(node('h3', 'Source proposal', 'h5'));
+                const selected = new Set();
+                const checkbox = (key, text, enabled) => {
+                    const label = node('label');
+                    const input = node('input');
+                    input.type = 'checkbox';
+                    input.disabled = !enabled || proposal.status !== 'Pending';
+                    input.onchange = () => input.checked ? selected.add(key) : selected.delete(key);
+                    label.append(input, ' ', text);
+                    return label;
+                };
                 for (const field of proposal.fields) {
                     current.append(node('p', `${field.label}: ${value(field.current)}`));
-                    proposed.append(node('p', `${field.label}${historical ? '*' : ''}: ${value(field.proposed)} · ${field.willFill ? 'Fill blank' : 'Keep current'}`));
+                    const unit = field.key === 'eliAskingRent' ? ' USD/SF/year' : '';
+                    proposed.append(node('p'));
+                    proposed.lastChild.append(checkbox(field.key,
+                        `${field.label}${historical ? '*' : ''}: ${value(field.proposed)}${unit}${field.warning ? ' · ' + field.warning : ''}`,
+                        field.willFill));
                 }
-                current.append(node('p', `Photos: ${proposal.existingPhotos}`));
-                proposed.append(node('p', `Photos${historical ? '*' : ''}: ${proposal.photos.length} · ${proposal.willAddPhotos ? 'Fill blank' : 'Keep current'}`));
+                for (const note of proposal.notes || []) proposed.append(node('p', note));
+                if (proposal.photos.length) {
+                    current.append(node('p', `Photos: ${proposal.existingPhotos}`));
+                    proposed.append(checkbox('images', `Photos${historical ? '*' : ''}: ${proposal.photos.length}`, proposal.willAddPhotos));
+                }
                 const photos = node('div', undefined, 'ln-photos');
                 for (const photo of proposal.photos) {
                     if (!photo.data) continue;
@@ -266,9 +294,13 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 section.append(comparison);
                 const actions = node('div', undefined, 'ln-actions');
                 const decide = async operation => {
+                    if (operation === 'approve' && !selected.size) {
+                        this.notice.textContent = 'Check the fields to approve.';
+                        return;
+                    }
                     for (const button of actions.children) button.disabled = true;
                     try {
-                        const result = await client.post(operation, {id});
+                        const result = await client.post(operation, {id, fields: [...selected]});
                         this.notice.textContent = `${result.status}. ${result.applied.length ? `Filled: ${result.applied.join(', ')}.` : 'No property fields changed.'}`;
                         await this.refresh();
                     } catch (error) {
@@ -278,7 +310,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 };
                 actions.append(action('Back to queue', () => this.draw()));
                 if (proposal.status === 'Pending') {
-                    actions.append(action('Reject', () => decide('reject')), action('Approve blanks only', () => decide('approve'), true));
+                    actions.append(action('Reject', () => decide('reject')), action('Approve checked fields', () => decide('approve'), true));
                 }
                 section.append(actions);
                 this.content.replaceChildren(section);

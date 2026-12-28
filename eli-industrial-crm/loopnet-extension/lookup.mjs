@@ -1,3 +1,4 @@
+import {parseSpecs} from './specs.mjs';
 import {photoHosts, providerDomains, providerHosts, publicPath} from './sources.mjs';
 const states = {
     AL: 'alabama', AK: 'alaska', AZ: 'arizona', AR: 'arkansas', CA: 'california', CO: 'colorado',
@@ -116,10 +117,7 @@ function facts(page) {
         for (let i = 0; i + 1 < cells.length; i += 2) add(cells[i], cells[i + 1]);
     }
     for (const term of page.querySelectorAll('dt')) if (term.nextElementSibling?.tagName === 'DD') add(term, term.nextElementSibling);
-    return (...labels) => {
-        const result = new Set(labels.flatMap(label => [...(values.get(label) ?? [])]));
-        return result.size === 1 ? [...result][0] : '';
-    };
+    return (...labels) => [...new Set(labels.flatMap(label => [...(values.get(label) ?? [])]))];
 }
 
 export function parseCandidate(page, source, expected) {
@@ -137,25 +135,8 @@ export function parseCandidate(page, source, expected) {
     const market = marketState(page, headings, read, provider === 'loopnet.com' && new URL(source).pathname.startsWith('/property/'));
     if (!market) return null;
     const kind = market === 'active' ? 'listing' : 'off-market';
-    const numbers = (value, pattern) => {
-        const matched = pattern.exec(value);
-        return matched ? Number(matched[1].replaceAll(',', '')) : undefined;
-    };
-    const sf = /^([\d,]+)\s*(?:sf|sq\.?\s*ft\.?|square feet)$/i;
-    const specs = {
-        eliBuildingSf: numbers(read('building size', 'building sf'), sf),
-        eliClearHeight: numbers(read('clear height', 'ceiling height'), /^([\d.]+)\s*(?:ft\.?|feet|')$/i),
-        eliDocks: numbers(read('loading docks', 'dock-high doors', 'exterior dock doors'), /^(\d+)\s*(?:docks?)?$/i),
-    };
-    if (kind === 'listing') {
-        specs.eliAvailableSf = numbers(read('available space', 'available sf', 'total space available'), sf);
-        const rate = /^\$\s*([\d,.]+)\s*(\/sf\/yr|\/mo|\/yr)$/i.exec(read('rental rate', 'asking rent', 'lease rate'));
-        if (rate) {
-            specs.eliAskingRent = Number(rate[1].replaceAll(',', ''));
-            specs.eliRentBasis = {'/sf/yr': 'USD/SF/year', '/mo': 'USD/month', '/yr': 'USD/year'}[rate[2].toLowerCase()];
-        }
-    }
-    const updates = new Set([read('last updated', 'date updated', 'record updated'),
+    const {specs, notes} = parseSpecs(read, kind === 'listing');
+    const updates = new Set([...read('last updated', 'date updated', 'record updated'),
         ...structuredMatches.map(entry => entry.item.dateModified)].map(dateOnly).filter(Boolean));
     const images = [...new Set([page.querySelector('meta[property="og:image"]')?.content,
         ...structuredMatches.flatMap(entry => [].concat(entry.item.image || []).map(image => typeof image === 'string' ? image : image?.url))])]
@@ -166,16 +147,12 @@ export function parseCandidate(page, source, expected) {
                     (photoHosts.includes(parsed.hostname) || provider !== 'loopnet.com' && parsed.hostname.replace(/^www\./, '') === provider);
             } catch { return false; }
         }).slice(0, 3);
-    if (kind === 'listing') {
-        const price = /^\$\s*([\d,.]+)\s*(\/sf)?$/i.exec(read('sale price', 'asking price', 'price'));
-        if (price) specs[price[2] ? 'eliSalePerSf' : 'eliSaleTotal'] = Number(price[1].replaceAll(',', ''));
-    }
-    return {source, kind, market, date: updates.size === 1 ? [...updates][0] : null, address: exact, specs, images};
+    return {source, kind, market, date: updates.size === 1 ? [...updates][0] : null, address: exact, specs, notes, images};
 }
 
 function marketState(page, headings, read, propertyRecord) {
     const explicit = read('listing status', 'property status', 'availability', 'status');
-    const selected = [explicit, ...headings, ...[...page.querySelectorAll('[data-listing-status], .listing-status, [itemprop=availability]')]
+    const selected = [...explicit, ...headings, ...[...page.querySelectorAll('[data-listing-status], .listing-status, [itemprop=availability]')]
         .map(node => node.getAttribute('data-listing-status') || node.getAttribute('content') || node.textContent)].join('\n');
     if (/^(?:sold|leased|off[- ]market|unavailable)$/im.test(selected.trim())) {
         if (/^sold$/im.test(selected.trim())) return 'sold';
@@ -184,7 +161,7 @@ function marketState(page, headings, read, propertyRecord) {
     }
     if (/this (?:property|listing) (?:is )?no longer (?:advertised|available)|this listing (?:is inactive|has expired)/i.test(page.textContent) ||
         propertyRecord) return 'off-market';
-    if (/\bfor (?:lease|sale)\b/i.test(selected) || read('date on market', 'date listed')) return 'active';
+    if (/\bfor (?:lease|sale)\b/i.test(selected) || read('date on market', 'date listed').length) return 'active';
     return null;
 }
 
@@ -265,6 +242,7 @@ export async function lookupAll(address, signal, {load = documentAt, pause = wai
                     selectCandidate([candidate], address).status === 'match';
                 if (eligible) {
                     log(url, 'found', 'Exact street, town, state and recorded ZIP.');
+                    for (const note of candidate.notes) log(url, 'rejected', note);
                     for (const item of queue.filter(item => !seen.has(item))) log(item, 'skipped', 'Exact source already found.');
                     for (const later of domains.slice(domains.indexOf(domain) + 1)) {
                         log(searchUrl(later, address), 'skipped', 'Exact source already found at a higher-priority provider.');

@@ -10,7 +10,7 @@ if (!directory || url.href !== url.origin + '/' || url.username || url.password 
 }
 const destination = resolve(directory);
 await mkdir(destination);
-for (const file of ['worker.mjs', 'offscreen.html', 'offscreen.mjs', 'lookup.mjs', 'sources.mjs']) {
+for (const file of ['worker.mjs', 'offscreen.html', 'offscreen.mjs', 'lookup.mjs', 'sources.mjs', 'specs.mjs']) {
     await copyFile(new URL(`./${file}`, import.meta.url), resolve(destination, file));
 }
 const manifest = {

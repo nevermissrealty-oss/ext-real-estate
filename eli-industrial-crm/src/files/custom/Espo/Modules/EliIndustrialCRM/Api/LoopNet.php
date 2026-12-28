@@ -35,7 +35,8 @@ final class LoopNet implements Action
             $input = (array) $request->getParsedBody();
             $data = match ($operation) {
                 'stage' => $this->enrichment->stage($this->id($input['id'] ?? null), (array) ($input['candidate'] ?? [])),
-                'approve', 'reject' => $this->enrichment->decide($this->id($input['id'] ?? null), $operation === 'approve'),
+                'approve', 'reject' => $this->enrichment->decide($this->id($input['id'] ?? null), $operation === 'approve',
+                    array_values(array_filter((array) ($input['fields'] ?? []), 'is_string'))),
                 'lookup-start' => $this->refresh->startLookup(array_map($this->id(...), (array) ($input['ids'] ?? []))),
                 'lookup-log' => $this->refresh->manualLog($this->id($input['job'] ?? null), (array) ($input['outcomes'] ?? [])),
                 default => throw new NotFound(),

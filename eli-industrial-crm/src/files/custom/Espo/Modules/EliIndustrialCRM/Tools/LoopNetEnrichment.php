@@ -65,7 +65,7 @@ final class LoopNetEnrichment
                 continue;
             }
             $missing = [];
-            foreach (['eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliAskingRent'] as $field) {
+            foreach (['eliAvailableSf', 'eliClearHeight', 'eliDocks', 'eliInteriorDocks', 'eliDriveIns', 'eliBuildingSf', 'eliAskingRent'] as $field) {
                 if (LoopNetData::blank($row[$field] ?? null) && $this->acl->checkField(self::PROPERTY, $field, 'edit')) {
                     $missing[] = LoopNetData::SPECS[$field];
                 }
@@ -88,9 +88,24 @@ final class LoopNetEnrichment
             $repo = $this->entities->getRDBRepository(self::PROPOSAL);
             $prior = $repo->where(['propertyId' => $id, 'status' => 'Pending'])->findOne();
             if ($prior) return ['id' => $prior->getId(), 'existing' => true];
-            if (!$this->changes($property, $payload)) throw new Conflict('The proposal has no blank fields or photo slot to fill.');
+            foreach ($payload['specs'] as $key => $value) {
+                $current = $property->get($key);
+                if (!LoopNetData::blank($current) && $current != $value) {
+                    $payload['notes'][] = LoopNetData::SPECS[$key] . ": CRM has $current; {$payload['source']} reports $value. Kept the CRM value.";
+                }
+            }
+            $changes = $this->changes($property, $payload);
+            $available = $payload['specs']['eliAvailableSf'] ?? $property->get('eliAvailableSf');
+            $building = $payload['specs']['eliBuildingSf'] ?? $property->get('eliBuildingSf');
+            if (is_numeric($available) && is_numeric($building) && $available > $building) {
+                $payload['notes'][] = "Area held: available $available SF exceeds building $building SF. Compared CRM and {$payload['source']}.";
+            }
+            $payload['specs'] = array_intersect_key($payload['specs'], $changes);
+            if (isset($changes['eliAskingRent'])) $payload['specs']['eliRentBasis'] = 'USD/SF/year';
+            $payload['photos'] = $changes['images'] ?? [];
+            if (!$changes && !$payload['notes']) throw new Conflict('No blank fields or photo slots to fill.');
             $proposal = $this->entities->createEntity(self::PROPOSAL, [
-                'name' => 'LoopNet enrichment', 'propertyId' => $id, 'status' => 'Pending',
+                'name' => 'Property Enrichment', 'propertyId' => $id, 'status' => 'Pending',
                 'payload' => json_encode($payload, JSON_THROW_ON_ERROR), 'stagedById' => $this->user->getId(),
                 'stagedAt' => gmdate('Y-m-d H:i:s'),
             ], ['silent' => true]);
@@ -106,21 +121,22 @@ final class LoopNetEnrichment
         $fields = [];
         $changes = $this->changes($property, $payload);
         foreach ($payload['specs'] as $name => $value) {
-            $fields[] = ['label' => LoopNetData::SPECS[$name], 'current' => $property->get($name),
+            if ($name === 'eliRentBasis') continue;
+            $fields[] = ['key' => $name, 'warning' => LoopNetData::warning($name, $value), 'label' => LoopNetData::SPECS[$name], 'current' => $property->get($name),
                 'proposed' => $value, 'willFill' => array_key_exists($name, $changes)];
         }
         return ['id' => $id, 'property' => $property->get('name'), 'address' => $payload['address'],
-            'status' => $proposal->get('status'), 'source' => $payload['source'], 'kind' => $payload['kind'],
+            'notes' => $payload['notes'] ?? [], 'status' => $proposal->get('status'), 'source' => $payload['source'], 'kind' => $payload['kind'],
             'date' => $payload['date'], 'retrieved' => $proposal->get('stagedAt'), 'fields' => $fields,
             'photos' => $payload['photos'], 'existingPhotos' => $this->photoCount($property),
             'willAddPhotos' => isset($changes['images']), 'applied' => $proposal->get('applied') ?? []];
     }
 
-    public function decide(string $id, bool $approve): array
+    public function decide(string $id, bool $approve, array $selected = []): array
     {
         $storedFiles = [];
         try {
-            return $this->entities->getTransactionManager()->run(function () use ($id, $approve, &$storedFiles): array {
+            return $this->entities->getTransactionManager()->run(function () use ($id, $approve, $selected, &$storedFiles): array {
                 $initial = $this->entities->getEntityById(self::PROPOSAL, $id) ?? throw new NotFound();
                 // All stages and decisions lock the property before inspecting the proposal.
                 $property = $this->property($initial->get('propertyId'), true);
@@ -137,6 +153,12 @@ final class LoopNetEnrichment
                     $validated = LoopNetData::validate($payload, $address, $this->today());
                     $payload = ['marketSpecs' => $payload['marketSpecs'] ?? $validated['marketSpecs']] + $validated;
                     $changes = $this->changes($property, $payload);
+                    $allowed = array_intersect($selected, [...array_keys(LoopNetData::SPECS), 'images']);
+                    $changes = array_intersect_key($changes, array_fill_keys($allowed, true) +
+                        (in_array('eliAskingRent', $allowed, true) ? ['eliRentBasis' => true] : []));
+                    if (!isset($changes['eliAskingRent'])) unset($changes['eliRentBasis']);
+                    $this->checkArea($property, $changes);
+                    if (!$changes) throw new Conflict('Select at least one available blank field or photo.');
                     if (isset($changes['images'])) {
                         $this->savePhotos($property, $changes['images'], $storedFiles);
                         $applied[] = 'Photos';
@@ -193,7 +215,17 @@ final class LoopNetEnrichment
             $this->acl->checkScope('Attachment', 'create')) {
             $result['images'] = $payload['photos'];
         }
+        $this->checkArea($property, $result);
         return $result;
+    }
+
+    private function checkArea(Entity $property, array &$changes): void
+    {
+        $available = $changes['eliAvailableSf'] ?? $property->get('eliAvailableSf');
+        $building = $changes['eliBuildingSf'] ?? $property->get('eliBuildingSf');
+        if (is_numeric($available) && is_numeric($building) && $available > $building) {
+            unset($changes['eliAvailableSf'], $changes['eliBuildingSf']);
+        }
     }
 
     private function photoCount(Entity $property): int
@@ -207,7 +239,7 @@ final class LoopNetEnrichment
         foreach ($photos as $index => $photo) {
             $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$photo['mime']];
             $attachment = $this->entities->getNewEntity('Attachment');
-            $attachment->set(['name' => 'LoopNet-' . ($index + 1) . '.' . $extension, 'type' => $photo['mime'],
+            $attachment->set(['name' => 'Enrichment-' . ($index + 1) . '.' . $extension, 'type' => $photo['mime'],
                 'parentId' => $property->getId(), 'parentType' => self::PROPERTY, 'field' => 'images',
                 'role' => 'Attachment', 'contents' => base64_decode($photo['data'], true)]);
             $storedFiles[] = $attachment;

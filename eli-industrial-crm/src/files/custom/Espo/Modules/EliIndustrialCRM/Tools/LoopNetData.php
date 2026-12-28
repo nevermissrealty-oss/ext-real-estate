@@ -12,7 +12,7 @@ final class LoopNetData
 {
     public const SPECS = [
         'eliAvailableSf' => 'Available SF', 'eliBuildingSf' => 'Building SF', 'eliClearHeight' => 'Clear height (ft)',
-        'eliDocks' => 'Loading docks', 'eliAskingRent' => 'Asking rent', 'eliRentBasis' => 'Rent basis',
+        'eliDocks' => 'Exterior docks', 'eliInteriorDocks' => 'Interior docks', 'eliDriveIns' => 'Drive-ins', 'eliAskingRent' => 'Asking rent', 'eliRentBasis' => 'Rent basis',
     ];
     public const BROKERS = [
         'busselrealty.com', 'cbre.com', 'jll.com', 'cushmanwakefield.com', 'colliers.com', 'newmark.com',
@@ -73,24 +73,24 @@ final class LoopNetData
                 throw new BadRequest('Incorrect LoopNet source date.');
             }
         }
-        if (($kind === 'off-market' || $domain !== 'loopnet.com') && (!$date || $date <= $today->modify('-3 years')->format('Y-m-d'))) {
+        if ($kind === 'off-market' && (!$date || $date <= $today->modify('-3 years')->format('Y-m-d'))) {
             throw new BadRequest('This source requires an update less than three years old.');
         }
 
         $values = [];
         $facts = (array) ($input['specs'] ?? []);
-        foreach (['eliAvailableSf' => 20000000, 'eliBuildingSf' => 20000000, 'eliClearHeight' => 500, 'eliDocks' => 10000] as $key => $max) {
+        foreach (['eliAvailableSf' => 20000000, 'eliBuildingSf' => 20000000, 'eliClearHeight' => 500, 'eliDocks' => 10000, 'eliInteriorDocks' => 10000, 'eliDriveIns' => 10000] as $key => $max) {
             if ($kind === 'off-market' && $key === 'eliAvailableSf') continue;
             $value = $facts[$key] ?? null;
             $integer = $key !== 'eliClearHeight';
-            if ((is_int($value) || (!$integer && is_float($value))) && $value >= ($key === 'eliDocks' ? 0 : 1) && $value <= $max) {
+            if ((is_int($value) || (!$integer && is_float($value))) && $value >= (in_array($key, ['eliDocks', 'eliInteriorDocks', 'eliDriveIns'], true) ? 0 : 1) && $value <= $max) {
                 $values[$key] = $value;
             }
         }
         $amount = $facts['eliAskingRent'] ?? null;
         $basis = $facts['eliRentBasis'] ?? null;
         if ($kind === 'listing' && (is_int($amount) || is_float($amount)) && $amount > 0 && $amount <= 100000000 &&
-            in_array($basis, ['USD/SF/year', 'USD/month', 'USD/year'], true)) {
+            $basis === 'USD/SF/year') {
             $values += ['eliAskingRent' => $amount, 'eliRentBasis' => $basis];
         }
         $photos = [];
@@ -113,10 +113,32 @@ final class LoopNetData
             }
             $photos[hash('sha256', $bytes)] = ['url' => $url, 'mime' => $info['mime'], 'data' => base64_encode($bytes)];
         }
-        if (!$values && !$photos) throw new BadRequest('No verifiable property facts or photos were found.');
+        $notes = self::notes($input['notes'] ?? []);
+        if (isset($values['eliAvailableSf'], $values['eliBuildingSf']) && $values['eliAvailableSf'] > $values['eliBuildingSf']) {
+            $notes[] = "Area held: available {$values['eliAvailableSf']} SF exceeds building {$values['eliBuildingSf']} SF.";
+            unset($values['eliAvailableSf'], $values['eliBuildingSf']);
+        }
+        if (!$values && !$photos && !$notes) throw new BadRequest('No verifiable property facts or photos were found.');
 
         return ['source' => $source, 'kind' => $kind, 'market' => $market, 'date' => $date, 'address' => $expected, 'specs' => $values,
-            'marketSpecs' => self::marketSpecs($facts), 'photos' => array_values($photos)];
+            'notes' => $notes, 'marketSpecs' => self::marketSpecs($facts), 'photos' => array_values($photos)];
+    }
+
+    private static function notes(mixed $input): array
+    {
+        return is_array($input) ? array_values(array_map(
+            static fn (string $note): string => mb_substr($note, 0, 800),
+            array_filter(array_slice($input, 0, 25), 'is_string'),
+        )) : [];
+    }
+
+    public static function warning(string $key, mixed $value): ?string
+    {
+        return match (true) {
+            $key === 'eliClearHeight' && ($value < 8 || $value > 45) => 'Outside the usual 8–45 ft range.',
+            $key === 'eliAskingRent' && ($value < 3 || $value > 30) => 'Outside the usual $3–30/SF/year range.',
+            default => null,
+        };
     }
 
     public static function assertAddress(array $input, array $expected): void

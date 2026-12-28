@@ -58,6 +58,12 @@
             "notNull": false,
             "view": "eli-industrial-crm:views/fields/nullable-int"
         },
+        "eliInteriorDocks": {
+            "type": "int",
+            "min": 0,
+            "notNull": false,
+            "view": "eli-industrial-crm:views/fields/nullable-int"
+        },
         "eliBuildingSf": {
             "type": "int",
             "min": 0,
