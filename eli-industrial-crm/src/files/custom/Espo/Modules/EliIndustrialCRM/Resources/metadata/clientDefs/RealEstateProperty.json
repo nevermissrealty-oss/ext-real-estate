@@ -62,28 +62,5 @@
     "dynamicHandler": null,
     "bottomPanels": {
         "detail": []
-    },
-    "dynamicLogic": {
-        "fields": {
-            "eliOffering": {
-                "required": {
-                    "conditionGroup": [
-                        {
-                            "type": "or",
-                            "value": [
-                                {
-                                    "type": "isEmpty",
-                                    "attribute": "createdAt"
-                                },
-                                {
-                                    "type": "isNotEmpty",
-                                    "attribute": "eliOffering"
-                                }
-                            ]
-                        }
-                    ]
-                }
-            }
-        }
     }
 }

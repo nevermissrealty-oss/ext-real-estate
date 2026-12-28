@@ -65,8 +65,21 @@ try {
         'eliTransaction' => 'Lease', 'eliTowns' => 'Edison', 'eliMinSf' => 40000] + $owned, ['silent' => true]);
     $property = $entities->createEntity('RealEstateProperty', ['name' => "FAKE Property $token", 'addressCity' => 'Edison',
         'addressStreet' => '10 FAKE Lease Way',
-        'addressState' => 'NJ', 'status' => 'Available', 'eliOffering' => 'Lease', 'eliAvailableSf' => 65000] + $owned,
+        'addressState' => 'NJ', 'status' => 'Available', 'eliOffering' => 'Lease', 'eliAvailableSf' => 65000,
+        'accountId' => $account->getId()] + $owned,
         ['silent' => true, PropertyLocation::SAVE_OPTION => true]);
+    $reverseIds = [];
+    foreach ([null, 'Completed', 'Canceled', 'Lost'] as $status) {
+        $record = $entities->createEntity('RealEstateRequest', ['name' => "FAKE Reverse $token " . ($status ?? 'blank'),
+            'status' => $status, 'eliTransaction' => 'Lease', 'eliTowns' => '', 'eliMinSf' => 40000] + $owned);
+        $reverseIds[$status ?? 'blank'] = $record->getId();
+    }
+    $reverse = $matching->findRequirements($property->getId());
+    $check(in_array($reverseIds['blank'], array_column($reverse['matches'], 'id'), true),
+        'Reverse matching includes a fitting requirement with blank status and blank town.');
+    $check(!array_intersect(array_column([...$reverse['matches'], ...$reverse['rejected']], 'id'),
+        array_intersect_key($reverseIds, array_flip(['Completed', 'Canceled', 'Lost']))),
+        'Terminal requirements are absent from every reverse group.');
     $lookalike = $entities->createEntity('RealEstateProperty', ['name' => "FAKE Property $token", 'addressCity' => 'Dayton',
         'addressStreet' => '20 FAKE Sale Way', 'addressState' => 'NJ', 'status' => 'Available', 'eliOffering' => 'Sale',
         'eliAvailableSf' => 10000, 'eliSaleTotal' => 1950000, 'eliSaleBasis' => 'USD total'] + $owned,
@@ -104,8 +117,8 @@ try {
         $check($attributes['eliStage'] === 'New leads', 'Non-matcher create forms still prefill New leads.');
         $manual = $entities->createEntity('Opportunity', ['name' => "FAKE Manual $token", 'eliStage' => 'Property matching'] +
             $attributes + $owned, ['silent' => true]);
-        $check($manual->get('eliStage') === 'New leads' && $manual->get('stage') === 'New leads',
-            'Non-matcher saves still force New leads even if another stage is supplied.');
+        $check($manual->get('eliStage') === 'Property matching' && $manual->get('stage') === 'Property matching',
+            'Non-matcher saves retain the selected starting stage.');
     }
     try {
         $matching->convert($requestId, $propertyId, ' ');
@@ -199,6 +212,19 @@ try {
         $meeting->get('eliRequirementId') === $requestId && $meeting->get('eliOpportunityId') === $dealId &&
         $entities->getRDBRepository('Meeting')->getRelation($meeting, 'contacts')->where(['id' => $contact->getId()])->count() === 1,
         'Showing inherits its known requirement, contact, opportunity and assigned user.');
+    $standalone = $showings->create(['propertyId' => $propertyId, 'requirementId' => $requestId,
+        'start' => '2028-01-05T15:00:00Z', 'end' => '2028-01-05T15:30:00Z']);
+    $requirementShowings = array_column($showings->forRecord('RealEstateRequest', $requestId), 'id');
+    $check(in_array($standalone['showingId'], $requirementShowings, true) &&
+        count(array_keys($requirementShowings, $meeting->getId(), true)) === 1,
+        'Requirement Showings includes standalone links and deduplicates opportunity-linked showings.');
+    $dealProperties = $showings->connectedProperties('Opportunity', $dealId);
+    $companyProperties = $showings->connectedProperties('Account', $account->getId());
+    $check($dealProperties === $companyProperties && $dealProperties[0]['id'] === $propertyId &&
+        $dealProperties[0]['eliAvailableSf'] === 65000 && $dealProperties[0]['addressCity'] === 'Edison',
+        'Company and Opportunity Properties expose the connected property and its readable specs.');
+    $check(count(array_keys(array_column($showings->propertyPeople($propertyId), 'id'), $contact->getId(), true)) === 1,
+        'Property People deduplicates a contact linked via Showings and Opportunity.');
     $meeting->set(['status' => 'Held', 'eliOutcome' => 'FAKE fit review']);
     $entities->saveEntity($meeting);
     foreach (['Contact' => $contact->getId(), 'RealEstateProperty' => $propertyId] as $scope => $recordId) {
@@ -210,7 +236,9 @@ try {
     $check(in_array('Showing', $properties[$propertyId]['links'], true) && in_array('Opportunity', $properties[$propertyId]['links'], true),
         'Contact property results combine related showings and opportunities without duplicating the property.');
     $note = $entities->createEntity('EliNote', ['name' => "FAKE Note $token", 'body' => 'FAKE talked about Division',
-        'contactId' => $contact->getId(), 'propertyId' => $propertyId] + $owned);
+        'contactId' => $contact->getId(), 'propertyId' => $propertyId, 'opportunityId' => $dealId] + $owned);
+    $check($entities->getRDBRepository('Opportunity')->getRelation($entities->getEntityById('Opportunity', $dealId), 'eliWorkingNotes')
+        ->where(['id' => $note->getId()])->count() === 1, 'Opportunity working note is navigable from both sides.');
     $streams = $entities->getRDBRepository('Note')->where(['relatedType' => 'EliNote', 'relatedId' => $note->getId()])->find();
     $parents = [];
     foreach ($streams as $row) $parents[$row->get('parentType')] = $row->get('parentId');

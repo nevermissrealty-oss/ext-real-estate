@@ -143,6 +143,11 @@ foreach ([$leased, $cheap, $low, $big] as $candidate) {
     $excluded = $evaluate($countyList, $candidate);
     expect(!$excluded['eligible'] && $excluded['comparablePrice'] === null, 'Matching county cannot override physical gates or rank cheap rejects');
 }
+$unknown = $evaluate($countyList, array_replace($edison, ['eliOffering' => 'Unknown']));
+expect(!$unknown['eligible'] && !$unknown['failed'] && $hasReason($unknown, 'missing', 'Transaction type: Missing'),
+    'An explicitly unknown offering never passes the deal-type gate or counts as a conflicting offering.');
+expect(!$evaluate(array_replace($countyList, ['eliTransaction' => 'Unknown']), $edison)['eligible'],
+    'An explicitly unknown requirement deal type is not a match.');
 echo "Industrial matcher cases passed.\n";
 
 // Every allowed stage pair agrees with the metadata for its own pipeline.

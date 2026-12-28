@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, statSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {runInNewContext} from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = p => readFileSync(join(root, p), 'utf8');
@@ -68,12 +69,29 @@ const quickLog = read('src/files/client/custom/modules/eli-industrial-crm/src/vi
 assert.ok(quickLog.includes("effect('Change Property status', false)"), 'status unchecked by default');
 assert.ok(quickLog.includes('changes.status = () => change.check.checked ?'), 'unchecked saves no status change');
 
-// Item 2: Deal Type required on create via dynamicLogic, legacy blank not trapped.
+// Item 2: required when creating or editing a filled record; legacy blank remains editable.
+let DealType;
+class EnumField {
+    params = {options: ['', 'Lease', 'Unknown']};
+    setup() {}
+    setRequired() { this.params.required = true; }
+}
+runInNewContext(read('src/files/client/custom/modules/eli-industrial-crm/src/views/fields/deal-type.js'), {
+    define: (_name, _dependencies, factory) => { DealType = factory(EnumField); },
+});
+for (const [isNew, value, required, canClear] of [
+    [true, null, true, true], [false, null, false, true], [false, 'Unknown', true, false], [false, 'Lease', true, false],
+]) {
+    const view = new DealType();
+    view.model = {isNew: () => isNew, get: () => value};
+    view.setup();
+    assert.equal(Boolean(view.params.required), required);
+    assert.equal(view.params.options.includes(''), canClear);
+}
 for (const [scope, field] of [['RealEstateProperty', 'eliOffering'], ['RealEstateRequest', 'eliTransaction']]) {
-    const defs = JSON.parse(read(`src/files/custom/Espo/Modules/EliIndustrialCRM/Resources/metadata/clientDefs/${scope}.json`));
-    const group = defs.dynamicLogic.fields[field].required.conditionGroup;
-    assert.equal(group[0].type, 'or');
-    assert.deepEqual(group[0].value.map(c => c.attribute), ['createdAt', field]);
+    const entity = JSON.parse(read(`src/files/custom/Espo/Modules/EliIndustrialCRM/Resources/metadata/entityDefs/${scope}.json`));
+    assert.ok(entity.fields[field].options.includes('Unknown'));
+    assert.equal(entity.fields[field].default, null);
 }
 
 console.log('hark-dec23 static proofs passed');
