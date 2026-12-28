@@ -65,7 +65,7 @@ assert.ok(assist.includes("$row['nearMiss']"), 'shared nearMiss flag consumed');
 
 // Item 9: Quick Log status change starts unchecked and saves null when unchecked.
 const quickLog = read('src/files/client/custom/modules/eli-industrial-crm/src/views/quick-log-language.js');
-assert.ok(quickLog.includes("effect('Change Property status', false)"), 'status unchecked by default');
+assert.ok(/effect\('Change Property status', false[,)]/.test(quickLog), 'status unchecked by default');
 assert.ok(quickLog.includes('changes.status = () => change.check.checked ?'), 'unchecked saves no status change');
 
 // Item 2: Deal Type required on create via dynamicLogic, legacy blank not trapped.
