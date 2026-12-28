@@ -437,6 +437,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
         $translation['fields']['billingAddressCity'] = 'Town';
         $translation['fields']['eliPrimaryContactCount'] = 'Contacts';
         $translation['links']['eliRequirements'] = 'Requirements';
+        $translation['tabs']['Account'] = 'Company';
     }
     if (in_array($scope, ['Contact', 'RealEstateProperty', 'Opportunity', 'Meeting'], true)) {
         $translation['fields']['account'] = 'Company';
