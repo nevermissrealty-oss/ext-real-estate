@@ -116,6 +116,7 @@
     .eli-connectors .ec-button { min-height: 34px; }
 }
 .ln-card { margin-bottom: 14px; }
+.eli-enrichment-action:not(:empty) { margin-bottom: 10px; }
 .ln-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
 .ln-list { max-height: 410px; overflow: auto; }
 .ln-property { display: flex; align-items: center; gap: 12px; padding: 10px 6px; margin: 0; border-top: 1px solid #e2e8ef; }

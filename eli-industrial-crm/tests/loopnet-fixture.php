@@ -81,7 +81,15 @@ $tx = $entities->getTransactionManager();
 $files = [];
 $tx->start();
 try {
-    $check($call($joseph, 'access')['allowed'] === true, 'Designated Joseph is allowed.');
+    putenv('ELI_ENRICH_EXTENSION_ID');
+    $connection = $call($joseph, 'access');
+    $check($connection['allowed'] && preg_match('/^[a-p]{32}$/D', $connection['extensionId']) &&
+        $connection['installUrl'] === null, 'Designated Joseph can pair the bundled extension without configuration.');
+    $storeId = str_repeat('a', 32);
+    putenv("ELI_ENRICH_EXTENSION_ID=$storeId");
+    $check($call($joseph, 'access')['installUrl'] === "https://chromewebstore.google.com/detail/$storeId",
+        'An operator-configured store ID supplies the direct install link.');
+    putenv('ELI_ENRICH_EXTENSION_ID');
     putenv('ELI_GOOGLE_JOSEPH_USERNAME');
     putenv('ELI_IMPORT_ADMIN_USERNAME=admin');
     $reject(Forbidden::class, fn () => $call($joseph, 'access'));
@@ -114,13 +122,17 @@ try {
             'data' => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=']]];
     $id = $property->getId();
     $stage = fn (array $proposal, ?string $target = null) => $call($joseph, 'stage', ['id' => $target ?? $id, 'candidate' => $proposal], true);
+    $propertyCount = $entities->getRDBRepository('RealEstateProperty')->count();
+    $reject(\Espo\Core\Exceptions\NotFound::class, fn () => $stage($candidate, 'missing-fixture-property'));
     $reject(BadRequest::class, fn () => $stage(array_replace($candidate, ['address' => ['street' => '420 FAKE Test Ct.'] + $candidate['address']])));
     $reject(BadRequest::class, fn () => $stage(array_replace($candidate, ['kind' => 'ambiguous'])));
     $reject(BadRequest::class, fn () => $stage(array_replace($candidate, ['kind' => 'blocked'])));
     $proposal = $stage($candidate);
     $check($stage($candidate) === ['id' => $proposal['id'], 'existing' => true], 'Concurrent retries reuse one pending proposal.');
     $check($entities->getEntityById('RealEstateProperty', $id)->get('eliAvailableSf') === null &&
-        $counts()['photos'] === $baseline['photos'], 'Staging does not alter property specs or add images.');
+        $counts()['photos'] === $baseline['photos'] &&
+        $entities->getRDBRepository('RealEstateProperty')->count() === $propertyCount,
+        'Staging does not create a property, alter specs, or add images.');
     $review = $call($joseph, 'review', ['id' => $proposal['id']]);
     $table = array_column($review['fields'], null, 'label');
     $check(!isset($table['Exterior docks']) && str_contains(implode(' ', $review['notes']), 'CRM has 0') && $review['willAddPhotos'],
@@ -185,8 +197,9 @@ try {
     $check(json_decode($record->get('outcomes'), true) === $outcomes, 'URL outcomes persist; unsupported domains are excluded.');
     $check(count($call($joseph, 'lookup-report')['rows']) >= 5, 'Admin can read the report.');
     putenv('ELI_ENRICH_RUN_LIMIT=100');
-    $reject(BadRequest::class, fn () => $start(array_slice($ids, 5, 11)));
-    $check(count($start(array_slice($ids, 5, 10))['jobs']) === 10, 'Admin override clamps at ten.');
+    $reject(BadRequest::class, fn () => $start(array_slice($ids, 5, 6)));
+    $check(count($start(array_slice($ids, 5, 5))['jobs']) === 5, 'Admin override clamps at five.');
+    $start(array_slice($ids, 10, 5));
     $start(array_slice($ids, 15, 5));
     $reject(BadRequest::class, fn () => $start([$ids[20]]));
     $pdo->exec("UPDATE eli_listing_lookup SET checked_at = '2001-01-01 05:00:00'");

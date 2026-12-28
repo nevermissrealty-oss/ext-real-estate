@@ -15,6 +15,8 @@ use Espo\Modules\EliIndustrialCRM\Tools\ListingRefresh;
 
 final class LoopNet implements Action
 {
+    private const BUNDLED_EXTENSION_ID = 'jgndfcfhpkcllkfmmaoljnfepakddhfd';
+
     public function __construct(private LoopNetEnrichment $enrichment, private ListingRefresh $refresh) {}
 
     public function process(Request $request): Response
@@ -23,7 +25,7 @@ final class LoopNet implements Action
         $operation = $request->getRouteParam('operation');
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
-                'access' => ['allowed' => true, 'extensionId' => $this->extensionId()],
+                'access' => $this->connection(),
                 'list' => $this->enrichment->list() + ['limit' => ListingRefresh::runLimit(getenv('ELI_ENRICH_RUN_LIMIT'))],
                 'lookup-report' => $this->refresh->lookupReport(),
                 'review' => $this->enrichment->review($this->id($request->getQueryParam('id'))),
@@ -47,10 +49,12 @@ final class LoopNet implements Action
         return $response;
     }
 
-    private function extensionId(): ?string
+    private function connection(): array
     {
         $id = trim((string) getenv('ELI_ENRICH_EXTENSION_ID'));
-        return preg_match('/^[a-p]{32}$/D', $id) ? $id : null;
+        $store = preg_match('/^[a-p]{32}$/D', $id) === 1;
+        return ['allowed' => true, 'extensionId' => $store ? $id : self::BUNDLED_EXTENSION_ID,
+            'installUrl' => $store ? "https://chromewebstore.google.com/detail/$id" : null];
     }
 
     private function id(mixed $id): string
