@@ -47,6 +47,7 @@ mkdirSync(out, {recursive: true});
 const q = selector => JSON.stringify(selector);
 const exists = selector => `!!document.querySelector(${q(selector)})`;
 const type = (selector, value) => evaluate(`(() => { const node = document.querySelector(${q(selector)});
+    if (node.selectize) { node.selectize.setValue(${q(value)}); return; }
     node.value = ${q(value)}; node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true})); })()`);
 const click = (label, selector = 'button') => evaluate(`[...document.querySelectorAll(${q(selector)})]
     .find(node => node.textContent.trim() === ${q(label)}).click()`);
@@ -89,14 +90,129 @@ async function seed(scope, values, query) {
 }
 const firm = await seed('Account', {name: 'FAKE Richard Realty'}, 'FAKE Richard Realty');
 const richard = await seed('Contact', {firstName: 'Richard', lastName: 'FAKE Listing Broker', accountId: firm.id}, 'Richard FAKE Listing Broker');
-for (let i = 1; i < 12; i++) await seed('Contact', {firstName: 'Richard', lastName: 'FAKE Candidate ' + i}, 'Richard FAKE Candidate ' + i);
 const joseph = await seed('Contact', {firstName: 'Joseph', lastName: 'Harari'}, 'Joseph Harari');
+const today = '2026-12-26';
+if (process.argv.includes('--add-new')) {
+    await seed('Contact', {firstName: 'Richard', lastName: 'FAKE Other Broker'}, 'Richard FAKE Other Broker');
+    await seed('Account', {name: 'FAKE Richard Storage'}, 'FAKE Richard Storage');
+    const exact = await seed('Contact', {firstName: 'Amber', lastName: 'Testbroker'}, 'Amber Testbroker');
+    const one = await seed('RealEstateProperty', {name: 'FAKE Civic One', addressStreet: '6732 North Aster Road',
+        addressCity: 'Edison', addressState: 'NJ', eliOffering: 'Lease'}, '6732');
+    const twins = [];
+    for (const [addressStreet, addressCity] of [['6741 West Aster Road', 'Edison'], ['6741 Aster Street', 'Newark']]) {
+        twins.push(await seed('RealEstateProperty', {name: 'FAKE ' + addressStreet, addressStreet, addressCity,
+            addressState: 'NJ', eliOffering: 'Lease'}, '6741'));
+    }
+    const sentence = (person, street, clientName = 'Joseph Harari') => `broker ${person} about ${street} for client ${clientName}`;
+    const preview = original => log('preview', {original, today});
+    const fullText = sentence('Amber Testbroker', '6732 North Aster Road, Edison, NJ');
+    const full = await preview(fullText);
+    assert.equal(full.links.contact.selected, exact.id);
+    assert.equal(full.links.property.selected, one.id);
+    assert.equal(full.links.client.selected, joseph.id);
+    assert.deepEqual(full.unresolved, []);
+    const company = await preview(sentence('Amber Testbroker', '6732 Aster', 'Joseph Harari at FAKE Richard Realty'));
+    assert.equal(company.links.company.selected, firm.id);
+    assert.equal(company.links.client.selected, joseph.id);
+    const ambiguousCompany = await preview(sentence('Amber Testbroker', '6732 Aster', 'Joseph Harari at FAKE Richard'));
+    assert.equal(ambiguousCompany.links.company.state, 'ambiguous');
+    assert.equal(ambiguousCompany.links.company.selected, '');
+    assert.equal((await preview(sentence('Amber Testbroker', '6732 Aster'))).links.property.selected, one.id);
+    assert.equal((await preview(sentence('Amber Testbroker', '6741 West Aster Road, Edison, NJ')))
+        .links.property.selected, twins[0].id);
+    const ambiguous = await preview(sentence('Richard', '6741 Aster'));
+    for (const kind of ['contact', 'property']) {
+        assert.equal(ambiguous.links[kind].state, 'ambiguous');
+        assert.equal(ambiguous.links[kind].selected, '');
+    }
+    assert.deepEqual(ambiguous.links.property.choices.map(row => row.id).sort(), twins.map(row => row.id).sort());
+    console.log('PASS: exact person, client, company and property; unique abbreviated street; ambiguous street, first name and company.');
+
+    const unknownText = sentence('Bram Testbroker', '6749 Zephyr Road, Edison, NJ', 'Briar Testclient at Cedar Labs');
+    const unknown = await preview(unknownText);
+    for (const kind of ['contact', 'client', 'company', 'property']) assert.equal(unknown.links[kind].state, 'none');
+    assert.equal(unknown.facts.client, 'Briar Testclient');
+    assert.equal(unknown.facts.clientCompany, 'Cedar Labs');
+    const viewport = async (width, mobile) => {
+        await cdp('Emulation.setDeviceMetricsOverride', {width, height: 1000, deviceScaleFactor: 1, mobile});
+        assert.equal(await evaluate('innerWidth'), width);
+    };
+    const screenshot = async (name, selector) => {
+        const block = selector === '.ql-language-preview' ? 'start' : 'center';
+        await evaluate(`document.querySelector(${q(selector)}).scrollIntoView({block: ${q(block)}}); document.fonts.ready.then(() => true)`);
+        const {data} = await cdp('Page.captureScreenshot', {format: 'png'});
+        writeFileSync(out + name + '.png', Buffer.from(data, 'base64'));
+    };
+    const review = async text => {
+        await expect(exists('.ql-language-source'));
+        await type('.ql-language-source', text);
+        await click('Review activity');
+        await expect(exists('.ql-language-preview'));
+    };
+    await open('#EliQuickLog');
+    await viewport(1440, false);
+    await review(fullText);
+    for (const kind of ['contact', 'property', 'client']) {
+        assert.equal(await evaluate(`document.querySelector('[data-link-kind=${kind}] .ql-link-actions') === null`), true);
+    }
+    await click('Cancel', '.ql-language-preview button');
+    await review(unknownText);
+    for (const [kind, label] of Object.entries({contact: 'Person', client: 'Client', company: 'Company', property: 'Property'})) {
+        const area = `.ql-link-actions`;
+        await expect(`document.querySelector('[data-link-kind=${kind}] ${area}')?.innerText.includes('${label} not found')`);
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-link-kind=${kind}] ${area} button')].map(x=>x.textContent)`),
+            ['Add new', 'Link existing']);
+    }
+    await screenshot('box-2-desktop', '.ql-language-preview');
+    await viewport(390, true);
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= 390'));
+    await screenshot('box-2-390px', '.ql-language-preview');
+    const counts = async () => Promise.all(['Contact', 'Account', 'RealEstateProperty', 'EliQuickActivity', 'Task', 'Opportunity', 'RealEstateRequest']
+        .map(scope => api(scope + '?maxSize=1').then(result => result.total)));
+    const before = await counts();
+    for (const kind of ['contact', 'client', 'company', 'property']) await click('Add new', `[data-link-kind=${kind}] button`);
+    assert.equal(await evaluate(`document.querySelector('[data-link-kind=contact] fieldset select').value`), 'Broker');
+    assert.equal(await evaluate(`[...document.querySelectorAll('[data-link-kind=client] fieldset input')].some(x=>x.value==='Cedar Labs')`), true);
+    assert.equal(await evaluate(`[...document.querySelectorAll('[data-link-kind=property] fieldset input')].some(x=>x.value==='NJ')`), true);
+    await click('Cancel', '.ql-language-preview button');
+    assert.deepEqual(await counts(), before);
+    console.log('PASS: all four not-found actions, prefilled drafts, and cancel leaves all seven counts unchanged: ' + JSON.stringify(before));
+
+    const deal = await api('Opportunity', {...owned, name: 'FAKE Dec28 Add New Opportunity', accountId: firm.id});
+    await open('#Opportunity/view/' + deal.id);
+    const panel = '[data-name=eliConnectedProperties]';
+    await expect(exists(panel + ' .eli-record-link-actions'));
+    await screenshot('opportunity-properties-390px', panel);
+    await viewport(1440, false);
+    await screenshot('opportunity-properties-desktop', panel);
+    await click('Add new', panel + ' button');
+    await expect(exists('.modal .cell[data-name=eliOffering] select'));
+    await expect(`document.querySelector('.modal .cell[data-name=eliOffering] .required-sign')?.getClientRects().length > 0`);
+    await type('.modal .cell[data-name=name] input', 'FAKE Dec28 Modal Property ' + Date.now());
+    await type('.modal .cell[data-name=eliOffering] select', 'Lease');
+    await expect(`document.querySelector('.modal .cell[data-name=eliOffering] select').value === 'Lease'`);
+    await click('Save', '.modal button');
+    const created = `document.querySelector('${panel}')?.innerText.includes('FAKE Dec28 Modal Property')`;
+    try {
+        await expect(created);
+    } catch (error) {
+        const feedback = await evaluate(`[...document.querySelectorAll('.modal .validation-message, .modal .has-error, .notification')]
+            .map(node => node.innerText).filter(Boolean).join(' | ')`);
+        throw new Error(feedback || error.message);
+    }
+    const linked = await api('Opportunity/' + deal.id);
+    assert.ok(linked.propertyId);
+    assert.match((await api('RealEstateProperty/' + linked.propertyId)).name, /^FAKE Dec28 Modal Property/);
+    console.log('PASS: Opportunity Properties Add new creates and links a Property.');
+    socket.close();
+    process.exit(0);
+}
+for (let i = 1; i < 12; i++) await seed('Contact', {firstName: 'Richard', lastName: 'FAKE Candidate ' + i}, 'Richard FAKE Candidate ' + i);
 const peter = await seed('Contact', {firstName: 'Peter', lastName: 'FAKE Client'}, 'Peter FAKE Client');
 const property = await seed('RealEstateProperty', {name: 'FAKE Rahway Property', addressStreet: '1289 Rahway Avenue',
     addressCity: 'Avenel', addressState: 'NJ', eliOffering: 'Lease', eliAvailableSf: 25000}, '1289');
 const second = await seed('RealEstateProperty', {name: 'FAKE Richardson Property', addressStreet: '440 Richardson Avenue',
     addressCity: 'Elizabeth', addressState: 'NJ', eliOffering: 'Lease'}, '440');
-const today = '2026-12-26';
 const f = await log('preview', {original: firstText, today});
 assert.equal(f.links.property.selected, property.id);
 assert.equal(f.links.client.selected, joseph.id);
@@ -221,8 +337,8 @@ await expect(exists('.ql-language-preview'));
 await type(phrase, unknownText);
 assert.equal(await evaluate("Boolean(document.querySelector('.ql-language-preview'))"), false, 'Editing the source discards the old plan');
 await click('Review activity');
-await expect("document.querySelector('.ql-language-preview')?.innerText.includes('No matching record')");
-await expect("document.querySelector('.ql-language-preview').innerText.includes('Create client')");
+await expect("document.querySelector('[data-link-kind=client] .ql-link-actions')?.innerText.includes('Client not found')");
+await expect("document.querySelector('[data-link-kind=client] .ql-link-actions').innerText.includes('Add new')");
 assert.equal(await evaluate("document.querySelector('.ql-language-preview button[type=submit]').disabled"), true);
 await click('Cancel');
 console.log('PASS: 390px request failure preserves the source, Retry works, editing clears the old plan, no-match offers explicit create.');

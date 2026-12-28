@@ -940,6 +940,9 @@ foreach (['Lead', 'Contact', 'Account', 'RealEstateRequest', 'EliListing', 'Oppo
     $defs = $files[$key] ?? [];
     $handlers = $defs['viewSetupHandlers']['list'] ?? ['__APPEND__'];
     $defs['viewSetupHandlers']['list'] = [...$handlers, 'eli-industrial-crm:handlers/lead-import'];
+    if (!in_array($scope, ['Lead', 'EliListing'], true)) {
+        $defs['viewSetupHandlers']['record/detail'] = ['__APPEND__', 'eli-industrial-crm:handlers/record-link-actions'];
+    }
     $files[$key] = $defs;
 }
 

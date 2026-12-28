@@ -1,4 +1,4 @@
-define('eli-industrial-crm:views/meeting-properties', [], () => {
+define('eli-industrial-crm:views/meeting-properties', ['helpers/record-modal'], RecordModal => {
     const endpoint = 'EliWorkspace/meeting-properties';
 
     function element(tag, text) {
@@ -15,7 +15,8 @@ define('eli-industrial-crm:views/meeting-properties', [], () => {
         return control;
     }
 
-    return async function (container, id) {
+    return async function (container, view) {
+        const id = view.model.id;
         const status = element('p');
         status.setAttribute('role', 'status');
         const list = element('ul');
@@ -81,7 +82,17 @@ define('eli-industrial-crm:views/meeting-properties', [], () => {
                 searchButton.click();
             }
         };
-        toolbar.append(search, searchButton, choices);
+        const searchBox = element('div');
+        searchBox.append(search, searchButton, choices);
+        if (view.getAcl().checkScope('RealEstateProperty', 'create')) {
+            const addNew = button('Add new', () => new RecordModal().showCreate(view, {
+                entityType: 'RealEstateProperty', fullFormDisabled: true,
+                afterSave: property => change(addNew, 'add', property.id),
+            }));
+            addNew.className = 'btn btn-primary';
+            toolbar.append(addNew);
+        }
+        toolbar.append(button('Link existing', () => search.focus()), searchBox);
         container.append(element('h3', 'Meeting properties'), status, list, toolbar);
         container.addEventListener('meeting-notes-changed',
             () => run(null, async () => render(await Espo.Ajax.getRequest(endpoint, {id}))));

@@ -56,6 +56,10 @@
         "list": [
             "__APPEND__",
             "eli-industrial-crm:handlers\/lead-import"
+        ],
+        "record\/detail": [
+            "__APPEND__",
+            "eli-industrial-crm:handlers\/record-link-actions"
         ]
     }
 }
