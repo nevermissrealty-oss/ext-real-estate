@@ -126,3 +126,30 @@
 .ln-photos { display: flex; flex-wrap: wrap; gap: 6px; }
 .ln-photos img { width: 136px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
 @media (max-width: 640px) { .ln-comparison { grid-template-columns: minmax(0, 1fr); } }
+
+.eli-automations > [role='status']:empty { display: none; }
+.eli-automations .automation-list { display: grid; gap: 12px; }
+.eli-automations .automation-safety { margin-bottom: 14px; }
+.eli-automations .automation-engine,
+.eli-automations .automation-state { font-weight: 700; }
+.eli-automations .automation-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 16px;
+}
+.eli-automations .automation-row p { margin-bottom: 4px; }
+.eli-automations .automation-confirm {
+    grid-column: 1 / -1;
+    padding-top: 10px;
+    border-top: 1px solid var(--panel-default-border, #d8dee5);
+}
+.eli-automations .automation-confirm dd { margin-bottom: 8px; }
+.eli-automations .automation-confirm button { margin-inline-end: 8px; }
+.eli-automations button, .eli-automations a.btn { min-height: 44px; }
+.eli-automations [data-role='automation-status'] { margin: 0 0 12px; }
+.eli-automations small { overflow-wrap: anywhere; }
+@media (max-width: 500px) {
+    .eli-automations .automation-row { grid-template-columns: minmax(0, 1fr); }
+    .eli-automations .automation-row > button { justify-self: start; }
+}
