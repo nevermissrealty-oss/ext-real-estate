@@ -56,6 +56,10 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
             if (this.getUser().get('type') === 'admin') {
                 this.showGoogleSignInStatus();
                 this.showAiStatus();
+                const automations = this.el.querySelector('[data-role=automations-link]');
+                Espo.Ajax.getRequest('EliAutomations/access', {}, {error: xhr => { xhr.errorIsHandled = true; }})
+                    .then(({allowed}) => { if (allowed && automations?.isConnected) automations.hidden = false; })
+                    .catch(() => {});
             }
             const intake = this.el.querySelector('[data-role=intake-settings]');
             Espo.Ajax.getRequest('EliWorkspace/summary').then(({canManageIntake}) => {
