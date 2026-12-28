@@ -7,6 +7,7 @@ import {mkdtemp, readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
 
 const element = textContent => ({textContent});
 const anchor = (textContent, href, rel = '') => ({textContent, getAttribute: name => ({href, rel})[name]});
@@ -71,11 +72,10 @@ try {
     };
     const result = await lookupAll(cases[0], new AbortController().signal, {domains: ['cbre.com', 'crexi.com'],
         pause: async () => {}});
-    assert.equal(result.status, 'no-match');
-    assert.deepEqual(calls.map(url => new URL(url).hostname), ['www.cbre.com', 'www.crexi.com', 'www.crexi.com']);
+    assert.equal(result.status, 'blocked');
+    assert.deepEqual(calls.map(url => new URL(url).hostname), ['www.cbre.com']);
     assert.ok(result.outcomes.some(row => row.status === 'blocked'));
     assert.ok(result.outcomes.some(row => row.status === 'skipped'));
-    assert.ok(result.outcomes.some(row => row.status === 'rejected'));
 } finally {
     globalThis.fetch = original;
 }
@@ -103,8 +103,12 @@ execFileSync(process.execPath, [fileURLToPath(new URL('../loopnet-extension/conf
 const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'));
 assert.equal(manifest.name, 'Eli CRM Property Enrichment');
 assert.deepEqual(manifest.permissions, ['offscreen']);
+const id = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32)
+    .replace(/[a-f0-9]/g, hex => String.fromCharCode(97 + parseInt(hex, 16)));
+const api = await readFile(new URL('../src/files/custom/Espo/Modules/EliIndustrialCRM/Api/LoopNet.php', import.meta.url), 'utf8');
+assert.ok(api.includes(`BUNDLED_EXTENSION_ID = '${id}'`), 'Unpacked identity matches the CRM fallback');
 const worker = await readFile(join(directory, 'worker.mjs'), 'utf8');
 assert.doesNotMatch(worker, /onAlarm|alarms\.create|onStartup|refreshToken/);
 const routes = await readFile(new URL('../src/files/custom/Espo/Modules/EliIndustrialCRM/Resources/routes.json', import.meta.url), 'utf8');
 assert.doesNotMatch(routes, /ListingRefreshDevice/);
-console.log('Five synthetic exact-address lookups, provider order, pagination, blocked and no-match reports, delay bounds, contradictions and extension manifest passed.');
+console.log('MOCKED: 5/5 exact-address lookups; provider order, pagination, challenge stop, delay bounds, contradictions and extension identity passed.');

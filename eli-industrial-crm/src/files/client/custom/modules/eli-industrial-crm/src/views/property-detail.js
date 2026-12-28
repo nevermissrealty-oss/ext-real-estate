@@ -65,15 +65,16 @@ define('eli-industrial-crm:views/property-detail', ['views/detail', 'eli-industr
                     });
                     nav.append(button);
                 }
-                const link = document.createElement('a');
-                link.className = 'btn btn-default eli-fill-missing';
-                link.textContent = 'Fill missing info';
-                link.title = 'Property Enrichment';
-                nav.append(link);
+                const actions = document.createElement('div');
+                actions.className = 'eli-enrichment-action';
+                metrics.before(actions);
                 loopnet.access().then(allowed => {
-                    if (!link.isConnected) return;
-                    if (allowed) link.href = '#EliConnectors/loopnet/id=' + encodeURIComponent(this.model.id);
-                    else { link.title = 'Property Enrichment - admin access required'; link.addEventListener('click', e => { e.preventDefault(); Espo.Ui.error('Property Enrichment requires admin access.'); }); }
+                    if (!actions.isConnected || !allowed) return;
+                    const link = document.createElement('a');
+                    link.className = 'btn btn-primary eli-fill-missing';
+                    link.textContent = 'Fill missing info';
+                    link.href = '#EliConnectors/loopnet/id=' + encodeURIComponent(this.model.id);
+                    actions.append(link);
                 });
                 metrics.after(nav);
                 this.updateJumpPosition();

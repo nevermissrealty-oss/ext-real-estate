@@ -54,7 +54,7 @@ final class ListingRefresh
 
     public static function runLimit(string|false $configured): int
     {
-        return ctype_digit((string) $configured) ? max(1, min(10, (int) $configured)) : 5;
+        return ctype_digit((string) $configured) ? max(1, min(5, (int) $configured)) : 5;
     }
 
     public function manualLog(string $job, array $outcomes): array

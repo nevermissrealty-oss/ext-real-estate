@@ -73,46 +73,53 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
             const config = await loopnet.get('access').catch(() => null);
             if (!config?.allowed || !this.cards.isConnected) return;
             const panel = element('section', null, 'ec-card ln-card');
+            panel.dataset.role = 'enrichment-connection';
             const status = element('p', 'Not connected.');
             status.setAttribute('role', 'status');
-            const label = element('label', 'Chrome extension ID');
-            const input = element('input', null, 'form-control');
-            input.maxLength = 32;
-            input.autocomplete = 'off';
-            label.append(input);
-            const key = loopnet.storageKey(this.getUser().id);
-            input.value = config.extensionId || localStorage.getItem(key) || '';
-            label.hidden = Boolean(config.extensionId);
+            const userId = this.getUser().id;
             const verify = async allow => {
                 allowButton.disabled = true;
+                status.textContent = 'Checking this browser…';
                 try {
-                    const result = await loopnet.call(input.value.trim(), {type: 'ping'});
-                    if (result.status !== 'ready') throw new Error('The extension did not respond.');
-                    if (allow) localStorage.setItem(key, input.value.trim());
-                    status.textContent = 'Connected';
+                    if (allow) await loopnet.allow(userId, config);
+                    else await loopnet.verify(config.extensionId);
+                    status.textContent = 'Connected. Public source access is checked when you run a lookup.';
                     unlink.hidden = false;
                 } catch (error) {
-                    status.textContent = error.message;
+                    status.textContent = `Not connected. ${error.message}`;
                 } finally {
                     allowButton.disabled = false;
                 }
             };
             const allowButton = button('Allow', () => verify(true));
+            allowButton.classList.add('ec-connect');
             const unlink = button('Disconnect', () => {
-                localStorage.removeItem(key);
-                status.textContent = 'Not connected.';
-                unlink.hidden = true;
+                try {
+                    loopnet.disconnect(userId);
+                    status.textContent = 'Not connected.';
+                    unlink.hidden = true;
+                } catch (error) {
+                    status.textContent = error.message;
+                }
             });
             unlink.hidden = true;
             const open = element('a', 'Open enrichment queue', 'btn ec-button');
             open.href = '#EliConnectors/loopnet';
             const actions = element('div', null, 'ln-actions');
+            if (config.installUrl) {
+                const install = element('a', 'Install extension', 'btn ec-button');
+                install.href = config.installUrl;
+                install.target = '_blank';
+                install.rel = 'noopener noreferrer';
+                actions.append(install);
+            }
             actions.append(allowButton, unlink, open);
             panel.append(element('h2', 'Property Enrichment', 'h4'),
-                element('p', 'Allow public property lookups from this browser.'),
-                label, actions, status);
+                element('p', config.installUrl ? 'Install the approved extension, then click Allow in this browser.' :
+                    'Once your administrator has installed the approved extension in this browser, click Allow.'),
+                actions, status);
             this.cards.before(panel);
-            if (localStorage.getItem(key)) await verify(false);
+            if (loopnet.paired(userId, config)) await verify(false);
         }
 
         async showGoogleSignInStatus() {

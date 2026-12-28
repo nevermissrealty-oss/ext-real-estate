@@ -16,7 +16,7 @@ namespace {
     $check = static function (bool $ok, string $label): void {
         if (!$ok) throw new RuntimeException($label);
     };
-    foreach ([[false, 5], ['', 5], ['20', 10], ['6', 6], ['0', 1], ['oops', 5]] as [$value, $expected]) {
+    foreach ([[false, 5], ['', 5], ['20', 5], ['6', 5], ['3', 3], ['0', 1], ['oops', 5]] as [$value, $expected]) {
         $check(ListingRefresh::runLimit($value) === $expected, 'Configured run limit');
     }
     $address = ['street' => '60 Kingsbridge Rd', 'town' => 'Piscataway', 'state' => 'NJ', 'zip' => '08854'];

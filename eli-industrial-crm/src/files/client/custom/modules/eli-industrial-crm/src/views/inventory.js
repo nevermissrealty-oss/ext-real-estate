@@ -214,7 +214,7 @@ define('eli-industrial-crm:views/inventory', ['view', 'eli-industrial-crm:views/
             const enrich = node('a', 'Fill missing info', 'ei-button');
             enrich.href = '#EliConnectors/loopnet';
             enrich.hidden = true;
-            toolbar.append(enrich);
+            toolbar.prepend(enrich);
             loopnet.access().then(allowed => { if (allowed && enrich.isConnected) enrich.hidden = false; });
             toolbar.append(button('↓ Export', () => this.exportCsv()), button('Filters', () => this.renderFilters()));
             this.chips = node('div', null, 'ei-chips');

@@ -174,17 +174,18 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
 
         async run() {
             if (this.running || !this.queue.length) return;
-            this.extensionId = localStorage.getItem(this.storageKey);
-            if (!this.extensionId) {
-                this.notice.textContent = 'Allow the extension from Connectors, then resume this queue.';
-                return;
-            }
             this.running = true;
             this.stopped = false;
             this.draw();
             const size = this.queue.length;
             const resultNotes = [];
             try {
+                const config = await client.get('access');
+                if (!client.paired(this.getUser().id, config)) {
+                    throw new Error('Open Connectors and click Allow, then resume this queue.');
+                }
+                this.extensionId = await client.verify(config.extensionId);
+                if (this.stopped || !this.content.isConnected) return;
                 const {jobs} = await client.post('lookup-start', {ids: this.queue});
                 for (let index = 0; index < size && !this.stopped; index++) {
                     const id = this.queue[0];

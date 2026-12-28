@@ -15,7 +15,7 @@ chrome.runtime.onMessageExternal.addListener((request, sender, send) => {
     if (sender.origin !== crmOrigin || !sender.url || new URL(sender.url).origin !== crmOrigin ||
         request?.service !== 'eli-loopnet') return;
     if (request.type === 'ping') {
-        send({status: 'ready'});
+        send({status: 'ready', protocol: 2});
         return;
     }
     if (!['lookup', 'result', 'cancel'].includes(request.type) || !/^[a-f0-9-]{36}$/.test(request.job ?? '')) return;

@@ -39,8 +39,9 @@ class Blocked extends Error {}
 async function read(url, signal, limit) {
     const response = await fetch(url, {credentials: 'omit', redirect: 'manual', cache: 'no-store',
         signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])});
-    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400) ||
-        [401, 403, 429].includes(response.status)) throw new Blocked();
+    if ([401, 403, 429].includes(response.status)) throw new Blocked();
+    // Never follow an unverified redirect. A redirect alone is not proof of a challenge.
+    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) return null;
     if (response.status === 404 || response.status === 410) return null;
     if (!response.ok || !response.body) throw new Error('Page unavailable.');
     const reader = response.body.getReader();
@@ -197,7 +198,7 @@ async function photo(url, signal) {
     } finally { image.close(); }
 }
 
-// Search and follow public, same-host links only. An access challenge ends this provider's scan.
+// Search and follow public, same-host links only. An access challenge ends the lookup.
 export function searchUrl(domain, address) {
     const query = [address.street, address.town, address.state, address.zip].filter(Boolean).join(' ');
     const [path, parameter] = {
@@ -257,6 +258,12 @@ export async function lookupAll(address, signal, {load = documentAt, pause = wai
     const outcomes = [];
     const log = (url, status, reason) => outcomes.push({domain: new URL(url).hostname.replace(/^www\./, ''),
         url, status, reason});
+    const blocked = (domain, pending = []) => {
+        for (const url of [...new Set(pending), ...domains.slice(domains.indexOf(domain) + 1).map(item => searchUrl(item, address))]) {
+            if (!outcomes.some(row => row.url === url)) log(url, 'skipped', 'Lookup stopped at an access challenge.');
+        }
+        return {status: 'blocked', outcomes};
+    };
     if (!validAddress(address)) {
         outcomes.push({status: 'skipped', reason: 'Complete street, town and state required.'});
         return {status: 'no-match', outcomes};
@@ -307,7 +314,7 @@ export async function lookupAll(address, signal, {load = documentAt, pause = wai
                         } catch (error) {
                             log(image, signal.aborted ? 'skipped' : error instanceof Blocked ? 'blocked' : 'rejected',
                                 signal.aborted ? 'Lookup cancelled.' : 'Photo could not be read.');
-                            if (error instanceof Blocked) break;
+                            if (error instanceof Blocked) return blocked(domain);
                         }
                     }
                     return {status: signal.aborted ? 'cancelled' : 'match', candidate: {...facts, photos}, outcomes};
@@ -336,14 +343,13 @@ export async function lookupAll(address, signal, {load = documentAt, pause = wai
                     break;
                 }
                 log(url, error instanceof Blocked ? 'blocked' : 'rejected',
-                    error instanceof Blocked ? 'Provider denied access or requested sign-in. No further fetches at this provider.' :
+                    error instanceof Blocked ? 'Provider denied access or requested sign-in. Lookup stopped.' :
                         'Public page could not be read.');
-                if (error instanceof Blocked) break;
+                if (error instanceof Blocked) return blocked(domain, queue.filter(item => !seen.has(item)));
             }
         }
         for (const url of [...new Set(queue)].filter(url => !seen.has(url))) {
-            log(url, 'skipped', signal.aborted ? 'Lookup cancelled.' : seen.size >= 12 ?
-                'Reached the per-provider page limit.' : 'Provider blocked the lookup.');
+            log(url, 'skipped', signal.aborted ? 'Lookup cancelled.' : 'Reached the per-provider page limit.');
         }
         if (signal.aborted) return {status: 'cancelled', outcomes};
     }
