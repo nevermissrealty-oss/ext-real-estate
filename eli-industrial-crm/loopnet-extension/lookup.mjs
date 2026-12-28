@@ -80,8 +80,8 @@ function validAddress(input) {
 }
 
 function addressText(text) {
-    const match = /^(\d[^,]{2,150}),\s*([^,]{1,80}),\s*([A-Z]{2})\s+(\d{5})(?:-\d{4})?$/i.exec(text.trim());
-    return match ? {street: match[1], town: match[2], state: match[3].toUpperCase(), zip: match[4]} : null;
+    const match = /^(\d[^,]{2,150}),\s*([^,]{1,80}),\s*([A-Z]{2})(?:\s+(\d{5})(?:-\d{4})?)?$/i.exec(text.trim());
+    return match ? {street: match[1], town: match[2], state: match[3].toUpperCase(), zip: match[4] ?? ''} : null;
 }
 
 function structured(page) {
@@ -166,6 +166,28 @@ function marketState(page, headings, read, propertyRecord) {
 }
 
 
+async function photo(url, signal) {
+    const blob = await read(url, signal, 2_500_000);
+    if (!blob || !['image/jpeg', 'image/png', 'image/webp'].includes(blob.type)) return null;
+    const image = await createImageBitmap(blob);
+    try {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        const cleaned = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+        if (!cleaned || cleaned.size > 700000) return null;
+        const data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(cleaned);
+        });
+        return {url, data};
+    } finally { image.close(); }
+}
+
 // Search and follow public, same-host links only. An access challenge ends this provider's scan.
 export function searchUrl(domain, address) {
     const query = [address.street, address.town, address.state, address.zip].filter(Boolean).join(' ');
@@ -206,7 +228,7 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
 export const fetchDelay = (random = Math.random) => 8000 + Math.floor(random() * 7001);
 
 export async function lookupAll(address, signal, {load = documentAt, pause = wait, random = Math.random,
-    domains = providerDomains} = {}) {
+    domains = providerDomains, loadPhoto = photo} = {}) {
     const outcomes = [];
     const log = (url, status, reason) => outcomes.push({domain: new URL(url).hostname.replace(/^www\./, ''),
         url, status, reason});
@@ -238,7 +260,9 @@ export async function lookupAll(address, signal, {load = documentAt, pause = wai
                     continue;
                 }
                 const candidate = parseCandidate(page, url, address);
-                const eligible = candidate && !new URL(url).search &&
+                const source = new URL(url);
+                const isDetail = source.pathname !== '/' && !source.search && url !== search && !fallback.includes(url);
+                const eligible = candidate && isDetail &&
                     selectCandidate([candidate], address).status === 'match';
                 if (eligible) {
                     log(url, 'found', 'Exact street, town, state and recorded ZIP.');
@@ -248,7 +272,20 @@ export async function lookupAll(address, signal, {load = documentAt, pause = wai
                         log(searchUrl(later, address), 'skipped', 'Exact source already found at a higher-priority provider.');
                     }
                     const {images, ...facts} = candidate;
-                    return {status: 'match', candidate: {...facts, photos: []}, outcomes};
+                    const photos = [];
+                    for (const image of images) {
+                        try {
+                            await pause(fetchDelay(random), signal);
+                            const data = await loadPhoto(image, signal);
+                            if (data) photos.push(data);
+                            log(image, data ? 'found' : 'rejected', data ? 'Source photo read.' : 'Unsupported or unavailable photo.');
+                        } catch (error) {
+                            log(image, signal.aborted ? 'skipped' : error instanceof Blocked ? 'blocked' : 'rejected',
+                                signal.aborted ? 'Lookup cancelled.' : 'Photo could not be read.');
+                            if (error instanceof Blocked) break;
+                        }
+                    }
+                    return {status: signal.aborted ? 'cancelled' : 'match', candidate: {...facts, photos}, outcomes};
                 }
                 const discovered = [];
                 for (const link of page.querySelectorAll('a[href]')) {

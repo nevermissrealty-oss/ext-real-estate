@@ -69,7 +69,8 @@ final class ListingRefresh
             $url = is_string($outcome['url'] ?? null) ? substr($outcome['url'], 0, 1000) : '';
             $host = preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST));
             if ($url !== '' && (parse_url($url, PHP_URL_SCHEME) !== 'https' ||
-                !in_array($host, ['loopnet.com', ...LoopNetData::BROKERS], true))) continue;
+                !in_array($host, ['loopnet.com', 'images.loopnet.com', 'images1.loopnet.com', 'images2.loopnet.com',
+                    'images3.loopnet.com', 'images4.loopnet.com', ...LoopNetData::BROKERS], true))) continue;
             $clean[] = ['url' => $url, 'status' => $status,
                 'reason' => is_string($outcome['reason'] ?? null) ? mb_substr($outcome['reason'], 0, 800) : ''];
         }
