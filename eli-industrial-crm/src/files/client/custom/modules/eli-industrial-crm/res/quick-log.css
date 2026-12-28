@@ -258,3 +258,14 @@
 .eli-quick-log .ql-language-preview input[type='number'] {
     width: 100%;
 }
+
+.eli-quick-log .ql-proposed-property-changes:not(:empty) {
+    margin: 14px 0;
+    padding: 0 12px 8px;
+    border: 1px solid var(--ql-border);
+    border-radius: 8px;
+    background: #f7f9fc;
+}
+
+.eli-quick-log .ql-proposed-property-changes .ql-effect { border: 0; }
+.eli-quick-log .ql-proposed-value { margin-bottom: 6px; }

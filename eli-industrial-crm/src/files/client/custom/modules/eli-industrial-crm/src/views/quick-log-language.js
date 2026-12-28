@@ -196,7 +196,8 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             const details = el('details');
             details.open = true;
             details.append(el('summary', 'Edit activity and destinations'), pair);
-            form.append(confirmation, details);
+            const propertyChanges = el('div', null, 'ql-proposed-property-changes');
+            form.append(confirmation, propertyChanges, details);
             const activityFields = el('div', null, 'ql-language-grid');
             details.append(activityFields);
             const date = field(activityFields, 'Date', saved?.loggedOn ?? facts.date, null, 'date');
@@ -268,7 +269,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             notes.rows = 3;
             const effects = el('div', null, 'ql-language-effects');
             details.append(effects);
-            const effect = (title, on) => {
+            const effect = (title, on, destination = effects) => {
                 const section = el('div', null, 'ql-effect');
                 const label = el('label', null, 'ql-effect-toggle');
                 const check = el('input');
@@ -279,7 +280,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 fields.hidden = !on;
                 check.onchange = () => { fields.hidden = !check.checked; updateSave(); };
                 section.append(label, fields);
-                effects.append(section);
+                destination.append(section);
                 return {check, fields};
             };
             const changes = {};
@@ -294,16 +295,17 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             let statusLabel, statusChoice, areaChange, areaLabel, areaValue, areaCurrent;
             if (!saved) {
                 if (facts.change === 'status') {
-                    const change = effect('Change Property status', false);
+                    const change = effect('Change Property status', false, propertyChanges);
                     statusLabel = el('p', 'Select a Property to check its current status.');
                     change.fields.before(statusLabel);
                     statusChoice = field(change.fields, 'New status', '', options(['Leased', 'Off Market'], 'Choose a status'));
                     changes.status = () => change.check.checked ? {value: statusChoice.value} : null;
                 }
                 if (facts.availableSf && this.acl.checkField('RealEstateProperty', 'eliAvailableSf', 'edit')) {
-                    areaChange = effect('Update Property available SF', false);
+                    areaChange = effect('Update Property available SF', false, propertyChanges);
                     areaLabel = el('p', 'Select a Property to check available SF.');
                     areaChange.fields.before(areaLabel);
+                    areaLabel.className = 'ql-proposed-value';
                     areaValue = field(areaChange.fields, 'New available SF', String(facts.availableSf), null, 'number');
                     areaValue.min = 1;
                     areaValue.max = 20000000;

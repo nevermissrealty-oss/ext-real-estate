@@ -55,7 +55,7 @@ final class QuickLogEvidence
             return null;
         }
         if (preg_match('/\b(?:not available|no longer available)\b|\b(?:between|around|approximately|about)\s+[\d,]+\s*(?:sf|sqft|sq\.\s*ft|square feet)\b/i', $text) ||
-            preg_match('/\d\s*(?:-|–|to)\s*\d/u', $text)) return null;
+            preg_match('/\d\s*(?:-|–|to)\s*\d|\bbetween\s+[\d,]+\s+and\s+\d/iu', $text)) return null;
         $values = array_unique(array_map(static fn (array $m): int => (int) str_replace(',', '', $m[1] ?: $m[2]), $matches));
         $value = reset($values);
         return count($values) === 1 && $value > 0 && $value <= 20000000 ? $value : null;
