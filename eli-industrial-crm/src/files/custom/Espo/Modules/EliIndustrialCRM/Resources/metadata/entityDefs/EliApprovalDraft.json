@@ -17,12 +17,14 @@
             "maxLength": 255
         },
         "connectorReference": {
-            "type": "text",
-            "dbType": "mediumtext"
+            "type": "text"
         },
         "connectorMailKey": {
             "type": "varchar",
             "maxLength": 255
+        },
+        "connectorMailAt": {
+            "type": "datetime"
         },
         "run": {
             "type": "link",

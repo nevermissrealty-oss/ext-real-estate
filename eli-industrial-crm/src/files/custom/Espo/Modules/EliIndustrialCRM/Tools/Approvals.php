@@ -264,10 +264,14 @@ final class Approvals
         array $envelope, string $key): array
     {
         $this->assertApprover();
+        $attachments = $envelope['attachments'];
+        $envelope['attachments'] = array_map(static fn (array $file): array => [
+            'name' => $file['name'], 'mime' => $file['mime'], 'digest' => hash('sha256', $file['content']),
+        ], $attachments);
         $owner = $this->user->getId();
         $team = $this->records->team();
         return $this->entities->getTransactionManager()->run(function () use ($record, $recipient, $subject, $body,
-            $envelope, $key, $owner, $team): array {
+            $envelope, $key, $owner, $team, $attachments): array {
             $this->entities->getRDBRepository('User')->forUpdate()->where(['id' => $owner])->findOne();
             $repo = $this->entities->getRDBRepository('EliApprovalDraft');
             $prior = $repo->where(['connectorMailKey' => $key, 'assignedUserId' => $owner,
@@ -283,11 +287,19 @@ final class Approvals
             }
             $draft = $this->records->save('EliApprovalDraft', [
                 'name' => 'Record email', 'connectorAction' => RecordMail::ACTION, 'connectorMailKey' => $key,
+                'connectorMailAt' => gmdate('Y-m-d H:i:s'),
                 'connectorRecordType' => $record->getEntityType(), 'connectorRecordId' => $record->getId(),
                 'connectorReference' => json_encode($envelope, JSON_THROW_ON_ERROR),
                 'recipient' => $recipient, 'subject' => $subject, 'body' => $body,
                 'status' => 'Pending review', 'revision' => 1,
             ], $owner, $team, ['silent' => true]);
+            foreach ($attachments as $index => $file) {
+                $blob = $this->records->save('EliRecordMailBlob', [
+                    'name' => $file['name'], 'draftId' => $draft->getId(), 'fileKey' => $draft->getId() . ':' . $index,
+                    'content' => $file['content'],
+                ], $owner, $team, ['silent' => true]);
+                if ($team === $this->config->get('eliFixtureTeamId')) $this->fixtures->register($blob);
+            }
             if ($team === $this->config->get('eliFixtureTeamId')) $this->fixtures->register($draft);
             $this->audit($draft, 'Created', $team);
             return $this->present($draft);

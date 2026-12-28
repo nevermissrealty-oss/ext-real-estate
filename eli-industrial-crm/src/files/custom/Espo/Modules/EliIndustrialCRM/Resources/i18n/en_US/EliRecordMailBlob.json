@@ -1,0 +1,10 @@
+{
+    "fields": {
+        "draft": "Draft",
+        "fileKey": "File Key",
+        "content": "Content",
+        "name": "Name",
+        "assignedUser": "Assigned User",
+        "teams": "Teams"
+    }
+}

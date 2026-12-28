@@ -55,39 +55,20 @@ final class RecordMail
         foreach ($this->entities->getRDBRepository(self::DRAFT)->where([
             'connectorAction' => self::ACTION, 'connectorRecordType' => $scope,
             'connectorRecordId' => $id, 'assignedUserId' => $this->user->getId(),
-        ])->order('createdAt', 'DESC')->limit(0, 50)->find() as $draft) {
+        ])->order('connectorMailAt', 'DESC')->order('id', 'DESC')->limit(0, 50)->find() as $draft) {
             $envelope = self::envelope($draft);
             $rows[] = [
                 'id' => $draft->getId(), 'mailbox' => $envelope['provider'], 'from' => $envelope['from'],
                 'to' => $draft->get('recipient'), 'subject' => $draft->get('subject'), 'body' => $draft->get('body'),
                 'status' => isset($envelope['simulation']) ? 'Simulated delivery · no email sent' : $draft->get('status'),
-                'at' => $envelope['simulation']['at'] ?? $draft->get('createdAt'), 'thread' => $envelope['thread'],
+                'at' => $envelope['simulation']['at'] ?? $draft->get('connectorMailAt'), 'thread' => $envelope['thread'],
                 'replyTo' => $envelope['replyTo'], 'revision' => $draft->get('revision'),
                 'canSimulate' => !isset($envelope['simulation']) && $draft->get('status') === 'Approved (dry run)' &&
                     $this->stub->available(),
                 'attachments' => self::fileNames($envelope),
             ];
         }
-        $received = [];
-        $key = (string) $this->config->get('cryptKey');
-        if ($key !== '' && in_array($scope, ['Contact', 'RealEstateProperty'], true)) {
-            $field = $scope === 'Contact' ? 'approvedContactId' : 'approvedPropertyId';
-            $senders = $this->allowlist->senders();
-            $seen = [];
-            foreach ($this->entities->getRDBRepository('EliIntakeItem')->where([
-                'status' => 'Approved', $field => $id,
-            ])->order('decidedAt', 'DESC')->limit(0, 50)->find() as $item) {
-                $source = $item->get('sourceId');
-                if (!$source || isset($seen[$source])) continue;
-                $message = $this->entities->getEntityById('EliIntakeMessage', $source);
-                if (!$message || $message->get('inboxKey') !== 'outlook:' . EmailIntakeFetch::owner($this->user, $key) ||
-                    !in_array($message->get('sender'), $senders, true)) continue;
-                $seen[$source] = true;
-                [, $body] = EmailIntakeExtraction::prepare($message->get('subject'), $message->get('body'));
-                $received[] = ['subject' => $message->get('subject'), 'from' => $message->get('sender'),
-                    'at' => $message->get('fetchedAt'), 'body' => mb_substr($body, 0, 8000)];
-            }
-        }
+        $received = $this->received($record);
         $recipient = '';
         if ($scope === 'Contact') {
             try {
@@ -103,8 +84,52 @@ final class RecordMail
             'engine' => $this->stub->available() ? 'Fixture simulation · no send transport' : 'Disconnected · drafts only'];
     }
 
+    private function received(Entity $record): array
+    {
+        $scope = $record->getEntityType();
+        $id = $record->getId();
+        $received = [];
+        $key = (string) $this->config->get('cryptKey');
+        $sourceScope = $scope;
+        $sourceId = $id;
+        if ($scope === 'Opportunity') {
+            $sourceScope = 'RealEstateProperty';
+            try {
+                $this->records->requireFields('Opportunity', ['property']);
+                $sourceId = $record->get('propertyId');
+                if ($sourceId) self::readRecord($this->records, $sourceScope, $sourceId);
+            } catch (Forbidden | NotFound) {
+                $sourceId = null;
+            }
+        }
+        if ($key !== '' && $sourceId) {
+            $field = $sourceScope === 'Contact' ? 'approvedContactId' : 'approvedPropertyId';
+            $senders = $this->allowlist->senders();
+            $seen = [];
+            foreach ($this->entities->getRDBRepository('EliIntakeItem')->where([
+                'status' => 'Approved', $field => $sourceId,
+            ])->order('decidedAt', 'DESC')->limit(0, 50)->find() as $item) {
+                $source = $item->get('sourceId');
+                if (!$source || isset($seen[$source])) continue;
+                $message = $this->entities->getEntityById('EliIntakeMessage', $source);
+                if (!$message || $message->get('inboxKey') !== 'outlook:' . EmailIntakeFetch::owner($this->user, $key) ||
+                    !in_array($message->get('sender'), $senders, true)) continue;
+                $seen[$source] = true;
+                [, $body] = EmailIntakeExtraction::prepare($message->get('subject'), $message->get('body'));
+                $received[] = ['subject' => $message->get('subject'), 'from' => $message->get('sender'),
+                    'at' => $message->get('fetchedAt'), 'body' => mb_substr($body, 0, 8000),
+                    'replyKey' => 'intake:' . $source, 'thread' => hash('sha256', $scope . ':' . $id . ':' . $source)];
+            }
+        }
+        return $received;
+    }
+
     public function stage(array $input): array
     {
+        if (array_diff(array_keys($input), ['scope', 'id', 'provider', 'recipient', 'subject', 'body',
+            'requestKey', 'replyTo', 'attachments'])) {
+            throw new BadRequest('Only the approved composer fields may be submitted.');
+        }
         $scope = $input['scope'] ?? null;
         $record = self::readRecord($this->records, $scope, $input['id'] ?? null);
         $provider = $input['provider'] ?? null;
@@ -121,7 +146,13 @@ final class RecordMail
         $reply = $input['replyTo'] ?? '';
         $from = $this->fromAddress();
         $thread = $key;
-        if ($reply !== '') {
+        if (is_string($reply) && str_starts_with($reply, 'intake:')) {
+            $match = array_values(array_filter($this->received($record), static fn (array $row) => $row['replyKey'] === $reply));
+            if (!$match || $provider !== 'outlook' || $match[0]['from'] !== $recipient) {
+                throw new BadRequest('An intake reply must use Outlook and the approved source sender.');
+            }
+            $thread = $match[0]['thread'];
+        } elseif ($reply !== '') {
             $prior = $this->ownedDraft($reply);
             $priorEnvelope = self::envelope($prior);
             if ($prior->get('connectorRecordType') !== $scope || $prior->get('connectorRecordId') !== $record->getId() ||
@@ -140,7 +171,13 @@ final class RecordMail
     {
         $draft = $this->ownedDraft($id);
         if (!is_string($index) || !preg_match('/^[01]$/D', $index)) throw new NotFound();
-        return self::envelope($draft)['attachments'][(int) $index] ?? throw new NotFound();
+        $file = self::envelope($draft)['attachments'][(int) $index] ?? throw new NotFound();
+        $blob = $this->entities->getRDBRepository('EliRecordMailBlob')->where([
+            'draftId' => $draft->getId(), 'fileKey' => $draft->getId() . ':' . $index,
+        ])->findOne() ?? throw new NotFound();
+        $content = (string) $blob->get('content');
+        if (!hash_equals($file['digest'], hash('sha256', $content))) throw new Conflict('The stored attachment changed.');
+        return ['name' => $file['name'], 'mime' => $file['mime'], 'content' => $content];
     }
 
     public function simulate(array $input): array

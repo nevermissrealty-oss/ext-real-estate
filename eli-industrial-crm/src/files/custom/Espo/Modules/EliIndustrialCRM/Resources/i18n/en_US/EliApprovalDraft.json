@@ -6,6 +6,7 @@
         "connectorRecordId": "Connector Record Id",
         "connectorReference": "Connector Reference",
         "connectorMailKey": "Connector Mail Key",
+        "connectorMailAt": "Connector Mail At",
         "run": "Run",
         "inquiry": "Inquiry",
         "requirement": "Requirement",

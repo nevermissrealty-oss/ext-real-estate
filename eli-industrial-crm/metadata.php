@@ -247,13 +247,17 @@ $internal = [
     'EliApprovalDraft' => [
         'connectorAction' => $string, 'connectorRequester' => $link('User'),
         'connectorRecordType' => $string, 'connectorRecordId' => $string,
-        'connectorReference' => $text + ['dbType' => 'mediumtext'], 'connectorMailKey' => $string,
+        'connectorReference' => $text, 'connectorMailKey' => $string,
+        'connectorMailAt' => $dateTime,
         'run' => $link('EliWorkflowRun'), 'inquiry' => $link('EliInquiry'),
         'requirement' => $link('RealEstateRequest'),
         'lease' => $link('EliLease'),
         'shortlistPropertyIds' => ['type' => 'array'],
         'recipient' => $string, 'subject' => $string, 'body' => $text, 'status' => $string,
         'revision' => $number(), 'decisionBy' => $link('User'), 'decidedAt' => $dateTime,
+    ],
+    'EliRecordMailBlob' => [
+        'draft' => $link('EliApprovalDraft'), 'fileKey' => $string, 'content' => $text + ['dbType' => 'mediumtext'],
     ],
     'EliDraftRevision' => [
         'draft' => $link('EliApprovalDraft'), 'runKey' => $string, 'revision' => $number(),
@@ -291,7 +295,7 @@ $unique = [
     'EliIntakeMessage' => 'sourceKey', 'EliIntakeItem' => 'itemKey', 'EliIntakeCheckpoint' => 'pollKey',
     'EliIntakeAllowlist' => 'stateKey', 'EliListingRefreshDevice' => 'deviceKey',
     'EliInquiry' => 'submissionKey', 'EliWorkflowRun' => 'inquiryId', 'EliApprovalDraft' => 'runId',
-    'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
+    'EliRecordMailBlob' => 'fileKey', 'EliDraftRevision' => 'runKey', 'EliConversion' => 'conversionKey', 'EliFixture' => 'fixtureKey',
     'EliImportLink' => 'sourceKey', 'EliSpreadsheetBatch' => 'confirmationKey',
     'EliAssistantAction' => 'actionKey', 'EliQuickActivity' => 'submissionKey',
 ];

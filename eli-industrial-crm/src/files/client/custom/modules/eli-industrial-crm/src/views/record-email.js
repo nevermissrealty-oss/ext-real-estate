@@ -116,6 +116,8 @@ define('eli-industrial-crm:views/record-email', ['view'], View => {
                         });
                     }));
                 }
+                if (entry.replyKey) item.append(button('Reply to intake email', () =>
+                    this.compose({...entry, id: entry.replyKey, to: entry.from, mailbox: 'outlook'})));
                 thread.append(item);
             }
             const grid = node('div', null, 'eli-mail-grid');
