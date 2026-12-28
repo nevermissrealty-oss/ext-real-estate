@@ -66,7 +66,8 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
         }
 
         async showLoopNet() {
-            if (!await loopnet.access() || !this.cards.isConnected) return;
+            const config = await loopnet.get('access').catch(() => null);
+            if (!config?.allowed || !this.cards.isConnected) return;
             const panel = element('section', null, 'ec-card ln-card');
             const status = element('p', 'Not connected.');
             status.setAttribute('role', 'status');
@@ -76,7 +77,8 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
             input.autocomplete = 'off';
             label.append(input);
             const key = loopnet.storageKey(this.getUser().id);
-            input.value = localStorage.getItem(key) || '';
+            input.value = config.extensionId || localStorage.getItem(key) || '';
+            label.hidden = Boolean(config.extensionId);
             const verify = async allow => {
                 allowButton.disabled = true;
                 try {
@@ -91,7 +93,7 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
                     allowButton.disabled = false;
                 }
             };
-            const allowButton = button('Allow LoopNet + broker sites', () => verify(true));
+            const allowButton = button('Allow', () => verify(true));
             const unlink = button('Disconnect', () => {
                 localStorage.removeItem(key);
                 status.textContent = 'Not connected.';
@@ -102,11 +104,11 @@ define('eli-industrial-crm:views/connectors', ['view', 'eli-industrial-crm:views
             open.href = '#EliConnectors/loopnet';
             const actions = element('div', null, 'ln-actions');
             actions.append(allowButton, unlink, open);
-            panel.append(element('h2', 'LoopNet enrichment', 'h4'),
+            panel.append(element('h2', 'Property Enrichment', 'h4'),
                 element('p', 'Allow public property lookups from this browser.'),
                 label, actions, status);
             this.cards.before(panel);
-            if (input.value) await verify(false);
+            if (localStorage.getItem(key)) await verify(false);
         }
 
         async showGoogleSignInStatus() {

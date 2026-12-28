@@ -15,10 +15,10 @@ for (const file of ['worker.mjs', 'offscreen.html', 'offscreen.mjs', 'lookup.mjs
 }
 const manifest = {
     manifest_version: 3,
-    name: 'Eli CRM LoopNet Enrichment',
-    version: '1.0.0',
+    name: 'Eli CRM Property Enrichment',
+    version: '1.1.0',
     minimum_chrome_version: '116',
-    description: 'One-time signed-in CRM requests for logged-out public LoopNet enrichment.',
+    description: 'One-time signed-in CRM requests for logged-out public Property Enrichment.',
     background: {service_worker: 'worker.mjs', type: 'module'},
     permissions: ['offscreen'],
     host_permissions: [...providerHosts, ...photoHosts].map(host => `https://${host}/*`).concat(`${url.protocol}//${url.hostname}/*`),

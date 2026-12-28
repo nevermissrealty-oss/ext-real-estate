@@ -23,7 +23,7 @@ final class LoopNet implements Action
         $operation = $request->getRouteParam('operation');
         if (strtoupper($request->getMethod()) === 'GET') {
             $data = match ($operation) {
-                'access' => ['allowed' => true],
+                'access' => ['allowed' => true, 'extensionId' => $this->extensionId()],
                 'list' => $this->enrichment->list() + ['limit' => ListingRefresh::runLimit(getenv('ELI_ENRICH_RUN_LIMIT'))],
                 'lookup-report' => $this->refresh->lookupReport(),
                 'review' => $this->enrichment->review($this->id($request->getQueryParam('id'))),
@@ -45,6 +45,12 @@ final class LoopNet implements Action
         $response = ResponseComposer::json($data);
         $response->setHeader('Cache-Control', 'no-store');
         return $response;
+    }
+
+    private function extensionId(): ?string
+    {
+        $id = trim((string) getenv('ELI_ENRICH_EXTENSION_ID'));
+        return preg_match('/^[a-p]{32}$/D', $id) ? $id : null;
     }
 
     private function id(mixed $id): string

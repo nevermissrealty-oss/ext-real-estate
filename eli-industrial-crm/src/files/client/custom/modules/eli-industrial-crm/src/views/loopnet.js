@@ -14,7 +14,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
     }
 
     const statuses = {ambiguous: 'Multiple exact sources; review manually.', stale: 'Off-market date missing or too old.',
-        'no-match': 'No exact source found in the checked pages.', blocked: 'LoopNet blocked the lookup. Batch paused.',
+        'no-match': 'No exact source found in the checked pages.', blocked: 'A provider blocked the lookup. Batch paused.',
         error: 'The browser could not complete this lookup. Batch paused.'};
     const address = item => [item.address.street, item.address.town, item.address.state, item.address.zip].filter(Boolean).join(', ');
     const value = field => typeof field === 'number' ? field.toLocaleString() : field || 'Blank';
@@ -48,8 +48,8 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                 this.draw();
                 if (this.options.openRefresh) this.content.querySelector('[data-role=refresh-queue]')?.scrollIntoView({block: 'nearest'});
             } catch (error) {
-                this.notice.textContent = error?.status === 403 ? 'LoopNet enrichment is not available for your CRM role.' :
-                    'Could not load LoopNet enrichment.';
+                this.notice.textContent = error?.status === 403 ? 'Property Enrichment is not available for your CRM role.' :
+                    'Could not load Property Enrichment.';
             }
         }
 
@@ -69,7 +69,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
             };
             const all = action('Select all', () => set(true));
             const none = action('Select none', () => set(false));
-            const start = action('Enrich selected', () => {
+            const start = action('Fill missing info', () => {
                 const ids = this.rows.filter(row => this.selected.has(row.id)).map(row => row.id);
                 if (ids.length > this.limit) {
                     this.notice.textContent = `Select at most ${this.limit} properties per run.`;
@@ -286,7 +286,7 @@ define('eli-industrial-crm:views/loopnet', ['view', 'eli-industrial-crm:views/lo
                     if (!photo.data) continue;
                     const image = node('img');
                     image.src = `data:${photo.mime};base64,${photo.data}`;
-                    image.alt = 'Staged LoopNet property photo';
+                    image.alt = 'Staged property photo';
                     photos.append(image);
                 }
                 proposed.append(photos);

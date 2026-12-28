@@ -59,7 +59,7 @@ final class LoopNetData
         $pattern = match ($kind) {
             'listing' => '~^https://(?:www\.)?loopnet\.com/listing/[^/?#]+/\d+/?$~iD',
             'off-market' => '~^https://(?:www\.)?loopnet\.com/property/[^/?#]+/[\w%.-]+/?$~iD',
-            default => throw new BadRequest('Unsupported LoopNet source.'),
+            default => throw new BadRequest('Unsupported property source.'),
         };
         $market = $input['market'] ?? ($kind === 'listing' ? 'active' : 'off-market');
         if (!$domain || ($domain === 'loopnet.com' && !preg_match($pattern, $source)) ||
@@ -70,7 +70,7 @@ final class LoopNetData
         if ($date !== null) {
             $parsed = is_string($date) ? DateTimeImmutable::createFromFormat('!Y-m-d', $date) : false;
             if (!$parsed || $parsed->format('Y-m-d') !== $date || $date > $today->format('Y-m-d')) {
-                throw new BadRequest('Incorrect LoopNet source date.');
+                throw new BadRequest('Incorrect property source date.');
             }
         }
         if ($kind === 'off-market' && (!$date || $date <= $today->modify('-3 years')->format('Y-m-d'))) {
@@ -104,7 +104,7 @@ final class LoopNetData
             $url = $image['url'] ?? null;
             if (!is_string($url) || strlen($url) > 700 || !self::allowedPhoto($url, $domain) ||
                 !is_string($base64) || strlen($base64) > 950000) {
-                throw new BadRequest('Invalid LoopNet photo.');
+                throw new BadRequest('Invalid source photo.');
             }
             $bytes = base64_decode($base64, true);
             $info = $bytes === false ? false : @getimagesizefromstring($bytes);
