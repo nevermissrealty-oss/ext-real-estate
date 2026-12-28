@@ -15,17 +15,18 @@ define('eli-industrial-crm:views/record-showings',
     heading.append(title);
     const body = document.createElement('div');
     body.className = 'panel-body';
+    const actions = scope === 'RealEstateProperty' ? heading : body;
     if (view.getAcl().checkScope('Meeting', 'create')) {
         const add = document.createElement('a');
-        add.className = 'btn btn-primary btn-sm';
+        add.className = 'btn btn-primary btn-sm eli-showing-create';
         add.textContent = 'Add new';
         add.setAttribute('aria-label', 'Add new showing');
         add.href = `#EliWorkspace/showing/id=${encodeURIComponent(id)}&source=${scope}`;
-        body.append(add);
+        actions.append(add);
     }
     const relation = {Contact: 'meetings', RealEstateProperty: 'eliMeetings', RealEstateRequest: 'eliShowings'}[scope];
     if (relation) {
-        linkActions(view, body, relation, 'Meeting', true, {create: false});
+        linkActions(view, actions, relation, 'Meeting', true, {create: false});
         view.listenToOnce(view.model, 'after:relate:' + relation, () => {
             if (panel.isConnected) view.reRender();
         });

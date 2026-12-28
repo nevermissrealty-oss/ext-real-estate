@@ -121,7 +121,8 @@ if (process.argv.includes('--add-new')) {
     assert.equal((await preview(sentence('Amber Testbroker', '6732 Aster'))).links.property.selected, one.id);
     assert.equal((await preview(sentence('Amber Testbroker', '6741 West Aster Road, Edison, NJ')))
         .links.property.selected, twins[0].id);
-    const ambiguous = await preview(sentence('Richard', '6741 Aster'));
+    const ambiguousText = sentence('Richard', '6741 Aster');
+    const ambiguous = await preview(ambiguousText);
     for (const kind of ['contact', 'property']) {
         assert.equal(ambiguous.links[kind].state, 'ambiguous');
         assert.equal(ambiguous.links[kind].selected, '');
@@ -159,8 +160,17 @@ if (process.argv.includes('--add-new')) {
         assert.equal(await evaluate(`document.querySelector('[data-link-kind=${kind}] .ql-link-actions') === null`), true);
     }
     await click('Cancel', '.ql-language-preview button');
+    await review(ambiguousText);
+    for (const kind of ['contact', 'property']) {
+        const row = `[data-link-kind=${kind}]`;
+        await expect(`document.querySelector('${row} small')?.innerText.startsWith('Which ')`);
+        assert.equal(await evaluate(`document.querySelector('${row} select').value`), '');
+    }
+    await click('Cancel', '.ql-language-preview button');
     await review(unknownText);
-    await expect(`document.querySelector('.ql-not-found-summary')?.innerText.includes('Not found:')`);
+    await expect(`document.querySelector('.ql-language-preview > .ql-not-found-summary')?.innerText.startsWith('Not found:')`);
+    assert.ok(await evaluate(`document.querySelector('.ql-not-found-summary').getBoundingClientRect().bottom <=
+        document.querySelector('.ql-language-preview details').getBoundingClientRect().top`));
     for (const [kind, label] of Object.entries({contact: 'Person', client: 'Client', company: 'Company', property: 'Property'})) {
         const area = `.ql-link-actions`;
         await expect(`document.querySelector('[data-link-kind=${kind}] ${area}')?.innerText.includes('${label} not found')`);
@@ -170,6 +180,10 @@ if (process.argv.includes('--add-new')) {
     await screenshot('box-2-desktop', '.ql-language-preview');
     await viewport(390, true);
     assert.ok(await evaluate('document.documentElement.scrollWidth <= 390'));
+    assert.ok(await evaluate(`[...document.querySelectorAll('.ql-link-actions')].every(group => {
+        const [add, link] = [...group.querySelectorAll('button')].map(button => button.getBoundingClientRect());
+        return add.top === link.top && add.right <= link.left && link.right <= innerWidth;
+    })`));
     await screenshot('box-2-390px', '.ql-language-preview');
     const counts = async () => Promise.all(['Contact', 'Account', 'RealEstateProperty', 'EliQuickActivity', 'Task', 'Opportunity', 'RealEstateRequest']
         .map(scope => api(scope + '?maxSize=1').then(result => result.total)));
@@ -188,6 +202,12 @@ if (process.argv.includes('--add-new')) {
     await open('#Opportunity/view/' + deal.id);
     const panel = '[data-name=eliConnectedProperties]';
     await expect(exists(panel + ' .eli-record-link-actions'));
+    await expect(exists('.eli-opportunity-stages .btn[aria-pressed=true]'));
+    assert.ok(await evaluate(`(() => {
+        const [add, link] = [...document.querySelectorAll('${panel} .eli-record-link-actions button')]
+            .map(button => button.getBoundingClientRect());
+        return add.top === link.top && add.left < link.left && link.right <= innerWidth;
+    })()`), 'Opportunity Properties buttons fit side by side at 390px');
     await screenshot('opportunity-properties-390px', panel);
     await viewport(1440, false);
     await screenshot('opportunity-properties-desktop', panel);
@@ -288,6 +308,17 @@ if (process.argv.includes('--add-new')) {
         for (const name of ['eliConnectedProperties', 'opportunities', 'requestsPrimary', 'eliWorkingNotes']) {
             await checkActions(`.panel[data-name=${name}]`);
         }
+        await viewport(1440, false);
+        const contactRail = `(() => {
+            const grid = document.querySelector('.eli-contact-detail .record-grid');
+            const left = grid.querySelector(':scope > .left').getBoundingClientRect();
+            const rail = grid.querySelector(':scope > .side').getBoundingClientRect();
+            return {right: rail.left >= left.right, stacked: rail.top >= left.bottom,
+                fits: document.documentElement.scrollWidth === innerWidth};
+        })()`;
+        assert.equal((await evaluate(contactRail)).right, true);
+        await viewport(390, true);
+        assert.deepEqual(await evaluate(contactRail), {right: false, stacked: true, fits: true});
         await captureBoth('contact', '[data-name=eliConnectedProperties]');
         await api(`RealEstateProperty/${one.id}/contacts`, {ids: [exact.id]});
         const linkedPeople = await api(`RealEstateProperty/${one.id}/contacts`);
@@ -307,6 +338,13 @@ if (process.argv.includes('--add-new')) {
             await screenshot('property-' + (mobile ? '390px' : 'desktop'), 'a.eli-fill-missing');
         }
         await checkActions('.panel:has(.eli-property-people)');
+        await expect(`(() => {
+            const showings = document.querySelector('[data-name=eliRecordShowings] .panel-heading');
+            const add = showings?.querySelector('.eli-showing-create');
+            const link = showings?.querySelector('.eli-record-link-actions button');
+            return add?.textContent === 'Add new' && link?.textContent === 'Link existing' &&
+                add.getClientRects().length > 0 && link.getClientRects().length > 0;
+        })()`);
         await captureBoth('property-people', '.eli-property-people');
         console.log('PASS: board context, #Company alias, Contact and Company actions, and above-fold Fill missing info.');
 

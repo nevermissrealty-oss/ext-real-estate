@@ -261,6 +261,24 @@ body[data-navbar="side"] #navbar .nav-link .short-label {
     border-radius: 4px;
 }
 .eli-record-link-actions { margin: 4px; }
+#main .panel-heading > .eli-record-link-actions { right: auto; }
+#main .panel-heading > .eli-record-link-actions > .btn-primary,
+#main .panel-heading > .eli-showing-create {
+    background-color: var(--eli-accent);
+    border-color: var(--eli-accent);
+    color: var(--eli-white);
+}
+#main .panel-heading > .eli-record-link-actions > .btn-default {
+    background-color: var(--eli-white);
+    border-color: var(--eli-line);
+    color: var(--eli-accent);
+}
+#main .panel-heading > .eli-record-link-actions > .btn:hover,
+#main .panel-heading > .eli-showing-create:hover {
+    background-color: var(--eli-ink);
+    border-color: var(--eli-ink);
+    color: var(--eli-white);
+}
 .eli-today-section { min-width: 0; padding: 16px; }
 .eli-today-section h3 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
 .eli-today-section p { margin: 0; padding: 8px 0; }

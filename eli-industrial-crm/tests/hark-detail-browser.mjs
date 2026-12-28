@@ -141,9 +141,11 @@ try {
                     document.querySelector(${q(panel)}).textContent.includes(${q(hasProperty ? '25,000 SF' : 'No properties connected yet')})`);
                 await evaluate('window.scrollTo(0, 0); true');
                 const info = await evaluate(`(() => {
-                    const p = document.querySelector(${q(panel)});
-                    const rect = p.getBoundingClientRect();
-                    return {text: p.innerText, first: !!(p.compareDocumentPosition(document.querySelector('.record-grid')) & 4),
+                     const p = document.querySelector(${q(panel)});
+                     const rect = p.getBoundingClientRect();
+                     const grid = document.querySelector('.record-grid');
+                     const details = ${q(scope)} === 'Contact' ? grid.querySelector(':scope > .left > .middle') : grid;
+                     return {text: p.innerText, first: !!(p.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING),
                         pageWidth: document.documentElement.scrollWidth, width: document.documentElement.clientWidth,
                         top: rect.top, bottom: rect.bottom};
                 })()`);
