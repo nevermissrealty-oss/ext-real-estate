@@ -8,6 +8,10 @@
             "type": "link",
             "entity": "Contact"
         },
+        "client": {
+            "type": "link",
+            "entity": "Contact"
+        },
         "property": {
             "type": "link",
             "entity": "RealEstateProperty",
@@ -28,6 +32,14 @@
             ],
             "default": null,
             "view": "eli-industrial-crm:views/fields/nullable-enum"
+        },
+        "eliMeeting": {
+            "type": "link",
+            "entity": "Meeting"
+        },
+        "eliMeetingPhotos": {
+            "type": "attachmentMultiple",
+            "readOnly": true
         },
         "interestStatus": {
             "type": "enum",
@@ -94,14 +106,6 @@
         "teams": {
             "type": "linkMultiple",
             "required": true
-        },
-        "eliMeeting": {
-            "type": "link",
-            "entity": "Meeting"
-        },
-        "eliMeetingPhotos": {
-            "type": "attachmentMultiple",
-            "readOnly": true
         }
     },
     "links": {
@@ -116,10 +120,18 @@
             "entity": "Contact",
             "foreign": "eliQuickActivities"
         },
+        "client": {
+            "type": "belongsTo",
+            "entity": "Contact"
+        },
         "property": {
             "type": "belongsTo",
             "entity": "RealEstateProperty",
             "foreign": "eliQuickActivities"
+        },
+        "eliMeeting": {
+            "type": "belongsTo",
+            "entity": "Meeting"
         },
         "opportunity": {
             "type": "belongsTo",
@@ -138,10 +150,6 @@
         "assignedUser": {
             "type": "belongsTo",
             "entity": "User"
-        },
-        "eliMeeting": {
-            "type": "belongsTo",
-            "entity": "Meeting"
         }
     },
     "indexes": {

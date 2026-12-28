@@ -238,3 +238,23 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.eli-quick-log .ql-language-preview > details > .ql-language-grid {
+    margin: 12px 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ql-border);
+}
+
+.eli-quick-log .ql-link-search > summary {
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.eli-quick-log .ql-review-destinations {
+    padding-inline-start: 22px;
+    overflow-wrap: anywhere;
+}
+
+.eli-quick-log .ql-language-preview input[type='number'] {
+    width: 100%;
+}

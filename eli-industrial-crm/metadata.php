@@ -157,6 +157,7 @@ $custom = [
     'EliQuickActivity' => [
         'loggedOn' => $date + ['required' => true],
         'contact' => $link('Contact'),
+        'client' => $link('Contact'),
         'property' => $link('RealEstateProperty') + ['view' => 'eli-industrial-crm:views/fields/log-property'],
         'communicationType' => $enum('Showing', 'Email', 'Call', 'Text', 'Note', 'Field Canvass', 'Site Tour', 'Meeting Note'),
         'eliMeeting' => $link('Meeting'), 'eliMeetingPhotos' => ['type' => 'attachmentMultiple', 'readOnly' => true],
@@ -448,6 +449,7 @@ foreach ($existing + $custom + $internal as $scope => $fields) {
     }
     if ($scope === 'EliQuickActivity') {
         $translation['fields']['loggedOn'] = 'Date';
+        $translation['fields']['client'] = 'Client';
     }
     $write("i18n/en_US/$scope", $translation);
     if ($isPublicRecord || $isInternal) {
@@ -586,6 +588,7 @@ $write('layouts/EliQuickActivity/detail', [
     ['label' => 'Activity', 'rows' => [
         [['name' => 'loggedOn'], ['name' => 'communicationType']],
         [['name' => 'contact'], ['name' => 'company']],
+        [['name' => 'client']],
         [['name' => 'property'], ['name' => 'opportunity']],
         [['name' => 'interestStatus'], ['name' => 'followUpOn']],
         [['name' => 'eliMeeting'], ['name' => 'eliMeetingPhotos']],

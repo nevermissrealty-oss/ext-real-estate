@@ -20,7 +20,7 @@ final class NaturalQuickLog
     private const PROPERTY = 'RealEstateProperty';
     private const TYPES = ['Call', 'Email', 'Showing', 'Text', 'Note'];
     private const INTEREST = ['', 'Interested', 'Not Interested', 'Under Consideration'];
-    private const SCOPES = ['contact' => 'Contact', 'property' => self::PROPERTY, 'company' => 'Account'];
+    private const SCOPES = ['contact' => 'Contact', 'client' => 'Contact', 'property' => self::PROPERTY, 'company' => 'Account'];
 
     public function __construct(private EntityManager $entities, private Records $records, private User $user,
         private Acl $acl, private Config $config, private Fixtures $fixtures, private QuickLog $manual,
@@ -38,36 +38,14 @@ final class NaturalQuickLog
         $sentence = $this->text($input, 'original', 1500);
         if (trim($sentence) === '') throw new BadRequest('Enter a short activity sentence.');
         $today = $this->date($input, 'today', true);
-        $result = $this->language->parse($sentence, $today);
+        $local = QuickLogEvidence::brokerCall($sentence, $today);
+        $result = $local ? ['facts' => $local, 'model' => 'local', 'ambiguous' => false] : $this->language->parse($sentence, $today);
         if (!isset($result['facts'])) return $result;
         $facts = $result['facts'];
+        $facts['availableSf'] = QuickLogEvidence::availableSf($sentence);
         $links = $this->reviewLinks($facts);
-        $uncertain = array_keys(array_filter($links, static fn ($link) =>
-            in_array($link['state'], ['none', 'ambiguous'], true)));
-        $relativeDate = preg_match('/\b(?:today|yesterday|tomorrow|next\s+\w+|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i', $sentence);
-        $omittedName = ($facts['contact'] === '' && $facts['company'] === '' &&
-            preg_match('/\b(?i:called|spoke to|met with|emailed)\s+\p{Lu}[\p{L}-]+/u', $sentence)) ||
-            ($facts['property'] === '' && $facts['street'] === '' &&
-                preg_match('/\b(?i:about|showed|at)\s+(?:\p{Lu}[\p{L}-]+|\d+\s+\p{L}+)/u', $sentence));
-        if ($uncertain || $relativeDate || $omittedName || $result['ambiguous']) {
-            $review = $this->language->parse($sentence, $today, AssistMode::HYDROGEN);
-            if (isset($review['facts'])) {
-                $result = $review;
-                $facts = $result['facts'];
-                $links = $this->reviewLinks($facts);
-            } elseif (!($review['reservationDenied'] ?? false)) {
-                return $review;
-            }
-            foreach ($links as $kind => &$link) {
-                if ($link['choices'] && ($result['ambiguous'] || in_array($kind, $uncertain, true))) {
-                    $link['selected'] = '';
-                    $link['state'] = 'ambiguous';
-                }
-            }
-            unset($link);
-        }
         $key = bin2hex(random_bytes(16));
-        $unresolved = array_keys(array_filter($links, static fn ($link) => $link['state'] === 'ambiguous'));
+        $unresolved = array_keys(array_filter($links, static fn ($link) => in_array($link['state'], ['none', 'ambiguous'], true)));
         return ['available' => true, 'remaining' => $this->language->availability()['remaining'] ?? null,
             'facts' => $facts, 'links' => $links, 'key' => $key, 'model' => $result['model'],
             'unresolved' => $unresolved, 'proof' => $this->proof($key, $sentence, $unresolved)];
@@ -77,13 +55,16 @@ final class NaturalQuickLog
     {
         $links = [];
         foreach (self::SCOPES as $kind => $scope) {
-            $query = $facts[$kind];
-            if ($kind === 'contact' && $query === '') $query = $facts['company'];
-            if ($kind === 'property') $query = $facts['street'] ?: $query;
-            $choices = $query !== '' && $this->acl->checkScope($scope, 'read') ? $this->manual->search($kind, $query, wholeTokens: true) : [];
-            $certain = count($choices) === 1 && $this->exact($query, $choices[0]);
+            $query = $facts[$kind] ?? '';
+            if ($kind === 'contact' && $query === '') $query = $facts['company'] ?? '';
+            if ($kind === 'property') $query = ($facts['street'] ?? '') ?: $query;
+            if (in_array($kind, ['contact', 'client'], true)) $query = QuickLogEvidence::person($query);
+            $search = $kind === 'property' ? trim($query . ' ' . ($facts['town'] ?? '') . ' ' . ($facts['state'] ?? '')) : $query;
+            $choices = $query !== '' && $this->acl->checkScope($scope, 'read') ? $this->manual->search($kind, $search, wholeTokens: true) : [];
+            $exact = array_values(array_filter($choices, fn (array $row) => $this->exact($kind, $query, $row)));
+            $certain = count($exact) === 1 && (count($choices) === 1 || $kind === 'property');
             $links[$kind] = ['query' => $query, 'choices' => $choices,
-                'selected' => $certain ? $choices[0]['id'] : '',
+                'selected' => $certain ? $exact[0]['id'] : '',
                 'state' => $certain ? 'certain' : ($choices ? 'ambiguous' : ($query !== '' ? 'none' : 'blank'))];
         }
 
@@ -92,7 +73,7 @@ final class NaturalQuickLog
 
     public function context(array $input): array
     {
-        $contact = $this->linked($input, 'contact', 'Contact');
+        $contact = $this->linked($input, 'client', 'Contact') ?? $this->linked($input, 'contact', 'Contact');
         $property = $this->linked($input, 'property', self::PROPERTY);
         $company = null;
         if ($contact && $this->acl->checkField('Contact', 'account') && $this->acl->checkScope('Account', 'read') &&
@@ -109,13 +90,15 @@ final class NaturalQuickLog
             $deal = $this->records->read('Opportunity', $opportunities[0]['id']);
         }
         return ['requirements' => $this->requirements($contact, $deal), 'suggestedOpportunityId' => $suggestedOpportunityId,
-            'company' => $company, 'status' => $property && $this->acl->checkField(self::PROPERTY, 'status') ?
+            'company' => $company, 'availableSf' => $property && $this->acl->checkField(self::PROPERTY, 'eliAvailableSf') &&
+                $this->acl->checkField(self::PROPERTY, 'eliAvailableSf', 'edit') && $this->acl->checkEntityEdit($property) ?
+                ['current' => $property->get('eliAvailableSf')] : null, 'status' => $property && $this->acl->checkField(self::PROPERTY, 'status') ?
             $property->get('status') : null, 'opportunities' => $opportunities];
     }
 
     public function save(array $input): array
     {
-        foreach (['newContact', 'newCompany', 'newProperty', 'requirement'] as $field) {
+        foreach (['newContact', 'newClient', 'newCompany', 'newProperty', 'requirement', 'availableSfChange'] as $field) {
             if (($input[$field] ?? null) instanceof \stdClass) $input[$field] = (array) $input[$field];
             if (isset($input[$field]) && !is_array($input[$field])) throw new BadRequest('Review the proposed changes.');
         }
@@ -129,7 +112,8 @@ final class NaturalQuickLog
         }
         $noLink = is_array($input['noLink'] ?? null) ? $input['noLink'] : [];
         foreach ($unresolved as $kind) {
-            if (($input[$kind . 'Id'] ?? '') === '' && !in_array($kind, $noLink, true)) {
+            $create = 'new' . ucfirst($kind);
+            if (empty($input[$kind . 'Id']) && !is_array($input[$create] ?? null) && !in_array($kind, $noLink, true)) {
                 throw new BadRequest('Choose a matching record or explicitly select None.');
             }
         }
@@ -227,7 +211,7 @@ final class NaturalQuickLog
                     throw new Conflict('A related record changed after this save. Review it before undoing.');
                 }
                 if (array_key_exists('before', $effect)) {
-                    $this->writeAccess($effect['scope'], 'edit', ['status'], $record);
+                    $this->writeAccess($effect['scope'], 'edit', array_keys($effect['before']), $record);
                     $record->set($effect['before']);
                     $this->entities->saveEntity($record, ['silent' => true]);
                 } else {
@@ -249,11 +233,12 @@ final class NaturalQuickLog
         $interest = $this->option($input, 'interest', self::INTEREST);
         $follow = $this->date($input, 'followUp', false);
         $contact = $this->linked($input, 'contact', 'Contact');
+        $client = $this->linked($input, 'client', 'Contact');
         $company = $this->linked($input, 'company', 'Account');
         $property = $this->linked($input, 'property', self::PROPERTY);
         $opportunity = $this->linked($input, 'opportunity', 'Opportunity');
         if ($opportunity && !in_array($opportunity->getId(),
-            array_column($this->opportunities($contact, $property), 'id'), true)) {
+            array_column($this->opportunities($client ?? $contact, $property), 'id'), true)) {
             throw new BadRequest('Choose an opportunity linked to this contact or property.');
         }
         if ($create && is_array($input['newCompany'] ?? null)) {
@@ -261,18 +246,12 @@ final class NaturalQuickLog
             if ($company || $name === '') throw new BadRequest('Enter a name for the new company or select an existing company.');
             $company = $this->createdEffect('Account', ['name' => $name], $effects, $confirmed['Account'] ?? false);
         }
-        if ($create && !$contact && is_array($input['newContact'] ?? null)) {
-            $new = $input['newContact'];
-            $last = trim($this->text($new, 'lastName', 100));
-            if ($last === '') throw new BadRequest('Enter a name for the new contact.');
-            $contact = $this->createdEffect('Contact', ['firstName' => $this->text($new, 'firstName', 100),
-                'lastName' => $last, 'accountId' => $company?->getId(),
-                'eliRole' => $this->option($new, 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])] +
-                $this->records->contactDetails($new), $effects,
-                $confirmed['Contact'] ?? false);
-            if ($company) {
-                $this->entities->getRDBRepository('Contact')->getRelation($contact, 'accounts')->relateById($company->getId());
-            }
+        if ($create) {
+            $contact = $this->createPerson($contact, $input['newContact'] ?? null, $company, $effects, $confirmed);
+            $client = $this->createPerson($client, $input['newClient'] ?? null, null, $effects, $confirmed);
+        }
+        if ($contact && $client && $contact->getId() === $client->getId()) {
+            throw new BadRequest('Choose separate records for the person contacted and the client, or leave one unlinked.');
         }
         if ($create && !$property && is_array($input['newProperty'] ?? null)) {
             $new = $input['newProperty'];
@@ -317,13 +296,30 @@ final class NaturalQuickLog
             $effects[] = ['scope' => self::PROPERTY, 'id' => $property->getId(),
                 'before' => ['status' => 'Available'], 'after' => ['status' => $input['status']]];
         }
+        if ($create && is_array($input['availableSfChange'] ?? null)) {
+            $change = $input['availableSfChange'];
+            $area = $this->number($change, 'value', true);
+            if (!$property || !$area || $area > 20000000 || !array_key_exists('current', $change)) {
+                throw new BadRequest('Select a Property and enter a valid available SF.');
+            }
+            $property = $this->entities->getRDBRepository(self::PROPERTY)->forUpdate()->where(['id' => $property->getId()])->findOne();
+            if (!$property || (string) $property->get('eliAvailableSf') !== (string) $change['current']) {
+                throw new Conflict('Available SF changed. Review the current value before saving.');
+            }
+            $this->writeAccess(self::PROPERTY, 'edit', ['eliAvailableSf'], $property);
+            $before = $this->snapshot($property, ['eliAvailableSf']);
+            $property->set('eliAvailableSf', $area);
+            $this->entities->saveEntity($property, ['silent' => true]);
+            $effects[] = ['scope' => self::PROPERTY, 'id' => $property->getId(), 'before' => $before,
+                'after' => $this->snapshot($property, ['eliAvailableSf'])];
+        }
         $requirement = $this->linked($input, 'requirement', 'RealEstateRequest');
         if ($create && is_array($input['requirement'] ?? null)) {
             if ($requirement) throw new BadRequest('Choose an existing requirement or create one.');
             $new = $input['requirement'];
             $requirement = $this->createdEffect('RealEstateRequest', [
                 'name' => trim($this->text($new, 'name', 150)) ?: 'Requirement — ' . ($contact?->get('name') ?: $date),
-                'contactId' => $contact?->getId(), 'eliCompanyId' => $company?->getId(),
+                'contactId' => ($client ?? $contact)?->getId(), 'eliCompanyId' => $company?->getId(),
                 'eliMinSf' => $this->number($new, 'size', true), 'eliTowns' => $this->text($new, 'town', 100) ?: null,
                 'eliDocks' => $this->number($new, 'docks', true), 'eliClearHeight' => $this->number($new, 'ceiling'),
                 'eliDriveIns' => $this->number($new, 'driveIns', true),
@@ -332,23 +328,42 @@ final class NaturalQuickLog
             ], $effects);
         }
         $notes = $this->text($input, 'notes', 10000);
-        if ((!$contact && !$company && !$property && !$opportunity && !$requirement &&
-            ($input['confirmUnlinked'] ?? false) !== true) || trim($notes) === '') {
+        if ((!$contact && !$client && !$company && !$property && !$opportunity && !$requirement &&
+            ($input['confirmUnlinked'] ?? false) !== true) || (trim($notes) === '' && trim($this->text($input, 'pros', 1500)) === '' && trim($this->text($input, 'cons', 1500)) === '')) {
             throw new BadRequest('Add who or what this was about before saving.');
+        }
+        foreach (['pros' => 'Pros', 'cons' => 'Cons'] as $key => $label) {
+            $piece = trim($this->text($input, $key, 1500));
+            if ($piece !== '') $notes = trim($notes . "\n\n$date · $label: $piece");
         }
         if ($create && ($input['task'] ?? false) === true) {
             if ($follow === '') throw new BadRequest('Choose a follow-up date.');
-            $parent = $opportunity ?? $requirement ?? $property ?? $contact;
-            $this->createdEffect('Task', ['name' => 'Follow up — ' . ($parent?->get('name') ?: $date),
+            $parent = $opportunity ?? $requirement ?? $property ?? $client ?? $contact;
+            $this->createdEffect('Task', ['name' => trim($this->text($input, 'followUpTitle', 150)) ?:
+                'Follow up — ' . ($parent?->get('name') ?: $date),
                 'status' => 'Not Started', 'dateEndDate' => $follow, 'parentId' => $parent?->getId(),
                 'parentType' => $parent?->getEntityType()], $effects);
         }
         return ['name' => "$type — $date", 'loggedOn' => $date, 'communicationType' => $type,
             'interestStatus' => $interest ?: null, 'followUpOn' => $follow ?: null,
             'notes' => $notes, 'contactId' => $contact?->getId(),
-            'propertyId' => $property?->getId(), 'requirementId' => $requirement?->getId(), 'opportunityId' => $opportunity?->getId(), 'companyId' => $company?->getId()];
+            'propertyId' => $property?->getId(), 'requirementId' => $requirement?->getId(), 'opportunityId' => $opportunity?->getId(), 'companyId' => $company?->getId()] +
+            (array_key_exists('clientId', $input) || $client ? ['clientId' => $client?->getId()] : []);
     }
 
+
+    private function createPerson(?Entity $person, ?array $new, ?Entity $company, array &$effects, array $confirmed): ?Entity
+    {
+        if ($new === null) return $person;
+        $last = trim($this->text($new, 'lastName', 100));
+        if ($person || $last === '') throw new BadRequest('Choose an existing contact or enter a name for the new one.');
+        $person = $this->createdEffect('Contact', ['firstName' => $this->text($new, 'firstName', 100),
+            'lastName' => $last, 'accountId' => $company?->getId(),
+            'eliRole' => $this->option($new, 'role', ['Prospect', 'Tenant', 'Landlord', 'Broker'])] +
+            $this->records->contactDetails($new), $effects, $confirmed['Contact'] ?? false);
+        if ($company) $this->entities->getRDBRepository('Contact')->getRelation($person, 'accounts')->relateById($company->getId());
+        return $person;
+    }
 
     private function opportunities(?Entity $contact, ?Entity $property): array
     {
@@ -388,7 +403,7 @@ final class NaturalQuickLog
 
     private function writeStream(Entity $activity): void
     {
-        foreach (['contact' => 'Contact', 'property' => self::PROPERTY, 'opportunity' => 'Opportunity',
+        foreach (['contact' => 'Contact', 'client' => 'Contact', 'company' => 'Account', 'property' => self::PROPERTY, 'opportunity' => 'Opportunity',
             'requirement' => 'RealEstateRequest'] as $link => $scope) {
             $id = $activity->get($link . 'Id');
             if (!$id || !$this->acl->checkEntityStream($this->records->read($scope, $id))) continue;
@@ -509,12 +524,12 @@ final class NaturalQuickLog
     private function result(Entity $row): array
     {
         if ($row->get('deleted')) return ['undone' => true];
-        $values = $this->snapshot($row, ['id', 'contactId', 'propertyId', 'opportunityId', 'requirementId', 'companyId', 'notes',
+        $values = $this->snapshot($row, ['id', 'contactId', 'clientId', 'propertyId', 'opportunityId', 'requirementId', 'companyId', 'notes',
             'originalWording', 'loggedOn', 'communicationType', 'interestStatus', 'followUpOn']);
         $links = [];
         foreach (self::SCOPES + ['opportunity' => 'Opportunity', 'requirement' => 'RealEstateRequest'] as $kind => $scope) {
             $id = $values[$kind . 'Id'];
-            $record = $id && $this->acl->checkField($scope, 'name') ? $this->entities->getEntityById($scope, $id) : null;
+            $record = $id && $this->acl->checkField(self::ACTIVITY, $kind) && $this->acl->checkField($scope, 'name') ? $this->entities->getEntityById($scope, $id) : null;
             if ($record && $this->acl->checkEntityRead($record)) $links[$kind] = $this->choice($record);
             else $values[$kind . 'Id'] = null;
         }
@@ -535,11 +550,17 @@ final class NaturalQuickLog
         return ['id' => $row->getId(), 'name' => $row->get('name')];
     }
 
-    private function exact(string $query, array $row): bool
+    private function exact(string $kind, string $query, array $row): bool
     {
-        $normalize = static fn (string $text): string => trim(preg_replace('/[^\pL\pN]+/u', ' ', mb_strtolower($text)));
-        return in_array($normalize($query), array_map($normalize, [$row['name'] ?? '', $row['company'] ?? '',
-            $row['address'] ?? '', explode(',', $row['address'] ?? '')[0]]), true);
+        $query = QuickLogEvidence::normalize($query, $kind === 'property');
+        if (in_array($kind, ['contact', 'client'], true) && !str_contains($query, ' ')) return false;
+        $candidate = $kind === 'property' && preg_match('/^\d/', $query) ? $row['street'] : $row['name'];
+        $candidate = QuickLogEvidence::normalize($candidate, $kind === 'property');
+        if ($kind === 'property' && preg_match('/^\d/', $query)) {
+            $suffix = '/ (?:ave|rd|st|dr|blvd|ct|ln|hwy|pkwy|pl|ter|way)$/D';
+            if (!preg_match($suffix, $query)) $candidate = preg_replace($suffix, '', $candidate);
+        }
+        return $query !== '' && $query === $candidate;
     }
 
     private function proof(string $key, string $original, array $unresolved): string

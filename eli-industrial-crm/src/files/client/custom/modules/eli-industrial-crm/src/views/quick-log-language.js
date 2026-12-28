@@ -2,7 +2,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
     'eli-industrial-crm:views/quick-log-mic', 'eli-industrial-crm:views/duplicate-warning'],
     (requirementSearch, mic, confirmDuplicates) => {
     const endpoint = 'EliWorkspace/quick-log-language-';
-    const labels = {contact: 'Contact', company: 'Company', property: 'Property', opportunity: 'Opportunity'};
+    const labels = {contact: 'Person contacted', client: 'Client', company: 'Company', property: 'Property', opportunity: 'Opportunity'};
 
     function el(tag, text, className) {
         const node = document.createElement(tag);
@@ -35,7 +35,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
 
     const options = (items, blank = '—') => [['', blank], ...items.map(item => [item, item])];
     const post = (operation, data) => Espo.Ajax.postRequest(endpoint + operation, data,
-        {timeout: operation === 'preview' ? 26000 : 12000, error: xhr => { xhr.errorIsHandled = true; }});
+        {timeout: operation === 'preview' ? 9500 : 12000, error: xhr => { xhr.errorIsHandled = true; }});
     const contextMessage = 'Add who or what this was about before saving.';
     function quantity(text) {
         const match = /^([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text);
@@ -56,7 +56,13 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             this.inputBox = el('form', null, 'ql-language-compose');
             this.input = field(this.inputBox, 'Type or dictate an activity', '', null, 'textarea');
             this.input.classList.add('ql-language-source');
-            this.input.rows = 6;
+            this.input.rows = 5;
+            this.input.addEventListener('input', () => {
+                if (this.output.querySelector('form')) {
+                    this.output.replaceChildren();
+                    this.status.textContent = 'Text changed. Review again to replace the plan.';
+                }
+            });
             this.input.maxLength = 1500;
             this.input.placeholder = 'Called a tenant about a property, follow up Monday…';
             this.previewButton = button('Review activity', () => this.parse(), true);
@@ -96,12 +102,12 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
 
         updateQuota(remaining) {
             if (!Number.isInteger(remaining)) return;
-            this.quota.textContent = `${remaining} AI logs remaining today (estimate; some reviews use two requests).`;
+            this.quota.textContent = `${remaining} AI logs remaining today (estimate).`;
         }
 
         showOffline(reason, atCap = false) {
             this.status.textContent = (reason || 'The CRM did not return an AI review.') + ' Use manual Quick Log below.';
-            this.previewButton.hidden = atCap;
+            this.previewButton.hidden = false;
             const details = this.container.closest('.eli-quick-log')?.querySelector('.ql-manual');
             const manual = details?.querySelector('textarea[name=notes]');
             if (manual) {
@@ -127,9 +133,10 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             }
             await this.run(this.previewButton, async () => {
                 const original = this.input.value;
+                this.output.replaceChildren();
                 const spinner = el('span', '', 'fas fa-spinner fa-spin');
                 spinner.setAttribute('aria-hidden', 'true');
-                this.status.replaceChildren(spinner, ' Parsing…');
+                this.status.replaceChildren(spinner, ' Reviewing your activity…');
                 this.previewButton.textContent = 'Parsing…';
                 let preview;
                 try {
@@ -142,6 +149,11 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     this.showOffline(reason);
                     return;
                 }
+                if (this.input.value !== original) {
+                    this.previewButton.textContent = 'Review activity';
+                    this.status.textContent = 'Text changed. Review the updated activity.';
+                    return;
+                }
                 this.updateQuota(preview.remaining);
                 if (!preview.available) {
                     this.previewButton.textContent = 'Retry review';
@@ -151,6 +163,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 this.status.textContent = '';
                 if (preview.remaining === 0) this.showOffline('No AI logs remaining within today’s limits.', true);
                 this.render({original, ...preview});
+                this.output.querySelector('h3')?.focus();
             });
         }
 
@@ -168,46 +181,56 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
         }
 
         render(preview, saved = null) {
-            const original = saved?.originalWording ?? preview.original;
+            const original = saved?.originalWording ?? preview?.original;
             const facts = preview?.facts ?? {};
+            const roles = {...labels, contact: facts.role === 'Broker' ? 'Listing broker' : labels.contact};
             const form = el('form', null, 'ql-language-preview');
             const error = el('p');
             error.setAttribute('role', 'status');
-            form.append(el('h3', saved ? 'Edit saved activity' : 'Review activity'),
-                el('blockquote', original, 'ql-original'), error);
+            const heading = el('h3', saved ? 'Edit saved activity' : 'Here’s what I’ll do');
+            heading.tabIndex = -1;
+            form.append(heading, el('p', 'Review the destinations and fields below. Changes are saved only when you click Save activity.'), error);
             const pair = el('div', null, 'ql-language-grid');
-            const confirmation = el('p', '', 'ql-compact-summary');
+            const confirmation = el('ul', '', 'ql-review-destinations');
             confirmation.setAttribute('aria-live', 'polite');
             const details = el('details');
             details.open = true;
-            details.append(el('summary', 'Edit details'), pair);
+            details.append(el('summary', 'Edit activity and destinations'), pair);
             form.append(confirmation, details);
-            const date = field(pair, 'Date', saved?.loggedOn ?? facts.date, null, 'date');
-            const type = field(pair, 'Activity type', saved?.communicationType ?? facts.type,
+            const activityFields = el('div', null, 'ql-language-grid');
+            details.append(activityFields);
+            const date = field(activityFields, 'Date', saved?.loggedOn ?? facts.date, null, 'date');
+            const type = field(activityFields, 'Activity type', saved?.communicationType ?? facts.type,
                 ['Call', 'Email', 'Showing', 'Text', 'Note'].map(v => [v, v]));
-            const interest = field(pair, 'Interest', saved?.interestStatus ?? facts.interest,
+            const interest = field(activityFields, 'Interest', saved?.interestStatus ?? facts.interest,
                 options(['Interested', 'Not Interested', 'Under Consideration']));
-            const followUp = field(pair, 'Follow-up date', saved?.followUpOn ?? facts.followUp, null, 'date');
+            const followUp = field(activityFields, 'Follow-up date', saved?.followUpOn ?? facts.followUp, null, 'date');
             const selectors = {};
             const resetOptions = (select, choices, selected, blank = 'None') => {
                 select.replaceChildren(new Option(blank, ''), ...choices.map(row =>
-                    new Option([row.name, row.company, row.address, row.buildingArea, row.stage].filter(Boolean).join(' · '), row.id)));
+                    new Option([row.name, row.company, row.address, row.buildingArea, row.stage,
+                        row.lastContact ? 'Last contacted ' + row.lastContact : ['contact', 'client'].includes(select.dataset.kind) ? 'No recent contact shown' : ''].filter(Boolean).join(' · '), row.id)));
                 select.value = selected || '';
             };
-            for (const kind of ['contact', 'company', 'property']) {
+            for (const kind of ['contact', 'client', 'company', 'property']) {
                 const link = preview?.links?.[kind];
                 const current = saved?.links?.[kind];
                 const box = el('div', null, 'ql-language-link');
                 pair.append(box);
-                const initial = link?.state === 'ambiguous' ? 'Choose a match or None' : 'None';
-                const select = selectors[kind] = field(box, labels[kind], '', [['', initial]]);
+                const unresolved = preview?.unresolved?.includes(kind);
+                const initial = unresolved ? 'Choose a record or leave unlinked' : 'No link';
+                const select = selectors[kind] = field(box, roles[kind], '', [['', initial]]);
+                select.dataset.kind = kind;
                 resetOptions(select, current ? [current] : link?.choices ?? [], current?.id ?? link?.selected, initial);
-                if (link?.state === 'ambiguous') select.add(new Option('None', '__none'));
-                const hint = el('small', link?.state === 'ambiguous' ? 'Multiple or uncertain matches. Choose before saving.' :
+                if (unresolved) select.add(new Option('Leave unlinked', '__none'));
+                const hint = el('small', link?.state === 'ambiguous' ? 'Which ' + link.query + '? Compare company and last contacted, then choose.' :
                     link?.state === 'none' ? 'No matching record. You can search again or add it below.' :
                         !current && link?.state === 'blank' ? 'No reference stated.' : '');
                 box.append(hint);
-                const search = field(box, 'Search ' + labels[kind].toLowerCase(), link?.query, null, 'search');
+                const searchOptions = el('details', null, 'ql-link-search');
+                searchOptions.append(el('summary', 'Search another record'));
+                box.append(searchOptions);
+                const search = field(searchOptions, 'Search ' + roles[kind].toLowerCase(), link?.query, null, 'search');
                 let generation = 0;
                 let timer;
                 search.oninput = () => {
@@ -223,8 +246,12 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                             if (current?.value && current.value !== '__none' && !choices.some(row => row.id === current.value)) {
                                 choices.unshift({id: current.value, name: current.textContent});
                             }
-                            resetOptions(select, choices, select.value, initial);
-                            if (link?.state === 'ambiguous') select.add(new Option('None', '__none'));
+                            const previous = select.value;
+                            resetOptions(select, choices, previous, initial);
+                            if (unresolved) {
+                                select.add(new Option('Leave unlinked', '__none'));
+                                if (previous === '__none') select.value = previous;
+                            }
                             hint.textContent = choices.length ? 'Select a CRM record.' : 'No matching record.';
                         } catch {
                             hint.textContent = 'Search unavailable.';
@@ -235,7 +262,9 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
             const opportunity = field(pair, 'Opportunity', '', [['', 'None']]);
             const requirement = field(pair, 'Requirement', '', [['', 'None']]);
             const clearRequirementSearch = requirementSearch(requirement);
-            const notes = field(details, 'Notes', saved?.notes ?? original, null, 'textarea');
+            const notes = field(details, 'Activity notes', saved?.notes ?? (facts.pros || facts.cons ? '' : original), null, 'textarea');
+            const pros = facts.pros ? field(details, 'Pros (dated note)', facts.pros, null, 'textarea') : null;
+            const cons = facts.cons ? field(details, 'Cons (dated note)', facts.cons, null, 'textarea') : null;
             notes.rows = 3;
             const effects = el('div', null, 'ql-language-effects');
             details.append(effects);
@@ -248,7 +277,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 label.append(check, document.createTextNode(title));
                 const fields = el('div', null, 'ql-language-grid');
                 fields.hidden = !on;
-                check.onchange = () => { fields.hidden = !check.checked; };
+                check.onchange = () => { fields.hidden = !check.checked; updateSave(); };
                 section.append(label, fields);
                 effects.append(section);
                 return {check, fields};
@@ -262,22 +291,38 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     Object.entries(inputs).map(([name, value]) => [name, value.value])) : null;
                 return item;
             };
-            let statusLabel, statusChoice;
+            let statusLabel, statusChoice, areaChange, areaLabel, areaValue, areaCurrent;
             if (!saved) {
                 if (facts.change === 'status') {
-                    const change = effect('Change Property status', true);
+                    const change = effect('Change Property status', false);
                     statusLabel = el('p', 'Select a Property to check its current status.');
-                    change.fields.append(statusLabel);
+                    change.fields.before(statusLabel);
                     statusChoice = field(change.fields, 'New status', '', options(['Leased', 'Off Market'], 'Choose a status'));
                     changes.status = () => change.check.checked ? {value: statusChoice.value} : null;
                 }
-                const contactName = preview.links.contact.query;
-                make('newContact', 'Create a Contact', false, [
-                    ['firstName', 'First name'], ['lastName', 'Contact name', contactName],
-                    ['role', 'Contact Type', '', options(['Prospect', 'Tenant', 'Landlord', 'Broker'], 'Choose a type')],
-                    ...[['emailAddress', 'Email (optional)'], ['phoneNumber', 'Phone (optional)']]
-                        .filter(([name]) => this.acl.checkField('Contact', name, 'edit')),
-                ]);
+                if (facts.availableSf && this.acl.checkField('RealEstateProperty', 'eliAvailableSf', 'edit')) {
+                    areaChange = effect('Update Property available SF', false);
+                    areaLabel = el('p', 'Select a Property to check available SF.');
+                    areaChange.fields.before(areaLabel);
+                    areaValue = field(areaChange.fields, 'New available SF', String(facts.availableSf), null, 'number');
+                    areaValue.min = 1;
+                    areaValue.max = 20000000;
+                    changes.availableSfChange = () => areaChange.check.checked ?
+                        {current: areaCurrent, value: areaValue.value} : null;
+                }
+                for (const [kind, key, title, role] of [['contact', 'newContact', 'Create person contacted', facts.role || 'Prospect'],
+                    ['client', 'newClient', 'Create client', 'Prospect']]) {
+                    if (!this.acl.checkScope('Contact', 'create')) continue;
+                    const name = preview.links[kind]?.query || '';
+                    const parts = name.trim().split(/\s+/);
+                    const last = parts.pop();
+                    make(key, title, false, [
+                        ['firstName', 'First name', parts.join(' ')], ['lastName', 'Last name', last],
+                        ['role', 'Contact Type', role, options(['Prospect', 'Tenant', 'Landlord', 'Broker'], 'Choose a type')],
+                        ...[['emailAddress', 'Email (optional)'], ['phoneNumber', 'Phone (optional)']]
+                            .filter(([name]) => this.acl.checkField('Contact', name, 'edit')),
+                    ]);
+                }
                 make('newCompany', 'Create a Company', false, [['name', 'Company name', preview.links.company.query]]);
                 const sizes = [
                     ['size', 'Square footage', quantity(facts.size)], ['docks', 'Loading docks', quantity(facts.docks)],
@@ -290,38 +335,57 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     /(?:\/month|per month)/i.test(price) ? 'USD/month' :
                         /(?:\/year|per year)/i.test(price) ? 'USD/year' :
                             /(?:\/sf|per sf)/i.test(price) ? 'USD/SF' : /\btotal\b/i.test(price) ? 'USD total' : '';
-                make('newProperty', 'Create a Property', facts.change === 'listing' && !preview.links.property.selected &&
-                    !preview.links.property.choices.length, [
+                make('newProperty', 'Create a Property', false, [
                     ['street', 'Street address', facts.street || facts.property], ['town', 'Town', facts.town],
                     ['state', 'State', facts.state], ['zip', 'ZIP', facts.zip], ['dealType', 'Deal type', deal, options(['Sale', 'Lease', 'Both'])],
                     ['status', 'Status', '', options(['Available'])], ...sizes,
                     ['price', 'Asking price', quantity(price.replace(/^\$/, ''))],
                     ['priceBasis', 'Price basis', basis, options(['USD total', 'USD/SF', 'USD/SF/year', 'USD/month', 'USD/year'])],
                 ]);
-                if (facts.change === 'requirement') make('requirement', 'Create a Requirement', true, [
+                if (facts.change === 'requirement') make('requirement', 'Create a Requirement', false, [
                     ['name', 'Requirement name'], ['town', 'Town', facts.town],
                     ['dealType', 'Deal type', deal === 'Sale' ? 'Buy' : deal, options(['Buy', 'Lease'])], ...sizes,
                 ]);
                 const task = effect('Create a follow-up Task', !!facts.followUp);
                 task.fields.append(el('p', 'Uses the follow-up date above.'));
+                const taskTitle = field(task.fields, 'Task title (optional)');
+                taskTitle.maxLength = 150;
+                changes.followUpTitle = () => taskTitle.value;
                 changes.task = () => task.check.checked;
+                task.check.onchange = () => { task.fields.hidden = !task.check.checked; if (!task.check.checked) followUp.value = ''; updateSave(); };
             }
             const selected = kind => selectors[kind].value === '__none' ? '' : selectors[kind].value;
+            const creates = {contact: 'newContact', client: 'newClient', company: 'newCompany', property: 'newProperty'};
+            const unresolvedKinds = () => (preview?.unresolved || []).filter(kind =>
+                !selectors[kind].value && !changes[creates[kind]]?.());
+            const updateSave = () => {
+                const unresolved = unresolvedKinds();
+                save.disabled = contextPending || unresolved.length > 0 || this.saving === true;
+                unlinked.disabled = save.disabled;
+                gate.textContent = unresolved.length ? 'Choose, create, or leave unlinked: ' +
+                    unresolved.map(kind => roles[kind]).join(', ') + '.' : '';
+                const lines = Object.keys(selectors).filter(kind => selected(kind)).map(kind =>
+                    roles[kind] + ': ' + selectors[kind].selectedOptions[0].textContent.split(' · Last contacted')[0]);
+                for (const [label, select] of [['Opportunity', opportunity], ['Requirement', requirement]]) {
+                    if (select.value && select.value !== '__none') lines.push(label + ': ' + select.selectedOptions[0].textContent);
+                }
+                if (lines.length) lines.unshift(type.value + ' and notes will appear under:');
+                if (changes.task?.() && followUp.value) lines.push('Follow-up task due ' + followUp.value);
+                confirmation.replaceChildren(...lines.map(text => el('li', text)));
+            };
             let generation = 0;
             let contextPending = false;
             const refreshLinks = async (initial = false, keepOpportunity = false) => {
                 clearRequirementSearch();
                 const turn = ++generation;
                 contextPending = true;
-                save.disabled = true;
+                updateSave();
                 try {
                     const prior = initial && saved ? saved.opportunityId : keepOpportunity ? opportunity.value : '';
-                    const context = await post('context', {contactId: selected('contact'), propertyId: selected('property'),
+                    const context = await post('context', {contactId: selected('contact'), clientId: selected('client'), propertyId: selected('property'),
                         opportunityId: prior});
                     if (turn !== generation) return;
-                    if (context.company && (!initial || !selected('company'))) {
-                        resetOptions(selectors.company, [context.company], context.company.id);
-                    }
+
                     const rows = context.requirements;
                     if (initial && saved?.links?.requirement && !rows.some(row => row.id === saved.requirementId)) {
                         rows.push(saved.links.requirement);
@@ -335,49 +399,58 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                         if (id === '__none' && choose) select.value = id;
                     }
                     if (statusLabel) statusLabel.textContent = 'Current status: ' + (context.status || '—');
-                    const refreshSummary = () => {
-                        confirmation.textContent = [type.value, ...['contact', 'company', 'property']
-                            .filter(kind => selected(kind)).map(kind => selectors[kind].selectedOptions[0]?.textContent),
-                            followUp.value ? 'Follow up ' + followUp.value : 'No follow-up date'].filter(Boolean).join(' · ');
-                    };
-                    details.oninput = refreshSummary;
-                    refreshSummary();
-                    if (initial && !saved && !facts.change &&
-                        !Object.values(preview.links).some(link => ['ambiguous', 'none'].includes(link.state)) &&
-                        [opportunity, requirement].every(select => select.value || select.options.length === 1)) {
-                        details.open = false;
+                    if (areaChange) {
+                        areaCurrent = context.availableSf?.current ?? null;
+                        areaChange.check.disabled = !context.availableSf;
+                        areaLabel.textContent = context.availableSf ?
+                            `Available SF: ${areaCurrent == null ? 'Blank' : Number(areaCurrent).toLocaleString()} → ${Number(areaValue.value).toLocaleString()}` :
+                            'Select an editable Property to update available SF.';
                     }
                 } catch {
                     resetOptions(opportunity, [], '', 'None');
                     resetOptions(requirement, [], '', 'None');
                     if (statusLabel) statusLabel.textContent = 'Current status unavailable.';
+                    if (areaChange) { areaChange.check.checked = false; areaChange.fields.hidden = true; areaChange.check.disabled = true; }
                 } finally {
                     if (turn === generation) {
                         contextPending = false;
-                        save.disabled = false;
+                        updateSave();
                     }
                 }
             };
             selectors.contact.onchange = () => refreshLinks();
-            selectors.property.onchange = () => refreshLinks(false, true);
+            selectors.client.onchange = () => refreshLinks();
+            selectors.property.onchange = () => {
+                if (areaChange) { areaChange.check.checked = false; areaChange.fields.hidden = true; }
+                refreshLinks();
+            };
             opportunity.onchange = () => refreshLinks(false, true);
             this.output.replaceChildren(form);
             const save = button(saved ? 'Save changes' : 'Save activity', null, true);
             const unlinked = button('Save without linking', null);
             save.type = unlinked.type = 'submit';
-            form.append(save, unlinked, button('Cancel', () => saved ? this.success(saved) : this.output.replaceChildren()));
+            const gate = el('p');
+            gate.setAttribute('role', 'status');
+            const cancel = button('Cancel', () => {
+                if (this.saving) return;
+                if (saved) this.success(saved);
+                else {
+                    this.output.replaceChildren();
+                    this.input.focus();
+                }
+            });
+            form.append(gate, save, unlinked, cancel);
+            form.oninput = () => {
+                if (areaChange && !areaChange.check.disabled) {
+                    areaLabel.textContent = `Available SF: ${areaCurrent == null ? 'Blank' : Number(areaCurrent).toLocaleString()} → ${Number(areaValue.value).toLocaleString()}`;
+                }
+                updateSave();
+            };
             refreshLinks(true);
             form.onsubmit = event => {
                 event.preventDefault();
                 if (save.disabled || contextPending) return;
                 error.textContent = '';
-                for (const kind of ['contact', 'company', 'property']) {
-                    if (!saved && preview.links[kind].state === 'ambiguous' && !selectors[kind].value) {
-                        error.textContent = 'Choose a ' + labels[kind].toLowerCase() + ' or explicitly select None.';
-                        selectors[kind].focus();
-                        return;
-                    }
-                }
                 for (const select of [opportunity, requirement]) {
                     if (!select.value && select.options.length > 2) {
                         error.textContent = 'Choose a related record or explicitly select None.';
@@ -387,7 +460,7 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                 }
                 const linkValue = select => select.value === '__none' ? '' : select.value;
                 const data = {date: date.value, type: type.value, interest: interest.value, followUp: followUp.value,
-                    notes: notes.value, contactId: selected('contact'), companyId: selected('company'),
+                    notes: notes.value, pros: pros?.value || '', cons: cons?.value || '', clientId: selected('client'), contactId: selected('contact'), companyId: selected('company'),
                     propertyId: selected('property'), opportunityId: linkValue(opportunity), requirementId: linkValue(requirement)};
                 if (!saved) {
                     for (const [name, get] of Object.entries(changes)) data[name] = get();
@@ -397,15 +470,16 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                         return;
                     }
                     data.status = data.status?.value || '';
+                    if (!data.task) data.followUp = '';
                     if ((data.newContact && data.contactId) || (data.newCompany && data.companyId) ||
-                        (data.newProperty && data.propertyId)) {
+                        (data.newProperty && data.propertyId) || (data.newClient && data.clientId)) {
                         error.textContent = 'Choose an existing record or create one, then save.';
                         return;
                     }
                 }
-                const linked = [data.contactId, data.companyId, data.propertyId, data.opportunityId, data.requirementId,
-                    data.newContact, data.newCompany, data.newProperty, data.requirement].some(Boolean);
-                if (!data.notes.trim() || (!linked && event.submitter !== unlinked)) {
+                const linked = [data.contactId, data.clientId, data.companyId, data.propertyId, data.opportunityId, data.requirementId,
+                    data.newContact, data.newClient, data.newCompany, data.newProperty, data.requirement].some(Boolean);
+                if (![data.notes, data.pros, data.cons].some(value => value.trim()) || (!linked && event.submitter !== unlinked)) {
                     error.textContent = contextMessage;
                     if (!data.notes.trim()) notes.focus();
                     return;
@@ -414,6 +488,11 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     if (!window.confirm('Save this note without linking it to a CRM record?')) return;
                     data.confirmUnlinked = true;
                 }
+                this.saving = true;
+                this.input.readOnly = true;
+                this.previewButton.disabled = true;
+                cancel.disabled = true;
+                updateSave();
                 this.run(save, async () => {
                     let result;
                     try {
@@ -429,6 +508,12 @@ define('eli-industrial-crm:views/quick-log-language', ['eli-industrial-crm:views
                     if (!saved && this.input.value === original) this.input.value = '';
                     this.input.dispatchEvent(new Event('input', {bubbles: true}));
                     this.success(result);
+                }).finally(() => {
+                    this.saving = false;
+                    this.input.readOnly = false;
+                    this.previewButton.disabled = false;
+                    cancel.disabled = false;
+                    updateSave();
                 });
             };
         }

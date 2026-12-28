@@ -2,13 +2,12 @@
     <header class="ql-header">
         <div>
             <h1>Quick Log</h1>
-            <p>Say it once. We file it right.</p>
         </div>
         <span class="ql-ready">Ready</span>
     </header>
     <section class="ql-language" aria-label="Natural-language Quick Log">
         <div class="ql-composer">
-            <h2>Log in your own words</h2>
+            <h2>Dictate or type</h2>
             <div class="ql-examples">
                 <p><strong>Examples:</strong> Try saying:</p>
                 <div class="ql-example-list">
@@ -23,7 +22,7 @@
             <svg viewBox="0 0 96 96" width="80" height="80" aria-hidden="true" focusable="false">
                 <path d="M46 9c5 23 13 31 35 36-22 5-30 13-35 36-5-23-13-31-35-36C33 40 41 32 46 9ZM76 3c2 9 6 13 15 15-9 2-13 6-15 15-2-9-6-13-15-15C70 16 74 12 76 3ZM17 56c2 9 6 13 15 15-9 2-13 6-15 15-2-9-6-13-15-15C11 69 15 65 17 56Z" fill="currentColor"/>
             </svg>
-            <h2>Your parsed log will appear here</h2>
+            <h2>Here’s what I’ll do</h2>
             <p>Nothing saves until you confirm.</p>
         </div>
     </section>
